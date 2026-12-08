@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>高配当株マネージャー</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>高配当株マネージャー</h1>
+  <span id="meta"></span>
+</header>
+<div id="banner" hidden></div>
+<main>
+  <section id="list-view">
+    <div class="toolbar">
+      <input id="q" type="search" placeholder="銘柄名・コードで検索">
+      <label>最低利回り <input id="minYield" type="number" step="0.5" value="0" min="0">%</label>
+      <label>最低非減配 <input id="minNocut" type="number" step="1" value="0" min="0">年</label>
+      <label><input id="onlyBuy" type="checkbox"> 買い時のみ</label>
+      <label><input id="onlyFav" type="checkbox"> ★お気に入りのみ</label>
+    </div>
+    <div class="table-wrap"><table id="tbl">
+      <thead><tr>
+        <th data-k="fav"></th><th data-k="code">コード</th><th data-k="name">銘柄</th>
+        <th data-k="yield" class="n">利回り</th><th data-k="avg" class="n">5年平均</th>
+        <th data-k="inc" class="n">連続増配</th><th data-k="nocut" class="n">非減配</th>
+        <th data-k="payout" class="n">配当性向</th><th data-k="per" class="n">PER</th><th data-k="pbr" class="n">PBR</th>
+        <th data-k="score" class="n">買い時スコア</th>
+      </tr></thead><tbody></tbody></table></div>
+  </section>
+  <section id="detail-view" hidden></section>
+</main>
+<footer>データは Yahoo Finance(yfinance)由来で遅延・誤りを含む場合があります。配当方針は手動管理です。買い時スコアは機械的な目安であり投資助言ではありません。投資は自己責任で。</footer>
+<script src="app.js"></script>
+</body>
+</html>
