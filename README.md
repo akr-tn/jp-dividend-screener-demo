@@ -1,0 +1,17 @@
+# 高配当株マネージャー(完全無料)
+
+配当利回り・利回り推移・連続増配・非減配年数・配当方針・業績指標・買い時スコアを一覧/詳細で確認する静的Webアプリ。
+
+- データ取得: `scripts/fetch_data.py`(yfinance・無料)→ `web/data/stocks.json`
+- ホスティング: GitHub Pages(無料)。GitHub Actions が平日夕方に自動更新
+- お気に入りはブラウザの localStorage に保存(サーバー不要)
+
+## 使い方
+1. `tickers.json` に銘柄コードと配当方針(手動メモ)を追加
+2. リポジトリの Settings → Pages → Source を「GitHub Actions」に設定
+3. ローカル確認: `pip install yfinance && python scripts/fetch_data.py && python -m http.server -d web`
+   (ネット無しなら `python scripts/make_sample.py` で合成サンプル)
+
+## 買い時スコア(0〜100の目安)
+利回りの過去5年内パーセンタイル(35)/PER(10)/PBR(10)/200日線乖離(15)/配当性向(15)/非減配年数(15)を、取得できた項目で正規化。
+70以上=買い時、50以上=検討。投資助言ではありません。
