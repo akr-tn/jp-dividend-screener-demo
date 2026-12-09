@@ -8,7 +8,7 @@ def pct(v):
     return None if v is None else round(v * 100, 2)
 
 
-def fetch(code, policy, name=None, sector=None):
+def fetch(code, policy, name=None, sector=None, size=None, style=None):
     t = yf.Ticker(f"{code}.T")
     # 配当調整なしの実株価。利回り推移(10年)に、TTM配当を出すための1年分を足して11年取る
     hist = t.history(period="11y", auto_adjust=False)
@@ -31,7 +31,7 @@ def fetch(code, policy, name=None, sector=None):
         print(f"  financials skipped: {e}")
     return {
         "code": code, "name": name or info.get("longName") or info.get("shortName") or code,
-        "sector": sector or info.get("sector"), "policy": policy, "prices": prices, "dividends": divs,
+        "sector": sector or info.get("sector"), "size": size, "style": style, "policy": policy, "prices": prices, "dividends": divs,
         "avg_turnover": avg_turnover,
         "fundamentals": {
             "per": info.get("trailingPE"), "pbr": info.get("priceToBook"),
@@ -47,10 +47,10 @@ def fetch(code, policy, name=None, sector=None):
     }
 
 
-def fetch_retry(code, policy, name, sector, tries=3):
+def fetch_retry(code, policy, name, sector, size=None, style=None, tries=3):
     for n in range(tries):
         try:
-            return fetch(code, policy, name, sector)
+            return fetch(code, policy, name, sector, size, style)
         except Exception as e:
             print(f"  retry {code} ({n + 1}/{tries}): {e}")
             time.sleep(5 * (n + 1))

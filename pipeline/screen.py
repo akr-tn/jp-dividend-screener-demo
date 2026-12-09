@@ -7,6 +7,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
+from .classify import size_from_jpx
 from .metrics import annual_dividends, streaks
 
 JPX_PAGE = "https://www.jpx.co.jp/markets/statistics-equities/misc/01.html"
@@ -48,13 +49,22 @@ def download_list():
 
 
 def load_universe(markets):
-    """[(code, 日本語名, 33業種)]。ETF・REIT等は除外し、指定市場の内国株のみ。"""
+    """[(code, 日本語名, 33業種, 規模)]。ETF・REIT等は除外し、指定市場の内国株のみ。
+
+    規模は JPX の「規模区分」から(大型/中型/小型)。区分のない銘柄は None。
+    """
     df = pd.read_excel(io.BytesIO(download_list()), dtype=str)
     seg = df["市場・商品区分"].fillna("")
     mask = seg.apply(lambda s: "内国株式" in s and any(m in s for m in markets))
     df = df[mask]
-    return [(str(c).strip(), n, s if isinstance(s, str) and s != "-" else None)
-            for c, n, s in zip(df["コード"], df["銘柄名"], df["33業種区分"])]
+    sizes = df["規模区分"] if "規模区分" in df.columns else [None] * len(df)
+    return [(str(c).strip(), n, s if isinstance(s, str) and s != "-" else None, size_from_jpx(z))
+            for c, n, s, z in zip(df["コード"], df["銘柄名"], df["33業種区分"], sizes)]
+
+
+def universe_meta(universe):
+    """{code: {name, sector, size}}。ウォッチ銘柄の業種・規模を補うのに使う。"""
+    return {c: {"name": n, "sector": s, "size": z} for c, n, s, z in universe}
 
 
 def screen_stats(codes, batch=150, pause=3.0, today=None, period="11y"):
@@ -108,7 +118,7 @@ def pick(stats, universe, cfg, watch_codes=()):
       (利回り条件だけだと、増配を続けてきた優良銘柄が漏れるため)
     両枠に当てはまる銘柄は高利回り枠として扱い、重複しない。
     """
-    meta = {c: (n, s) for c, n, s in universe}
+    meta = universe_meta(universe)
     lo, hi = cfg["min_yield"], cfg["max_yield"]
     high = sorted((c for c, st in stats.items() if lo <= st["yield"] <= hi), key=lambda c: -stats[c]["yield"])
     chosen = [(c, "高利回り") for c in high[: cfg["max_stocks"]]]
@@ -122,5 +132,5 @@ def pick(stats, universe, cfg, watch_codes=()):
         pool.sort(key=lambda c: (-stats[c]["increase_years"], -stats[c]["nocut_years"], -stats[c]["yield"]))
         chosen += [(c, "優良") for c in pool[: q["max_stocks"]]]
 
-    return [{"code": c, "name": meta[c][0], "sector": meta[c][1], "reason": why}
+    return [{"code": c, "name": meta[c]["name"], "sector": meta[c]["sector"], "size": meta[c]["size"], "reason": why}
             for c, why in chosen if c not in watch_codes and c in meta]

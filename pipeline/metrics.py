@@ -3,6 +3,7 @@ import math
 from datetime import date, timedelta
 from bisect import bisect_right
 
+from .classify import resolve_size, style_for
 from .scoring import buy_signal
 
 
@@ -206,8 +207,11 @@ def build(raw, today=None):
     cutoff = (today - timedelta(days=365 * PRICE_CHART_YEARS)).isoformat()
     recent = [p for p in prices if p[0] >= cutoff]
     weekly = recent[::5] + ([recent[-1]] if recent and (len(recent) - 1) % 5 else [])
+    size, size_basis = resolve_size(raw.get("size"), m.get("market_cap"))
     return {
         "code": raw["code"], "name": raw["name"], "sector": raw.get("sector"),
+        "size": size, "size_basis": size_basis,                       # 大型/中型/小型 とその根拠(TOPIX or 時価総額)
+        "style": style_for(raw.get("sector"), raw.get("style")),      # ディフェンシブ/景気敏感/中間(業種+個別上書き)
         "policy": raw.get("policy", ""), "metrics": m,
         "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],

@@ -1,4 +1,8 @@
 import type { Filters } from "../../lib/stocks";
+import type { Size, Style } from "../../types";
+
+const SIZES: Size[] = ["大型", "中型", "小型"];
+const STYLES: Style[] = ["ディフェンシブ", "中間", "景気敏感"];
 
 interface Props {
   filters: Filters;
@@ -10,6 +14,12 @@ export default function FilterBar({ filters: f, onChange }: Props) {
   return (
     <div className="toolbar">
       <input type="search" placeholder="銘柄名・コードで検索" value={f.query} onChange={(e) => set("query", e.target.value)} />
+      <label>規模 <select value={f.size} onChange={(e) => set("size", e.target.value as Filters["size"])}>
+        <option value="">すべて</option>{SIZES.map((v) => <option key={v}>{v}</option>)}
+      </select></label>
+      <label>景気区分 <select value={f.style} onChange={(e) => set("style", e.target.value as Filters["style"])}>
+        <option value="">すべて</option>{STYLES.map((v) => <option key={v}>{v}</option>)}
+      </select></label>
       <label>最低利回り <input type="number" step="0.5" min="0" value={f.minYield}
         onChange={(e) => set("minYield", Number(e.target.value) || 0)} />%</label>
       <label>最低非減配 <input type="number" step="1" min="0" value={f.minNocut}

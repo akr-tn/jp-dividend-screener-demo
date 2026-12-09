@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { Stock } from "../types";
 import { defaultDir, defaultFilters, filterStocks, inBuyZone, isStalePrice, latestPriceDate, sortStocks } from "./stocks";
 
-function stock(code: string, name: string, over: { yield?: number | null; nocut?: number; score?: number; label?: Stock["signal"]["label"] } = {}): Stock {
+function stock(code: string, name: string, over: { yield?: number | null; nocut?: number; score?: number; label?: Stock["signal"]["label"]; size?: Stock["size"]; style?: Stock["style"] } = {}): Stock {
   return {
-    code, name, sector: null, policy: "", updated: "2026-01-01",
+    code, name, sector: null, size: over.size ?? null, size_basis: over.size ? "TOPIX" : null, style: over.style ?? null,
+    policy: "", updated: "2026-01-01",
     metrics: {
       price: 1000, price_date: "2026-12-08", yield: over.yield === undefined ? 3 : over.yield, ttm_dividend: 30, yield_avg: 3, yield_years: 10,
       yield_percentile: 50, increase_years: 0, nocut_years: over.nocut ?? 0, ma200_dev: 0, dividend_cagr: null, annual_years: 8, earnings_stable: null, latest_loss: null,
@@ -34,6 +35,24 @@ describe("filterStocks", () => {
   });
   it("お気に入りのみ", () => {
     expect(filterStocks([A, B, C], { ...defaultFilters, onlyFav: true }, new Set(["2222"]))).toEqual([B]);
+  });
+});
+
+describe("規模・景気区分", () => {
+  const L = stock("4444", "大型ディフェ", { size: "大型", style: "ディフェンシブ" });
+  const M = stock("5555", "中型敏感", { size: "中型", style: "景気敏感" });
+  const S = stock("6666", "小型中間", { size: "小型", style: "中間" });
+  const U = stock("7777", "区分なし");
+  it("規模・景気区分で絞り込める(空はすべて)", () => {
+    const all = [L, M, S, U];
+    expect(filterStocks(all, { ...defaultFilters, size: "中型" }, none)).toEqual([M]);
+    expect(filterStocks(all, { ...defaultFilters, style: "ディフェンシブ" }, none)).toEqual([L]);
+    expect(filterStocks(all, { ...defaultFilters, size: "小型", style: "景気敏感" }, none)).toEqual([]);
+    expect(filterStocks(all, defaultFilters, none)).toEqual(all);
+  });
+  it("規模は大型→小型、景気区分はディフェンシブ→景気敏感の順に並ぶ。区分なしは末尾", () => {
+    expect(sortStocks([S, U, L, M], "size", defaultDir("size"), none)).toEqual([L, M, S, U]);
+    expect(sortStocks([M, U, S, L], "style", defaultDir("style"), none)).toEqual([L, S, M, U]);
   });
 });
 

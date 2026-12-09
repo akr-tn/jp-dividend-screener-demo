@@ -15,14 +15,21 @@ from .yahoo import fetch_retry
 def candidates():
     """ウォッチ銘柄(tickers.json) + 利回りスクリーニング候補。"""
     watch = load_tickers()
-    out = [dict(t, watch=True) for t in watch]
     cfg = load_screening()
-    if not cfg.get("enabled"):
-        return out
+    uni, meta = [], {}
     try:
         uni = screen.load_universe(cfg["markets"])
+        meta = screen.universe_meta(uni)
         print(f"universe: {len(uni)} stocks")
-        stats = screen.screen_stats([c for c, _, _ in uni])
+    except Exception as e:
+        print(f"UNIVERSE FAILED (sector/size fall back to Yahoo / market cap): {e}")
+    # ウォッチ銘柄にも、JPXの業種(日本語33業種)と規模区分を付ける。銘柄名・配当方針は tickers.json を優先
+    out = [{**t, "watch": True, **{k: v for k, v in meta.get(t["code"], {}).items() if k in ("sector", "size") and v}}
+           for t in watch]
+    if not cfg.get("enabled") or not uni:
+        return out
+    try:
+        stats = screen.screen_stats([c for c, *_ in uni])
         picked = screen.pick(stats, uni, cfg, {t["code"] for t in watch})
         by = {w: sum(p["reason"] == w for p in picked) for w in ("高利回り", "優良")}
         print(f"screened in: {len(picked)} (高利回り {by['高利回り']} / 優良 {by['優良']}; yield {cfg['min_yield']}-{cfg['max_yield']}%)")
@@ -38,7 +45,8 @@ def main():
     for tk in tickers:
         try:
             print("fetch", tk["code"])
-            stocks.append(build(fetch_retry(tk["code"], tk.get("policy", ""), tk.get("name"), tk.get("sector"))))
+            stocks.append(build(fetch_retry(tk["code"], tk.get("policy", ""), tk.get("name"), tk.get("sector"),
+                                       tk.get("size"), tk.get("style"))))
         except Exception as e:
             print("  FAILED", e)
             failed.append(tk["code"])

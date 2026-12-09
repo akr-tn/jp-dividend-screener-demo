@@ -1,7 +1,7 @@
-import type { Stock } from "../types";
+import type { Size, Stock, Style } from "../types";
 
 export type SortKey =
-  | "fav" | "code" | "name" | "sector" | "price" | "yield" | "avg"
+  | "fav" | "code" | "name" | "sector" | "size" | "style" | "price" | "yield" | "avg"
   | "buyYield" | "toBuy" | "inc" | "nocut" | "payout" | "per" | "pbr" | "score";
 export type SortDir = 1 | -1;
 
@@ -11,9 +11,16 @@ export interface Filters {
   minNocut: number;
   onlyBuy: boolean;
   onlyFav: boolean;
+  /** "" = すべて */
+  size: Size | "";
+  style: Style | "";
 }
 
-export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, onlyBuy: false, onlyFav: false };
+export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, onlyBuy: false, onlyFav: false, size: "", style: "" };
+
+/** 並べ替え用の順序(大型→小型、ディフェンシブ→景気敏感) */
+const SIZE_ORDER: Record<Size, number> = { 大型: 0, 中型: 1, 小型: 2 };
+const STYLE_ORDER: Record<Style, number> = { ディフェンシブ: 0, 中間: 1, 景気敏感: 2 };
 
 type Value = number | string | null;
 const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
@@ -21,6 +28,8 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
   code: (s) => s.code,
   name: (s) => s.name,
   sector: (s) => s.sector,
+  size: (s) => (s.size ? SIZE_ORDER[s.size] : null),
+  style: (s) => (s.style ? STYLE_ORDER[s.style] : null),
   price: (s) => s.metrics.price,
   yield: (s) => s.metrics.yield,
   avg: (s) => s.metrics.yield_avg,
@@ -36,7 +45,7 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
 
 /** 文字列の列と「買い時まで」(小さい=買い時に近い)は昇順、それ以外の数値の列は降順を初期の並び順にする */
 export const defaultDir = (key: SortKey): SortDir =>
-  key === "code" || key === "name" || key === "sector" || key === "toBuy" ? 1 : -1;
+  key === "code" || key === "name" || key === "sector" || key === "size" || key === "style" || key === "toBuy" ? 1 : -1;
 
 /** 現在の利回りが買い時利回り以上(=買い時圏)か */
 export const inBuyZone = (s: Stock): boolean => (s.metrics.to_buy_pct ?? 1) <= 0;
@@ -49,7 +58,9 @@ export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<stri
       (s.metrics.yield ?? 0) >= f.minYield &&
       s.metrics.nocut_years >= f.minNocut &&
       (!f.onlyBuy || s.signal.label === "買い時") &&
-      (!f.onlyFav || favs.has(s.code)),
+      (!f.onlyFav || favs.has(s.code)) &&
+      (!f.size || s.size === f.size) &&
+      (!f.style || s.style === f.style),
   );
 }
 

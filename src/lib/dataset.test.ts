@@ -20,6 +20,7 @@ describe("public/data/stocks.json", () => {
   it("全銘柄が型どおりの形をしている", () => {
     for (const s of data.stocks) {
       expect(s).toMatchObject({ code: expect.any(String), name: expect.any(String), policy: expect.any(String) });
+      for (const k of ["sector", "size", "size_basis", "style"]) expect(s, `${s.code}.${k}`).toHaveProperty(k);
       for (const k of METRIC_KEYS) expect(s.metrics, `${s.code}.metrics.${k}`).toHaveProperty(k);
       expect(["買い時", "検討", "様子見"]).toContain(s.signal.label);
       expect(Array.isArray(s.signal.reasons)).toBe(true);
