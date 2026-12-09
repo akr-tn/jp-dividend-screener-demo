@@ -156,6 +156,9 @@ FEATURES = [
 ]
 
 
+TIERS = ["小", "中", "大"]   # 売買代金の階級(各時点で3等分)
+
+
 def universe(panel):
     """検証の対象: 利回り2〜10%で、売買代金が足りる銘柄。各時点の、全体の平均との差(超過)を付ける。"""
     u = panel[panel["yield"].between(*YIELD_RANGE) & (panel["turnover"].fillna(0) >= MIN_TURNOVER)].copy()
@@ -166,6 +169,14 @@ def universe(panel):
             u[c + "_ex"] = u[c] - u.groupby("date")[c].transform("mean")
     if "score" in u:   # スコアの上位20%(各時点で、スコアのある銘柄の中で)
         u["score_rank"] = u.groupby("date")["score"].rank(pct=True)
+    if "vol" in u:     # 株価の変動が小さい順(各時点で。0に近いほど、小さい)
+        u["vol_rank"] = u.groupby("date")["vol"].rank(pct=True)
+    # 規模のそろえ方: 各時点で、売買代金を3等分(小・中・大)。規模の代わりの目安(市場規模のデータは、過去の時点では取れない)
+    u["tier"] = pd.qcut(u.groupby("date")["turnover"].rank(pct=True, method="first"), 3, labels=TIERS)
+    for h in HORIZONS:
+        c = f"fwd{h}"
+        if c in u:   # 同じ時点・同じ規模の階級の平均との差(規模の違いによる差を、取り除く)
+            u[c + "_exs"] = u[c] - u.groupby(["date", "tier"], observed=True)[c].transform("mean")
     return u
 
 
@@ -183,18 +194,60 @@ RULES = [  # (名前, 説明, 条件)
 ]
 
 
+RULES2 = [  # 追加検証: 利回りの水準と、非減配年数の組み合わせ
+    ("全体", "利回り2〜10%・売買代金5,000万円以上(比べる基準)", lambda u: u["yield"] > 0),
+    ("利回り3〜5%", "利回りが3%以上5%未満(非減配の条件なし)", lambda u: (u["yield"] >= 3) & (u["yield"] < 5)),
+    ("利回り3〜5% + 非減配5年以上", "", lambda u: (u["yield"] >= 3) & (u["yield"] < 5) & (u["nocut"] >= 5)),
+    ("利回り3〜5% + 非減配5〜9年", "", lambda u: (u["yield"] >= 3) & (u["yield"] < 5) & u["nocut"].between(5, 9)),
+    ("利回り3〜5% + 非減配10年以上", "優良の候補のうち、利回りが3〜5%", lambda u: (u["yield"] >= 3) & (u["yield"] < 5) & (u["nocut"] >= 10)),
+    ("利回り3〜6% + 非減配3〜9年", "", lambda u: (u["yield"] >= 3) & (u["yield"] < 6) & u["nocut"].between(3, 9)),
+    ("利回り3〜5% + 非減配5年以上 + 変動小", "株価の変動が、各時点で小さい方の半分", lambda u: (u["yield"] >= 3) & (u["yield"] < 5) & (u["nocut"] >= 5) & (u["vol_rank"] <= 0.5)),
+    ("利回り5%以上 + 非減配5年以上", "高利回りの罠かどうか", lambda u: (u["yield"] >= 5) & (u["nocut"] >= 5)),
+    ("利回り2〜3% + 非減配10年以上", "低利回りの優良", lambda u: (u["yield"] < 3) & (u["nocut"] >= 10)),
+    ("優良の候補 + 利回り3%以上", "", lambda u: (u["nocut"] >= 10) & (u["yield"] >= 3)),
+]
+
+
+def grid(u, horizon=1):
+    """利回りの水準(列)×非減配年数(行)ごとの、規模をそろえた超過リターン(のべ件数つき)。"""
+    c = f"fwd{horizon}_exs"
+    if c not in u:
+        return None
+    s = u.dropna(subset=[c]).copy()
+    ylab = ["2〜3%", "3〜4%", "4〜5%", "5〜6%", "6%以上"]
+    nlab = ["0〜4年", "5〜9年", "10年以上"]
+    s["yb"] = pd.cut(s["yield"], [0, 3, 4, 5, 6, 99], labels=ylab, right=False)
+    s["nb"] = pd.cut(s["nocut"], [-1, 4, 9, 99], labels=nlab)
+    g = s.groupby(["nb", "yb"], observed=False)[c].agg(["mean", "size"])
+    return ylab, nlab, g
+
+
+def tier_table(u, rule, horizon=1):
+    """1つのルールを、売買代金の階級(小・中・大)ごとに見る。同じ階級の平均との差。"""
+    c = f"fwd{horizon}_exs"
+    if c not in u:
+        return None
+    s = u.dropna(subset=[c])
+    sel = s[rule(s)]
+    out = []
+    for t in TIERS:
+        x = sel[sel["tier"] == t]
+        out.append((t, len(x), float(x[c].mean()) if len(x) else None, float(x[f"fwd{horizon}"].median() - s[s["tier"] == t][f"fwd{horizon}"].median()) if len(x) else None))
+    return out
+
+
 def _pct(x, d=1):
     return "-" if x is None or (isinstance(x, float) and math.isnan(x)) else f"{x * 100:+.{d}f}%"
 
 
-def rule_table(u, horizon=1, sub=None):
-    """ルールごとの成績。等ウェイトで、各時点の平均 → 全時点の平均。"""
+def rule_table(u, horizon=1, sub=None, rules=None):
+    """ルールごとの成績。等ウェイトで、各時点の平均 → 全時点の平均。「規模をそろえた差」は、同じ規模の階級の平均との差。"""
     c = f"fwd{horizon}"
     if c not in u:
         return []
     base = u.dropna(subset=[c]) if sub is None else sub.dropna(subset=[c])
     out = []
-    for name, desc, cond in RULES:
+    for name, desc, cond in (rules or RULES):
         try:
             sel = base[cond(base)]
         except KeyError:
@@ -205,9 +258,12 @@ def rule_table(u, horizon=1, sub=None):
         per = sel.groupby("date")[c].mean()
         uni = base.groupby("date")[c].mean().reindex(per.index)
         ex = per - uni
+        exs = sel.groupby("date")[c + "_exs"].mean() if c + "_exs" in sel else None
         out.append({"name": name, "desc": desc, "n": float(sel.groupby("date").size().mean()), "dates": int(per.size),
                     "mean": float(per.mean()), "median": float(sel[c].median()), "excess": float(ex.mean()),
-                    "win": float((ex > 0).mean()), "p10": float(sel[c].quantile(0.10))})
+                    "win": float((ex > 0).mean()), "p10": float(sel[c].quantile(0.10)),
+                    "excess_s": float(exs.mean()) if exs is not None else None,
+                    "win_s": float((exs > 0).mean()) if exs is not None else None})
     return out
 
 
@@ -220,9 +276,9 @@ def _rank_ic(s, feature, target):
     return pd.Series(out, dtype=float).dropna()
 
 
-def quintiles(u, feature, horizon=1):
-    """指標を、各時点で5分位に分け(Q1=最も低い〜Q5=最も高い)、その後の超過リターンを比べる。"""
-    c = f"fwd{horizon}_ex"
+def quintiles(u, feature, horizon=1, suffix="_ex"):
+    """指標を、各時点で5分位に分け(Q1=最も低い〜Q5=最も高い)、その後の超過リターンを比べる。suffix="_exs" なら、規模をそろえた超過。"""
+    c = f"fwd{horizon}{suffix}"
     if feature not in u or c not in u:
         return None
     s = u.dropna(subset=[feature, c]).copy()
@@ -276,16 +332,17 @@ def report(panel, meta):
         if not rt:
             continue
         L += [f"## 1. ルールごとの成績(その後{h}年・配当込み)", "",
-              "| ルール | 1時点の平均銘柄数 | 平均リターン | 全体との差 | 全体に勝った時点の割合 | 個別銘柄の中央値 | 個別銘柄の下位10% |", "|---|---|---|---|---|---|---|"]
+              "| ルール | 1時点の平均銘柄数 | 平均リターン | 全体との差 | 全体に勝った時点の割合 | 規模をそろえた差 | 個別銘柄の中央値 | 個別銘柄の下位10% |", "|---|---|---|---|---|---|---|---|"]
         for r in rt:
             if not r.get("n"):
-                L.append(f"| {r['name']} | 0 | - | - | - | - | - |")
+                L.append(f"| {r['name']} | 0 | - | - | - | - | - | - |")
                 continue
             base_row = r["name"] == "全体"
             win = "-" if base_row else f"{r['win'] * 100:.0f}%({r['dates']}時点)"
-            L.append(f"| {r['name']}<br><small>{r['desc']}</small> | {r['n']:.0f} | {_pct(r['mean'])} | {'-' if base_row else _pct(r['excess'])} | {win} | {_pct(r['median'])} | {_pct(r['p10'])} |")
+            L.append(f"| {r['name']}<br><small>{r['desc']}</small> | {r['n']:.0f} | {_pct(r['mean'])} | {'-' if base_row else _pct(r['excess'])} | {win} | {'-' if base_row else _pct(r.get('excess_s'))} | {_pct(r['median'])} | {_pct(r['p10'])} |")
         L.append("")
-    L += ["「全体との差」が、プラスで、「全体に勝った時点の割合」が、60%を大きく超えるルールは、効いていた可能性があります。50%前後なら、偶然と区別できません。", ""]
+    L += ["「全体との差」が、プラスで、「全体に勝った時点の割合」が、60%を大きく超えるルールは、効いていた可能性があります。50%前後なら、偶然と区別できません。",
+          "「規模をそろえた差」は、同じ時点・同じ規模(売買代金を3等分した階級)の銘柄の平均との差です。大型株が多いルールが、大型株の相場だけで勝ち負けしていないかを見ます。", ""]
 
     for h in HORIZONS:
         rows = []
@@ -341,6 +398,89 @@ def report(panel, meta):
         if any(c != "-" for c in cells):
             L.append(f"| {name} | " + " | ".join(cells) + " |")
     L += ["", "どの期間でもプラスなら、安定して効いていた可能性があります。期間によって符号が変わるルールは、偶然や、相場の流れの影響かもしれません。", ""]
+
+    # ---- 追加検証: 規模をそろえた比較、利回りと非減配の組み合わせ
+    L += ["# 追加検証", "",
+          "規模の違い(優良は、大型株が多い)と、利回りの水準・非減配年数の組み合わせを調べます。規模は、各時点の売買代金を3等分(小・中・大)した階級で見ています。",
+          "市場規模(時価総額)は、過去の時点の値が取れないため、売買代金で代用しています。", ""]
+    for h in HORIZONS:
+        rt = rule_table(u, h, rules=RULES2)
+        if not rt:
+            continue
+        L += [f"## 4. 利回りの水準と非減配年数の組み合わせ(その後{h}年・配当込み)", "",
+              "| ルール | 1時点の平均銘柄数 | 平均リターン | 全体との差 | 規模をそろえた差 | 全体に勝った時点の割合 | 個別銘柄の中央値 | 個別銘柄の下位10% |", "|---|---|---|---|---|---|---|---|"]
+        for r in rt:
+            if not r.get("n"):
+                L.append(f"| {r['name']} | 0 | - | - | - | - | - | - |")
+                continue
+            base_row = r["name"] == "全体"
+            win = "-" if base_row else f"{r['win'] * 100:.0f}%({r['dates']}時点)"
+            L.append(f"| {r['name']} | {r['n']:.0f} | {_pct(r['mean'])} | {'-' if base_row else _pct(r['excess'])} | {'-' if base_row else _pct(r.get('excess_s'))} | {win} | {_pct(r['median'])} | {_pct(r['p10'])} |")
+        L.append("")
+
+    for h in HORIZONS:
+        gr = grid(u, h)
+        if not gr:
+            continue
+        ylab, nlab, g = gr
+        L += [f"## 5. 利回り × 非減配年数(その後{h}年。規模をそろえた差、のべ件数)", "", "| 非減配年数 \\ 利回り | " + " | ".join(ylab) + " |", "|---|" + "---|" * len(ylab)]
+        for nb in nlab:
+            cells = []
+            for yb in ylab:
+                try:
+                    m, n = g.loc[(nb, yb)]["mean"], int(g.loc[(nb, yb)]["size"])
+                except KeyError:
+                    m, n = float("nan"), 0
+                cells.append("-" if n < 30 or math.isnan(m) else f"{_pct(m)}({n})")
+            L.append(f"| {nb} | " + " | ".join(cells) + " |")
+        L += ["", "件数が30未満のセルは、「-」にしています。", ""]
+
+    L += ["## 6. 規模の階級ごとの結果(同じ階級の平均との差。その後1年と3年)", "",
+          "| ルール | 期間 | 小(売買代金の下位1/3) | 中 | 大(売買代金の上位1/3) |", "|---|---|---|---|---|"]
+    for name, rule in (("優良の候補(非減配10年以上)", lambda x: x["nocut"] >= 10), ("高利回り枠(利回り3%以上・非減配5年以上)", lambda x: (x["yield"] >= 3) & (x["nocut"] >= 5)),
+                       ("利回り3〜5% + 非減配5年以上", lambda x: (x["yield"] >= 3) & (x["yield"] < 5) & (x["nocut"] >= 5)),
+                       ("簡易スコア上位20%", lambda x: x["score_rank"] >= 0.8)):
+        for h in HORIZONS:
+            try:
+                tt = tier_table(u, rule, h)
+            except KeyError:
+                tt = None
+            if tt:
+                L.append(f"| {name} | {h}年 | " + " | ".join(f"{_pct(m)}({n})" if m is not None else "-" for _, n, m, _ in tt) + " |")
+    L += ["", "カッコ内は、のべ件数です。", ""]
+
+    for h in HORIZONS:
+        rows = []
+        for key, label in FEATURES:
+            try:
+                q = quintiles(u, key, h, "_exs")
+            except Exception as e:
+                print(f"  quintiles(規模をそろえた) {key} {h}y failed: {e}")
+                q = None
+            if q:
+                rows.append((label, q))
+        if not rows:
+            continue
+        L += [f"## 7. 指標ごとの比較(規模をそろえた版。その後{h}年)", "",
+              "| 指標 | Q1(低) | Q2 | Q3 | Q4 | Q5(高) | Q5−Q1 | Q5−Q1がプラスの時点 | 順位相関(IC) |", "|---|---|---|---|---|---|---|---|---|"]
+        for label, q in rows:
+            L.append(f"| {label} | " + " | ".join(_pct(v) for v in q["q"]) + f" | {_pct(q['spread'])} | {q['spread_win'] * 100:.0f}% | {'-' if math.isnan(q['ic']) else format(q['ic'], '+.3f')} |")
+        L.append("")
+
+    L += ["## 8. 期間ごとの安定性(その後1年。規模をそろえた差)", "",
+          "| ルール | " + " | ".join(p[0] for p in periods) + " |", "|---|" + "---|" * len(periods)]
+    per2 = []
+    for _, (a, b) in periods:
+        sub_u = u[(u["year"] >= a) & (u["year"] <= b)]
+        per2.append({r["name"]: r for r in rule_table(u, 1, sub_u, rules=RULES2)} if len(sub_u) else {})
+    for name, _, _ in RULES2[1:]:
+        cells = []
+        for t in per2:
+            r = t.get(name)
+            cells.append(_pct(r.get("excess_s")) if r and r.get("n") else "-")
+        if any(c != "-" for c in cells):
+            L.append(f"| {name} | " + " | ".join(cells) + " |")
+    L += ["", "どの期間でもプラスなら、安定して効いていた可能性があります。", ""]
     return "\n".join(L)
 
 
