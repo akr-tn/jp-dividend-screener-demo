@@ -1,15 +1,7 @@
-"""yfinance(無料)で取得し web/data/stocks.json を生成する。GitHub Actions で毎日実行。"""
-import json, sys, time
-from datetime import date
-from pathlib import Path
+"""Yahoo Finance(yfinance)から1銘柄分の生データを取得する。"""
+import time
 
 import yfinance as yf
-
-sys.path.insert(0, str(Path(__file__).parent))
-from metrics import build
-import screen
-
-ROOT = Path(__file__).resolve().parent.parent
 
 
 def pct(v):
@@ -55,44 +47,3 @@ def fetch_retry(code, policy, name, sector, tries=3):
             print(f"  retry {code} ({n + 1}/{tries}): {e}")
             time.sleep(5 * (n + 1))
     raise RuntimeError(f"{code}: gave up")
-
-
-def candidates():
-    """ウォッチ銘柄(tickers.json) + 利回りスクリーニング候補。"""
-    watch = json.loads((ROOT / "tickers.json").read_text())
-    out = [dict(t, watch=True) for t in watch]
-    cfg = json.loads((ROOT / "screening.json").read_text())
-    if not cfg.get("enabled"):
-        return out
-    try:
-        uni = screen.load_universe(cfg["markets"])
-        print(f"universe: {len(uni)} stocks")
-        ys = screen.screen_yields([c for c, _, _ in uni])
-        picked = screen.pick(ys, uni, cfg, {t["code"] for t in watch})
-        print(f"screened in: {len(picked)} (yield {cfg['min_yield']}-{cfg['max_yield']}%)")
-        out += picked
-    except Exception as e:
-        print(f"SCREENING FAILED, watchlist only: {e}")
-    return out
-
-
-def main():
-    tickers = candidates()
-    stocks, failed = [], []
-    for tk in tickers:
-        try:
-            print("fetch", tk["code"])
-            stocks.append(build(fetch_retry(tk["code"], tk.get("policy", ""), tk.get("name"), tk.get("sector"))))
-        except Exception as e:
-            print("  FAILED", e)
-            failed.append(tk["code"])
-        time.sleep(1.5)
-    if not stocks:
-        sys.exit("no data fetched; keeping previous file")
-    out = {"generated": date.today().isoformat(), "sample": False, "failed": failed, "stocks": stocks}
-    (ROOT / "public/data/stocks.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
-    print(f"ok {len(stocks)} stocks, failed {failed}")
-
-
-if __name__ == "__main__":
-    main()

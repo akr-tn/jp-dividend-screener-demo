@@ -1,6 +1,8 @@
-"""配当指標・買い時スコアの計算(取得元に依存しない純粋ロジック)。"""
+"""配当指標の計算(取得元に依存しない純粋ロジック)。買い時スコアは scoring.py。"""
 from datetime import date, timedelta
 from bisect import bisect_right
+
+from .scoring import buy_signal
 
 
 def _d(s):
@@ -76,42 +78,6 @@ def sma(prices, n):
     if len(prices) < n:
         return None
     return sum(p[1] for p in prices[-n:]) / n
-
-
-def buy_signal(m):
-    """0-100点。根拠付き。投資助言ではなく目安。"""
-    score, reasons = 0, []
-
-    def add(pts, ok, text):
-        nonlocal score
-        if pts:
-            score += pts
-        reasons.append({"ok": ok, "text": text})
-
-    pct = m.get("yield_percentile")
-    if pct is not None:
-        pts = 35 if pct >= 70 else 25 if pct >= 50 else 12 if pct >= 30 else 0
-        add(pts, pct >= 50, f"利回りは過去5年の上位{100 - pct}%水準(平均 {m['yield_avg5']:.2f}%)")
-    per, pbr = m.get("per"), m.get("pbr")
-    if per and per > 0:
-        add(10 if per <= 15 else 5 if per <= 20 else 0, per <= 15, f"PER {per:.1f}倍(15倍以下で割安目安)")
-    if pbr and pbr > 0:
-        add(10 if pbr <= 1.5 else 5 if pbr <= 2 else 0, pbr <= 1.5, f"PBR {pbr:.2f}倍(1.5倍以下で割安目安)")
-    dev = m.get("ma200_dev")
-    if dev is not None:
-        add(15 if dev <= -5 else 10 if dev <= 0 else 5 if dev <= 10 else 0, dev <= 0,
-            f"株価は200日移動平均比 {dev:+.1f}%")
-    po = m.get("payout")
-    if po is not None and po > 0:
-        add(15 if po <= 60 else 8 if po <= 80 else 0, po <= 60, f"配当性向 {po:.0f}%(60%以下で余力あり)")
-    ns = m.get("nocut_years", 0)
-    add(15 if ns >= 10 else 8 if ns >= 5 else 0, ns >= 5, f"非減配 {ns}年")
-    # 満点(100)が取れない項目欠損時は正規化
-    max_pts = (35 if pct is not None else 0) + (10 if per and per > 0 else 0) + (10 if pbr and pbr > 0 else 0) \
-        + (15 if dev is not None else 0) + (15 if po is not None and po > 0 else 0) + 15
-    norm = round(score / max_pts * 100) if max_pts else 0
-    label = "買い時" if norm >= 70 else "検討" if norm >= 50 else "様子見"
-    return norm, label, reasons
 
 
 def build(raw, today=None):

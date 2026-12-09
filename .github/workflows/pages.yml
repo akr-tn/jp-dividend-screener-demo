@@ -15,8 +15,8 @@ jobs:
         with: {python-version: "3.12"}
       - uses: actions/setup-node@v4
         with: {node-version: "22", cache: npm}
-      - run: pip install yfinance xlrd openpyxl
-      - run: python scripts/fetch_data.py   # 失敗時は同梱のサンプルデータのまま
+      - run: pip install -r requirements.txt
+      - run: python -m pipeline.fetch   # 失敗時は同梱のサンプルデータのまま
         continue-on-error: true
       - run: npm ci
       - run: npm run build   # 型チェック + Vite ビルド(dist/ に出力)

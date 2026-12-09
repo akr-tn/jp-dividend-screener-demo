@@ -1,0 +1,28 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+// Python(pipeline)が出力する stocks.json と、src/types.ts の型が食い違っていないかの契約テスト
+const data = JSON.parse(readFileSync("public/data/stocks.json", "utf-8"));
+
+const METRIC_KEYS = [
+  "price", "yield", "ttm_dividend", "yield_avg5", "yield_percentile", "increase_years", "nocut_years",
+  "ma200_dev", "per", "pbr", "roe", "payout", "eps", "op_margin", "revenue_growth", "earnings_growth", "market_cap",
+];
+
+describe("public/data/stocks.json", () => {
+  it("トップレベル", () => {
+    expect(data).toMatchObject({ generated: expect.any(String), sample: expect.any(Boolean), stocks: expect.any(Array) });
+    expect(data.stocks.length).toBeGreaterThan(0);
+  });
+  it("全銘柄が型どおりの形をしている", () => {
+    for (const s of data.stocks) {
+      expect(s).toMatchObject({ code: expect.any(String), name: expect.any(String), policy: expect.any(String) });
+      for (const k of METRIC_KEYS) expect(s.metrics, `${s.code}.metrics.${k}`).toHaveProperty(k);
+      expect(["買い時", "検討", "様子見"]).toContain(s.signal.label);
+      expect(Array.isArray(s.signal.reasons)).toBe(true);
+      for (const key of ["annual_dividends", "yield_history", "price_history", "financials"]) {
+        expect(Array.isArray(s[key]), `${s.code}.${key}`).toBe(true);
+      }
+    }
+  });
+});

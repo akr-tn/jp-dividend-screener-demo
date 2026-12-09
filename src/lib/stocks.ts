@@ -1,0 +1,59 @@
+import type { Stock } from "../types";
+
+export type SortKey =
+  | "fav" | "code" | "name" | "sector" | "price" | "yield" | "avg"
+  | "inc" | "nocut" | "payout" | "per" | "pbr" | "score";
+export type SortDir = 1 | -1;
+
+export interface Filters {
+  query: string;
+  minYield: number;
+  minNocut: number;
+  onlyBuy: boolean;
+  onlyFav: boolean;
+}
+
+export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, onlyBuy: false, onlyFav: false };
+
+type Value = number | string | null;
+const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
+  fav: (_, fav) => (fav ? 1 : 0),
+  code: (s) => s.code,
+  name: (s) => s.name,
+  sector: (s) => s.sector,
+  price: (s) => s.metrics.price,
+  yield: (s) => s.metrics.yield,
+  avg: (s) => s.metrics.yield_avg5,
+  inc: (s) => s.metrics.increase_years,
+  nocut: (s) => s.metrics.nocut_years,
+  payout: (s) => s.metrics.payout,
+  per: (s) => s.metrics.per,
+  pbr: (s) => s.metrics.pbr,
+  score: (s) => s.signal.score,
+};
+
+/** 文字列の列は昇順、数値の列は降順を初期の並び順にする */
+export const defaultDir = (key: SortKey): SortDir => (key === "code" || key === "name" || key === "sector" ? 1 : -1);
+
+export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<string>): Stock[] {
+  const needle = f.query.trim().toLowerCase();
+  return stocks.filter(
+    (s) =>
+      (!needle || (s.code + s.name).toLowerCase().includes(needle)) &&
+      (s.metrics.yield ?? 0) >= f.minYield &&
+      s.metrics.nocut_years >= f.minNocut &&
+      (!f.onlyBuy || s.signal.label === "買い時") &&
+      (!f.onlyFav || favs.has(s.code)),
+  );
+}
+
+/** 値なし(null)は並び順に関係なく常に末尾 */
+export function sortStocks(stocks: Stock[], key: SortKey, dir: SortDir, favs: ReadonlySet<string>): Stock[] {
+  const get = accessors[key];
+  return [...stocks].sort((a, b) => {
+    const x = get(a, favs.has(a.code)), y = get(b, favs.has(b.code));
+    if (x == null) return y == null ? 0 : 1;
+    if (y == null) return -1;
+    return (x > y ? 1 : x < y ? -1 : 0) * dir;
+  });
+}
