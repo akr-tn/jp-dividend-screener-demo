@@ -244,3 +244,18 @@ def test_equity_ratio_and_eps_cagr_rules():
     assert _equity_ratio({"equity_ratio": 40}).ok and not _equity_ratio({"equity_ratio": 39}).ok
     assert _eps_cagr({"eps_cagr": 12}).pts == 5 and _eps_cagr({"eps_cagr": 6}).pts == 4 and _eps_cagr({"eps_cagr": -3}).pts == 0
     assert _eps_cagr({"eps_cagr": None}) is None and "5期" in _eps_cagr({"eps_cagr": 4, "eps_years": 5}).text
+
+
+def test_each_category_lists_its_indicators_and_missing_ones():
+    from pipeline.scoring import RULE_INFO, RULES, WEIGHTS, _scaled
+    assert set(RULE_INFO) == set(WEIGHTS) == {f.__name__ for f in RULES}
+    for f in RULES:                                   # 指標名の対応表と、ルール本体の観点が、ずれていない
+        r = _scaled(f, GOOD)
+        if r:
+            assert RULE_INFO[f.__name__][0] == r.category, f.__name__
+    sig = buy_signal(GOOD)
+    assert all("pts" in r and "max" in r for r in sig["reasons"])
+    assert all(c["missing"] == [] for c in sig["categories"])      # すべて取れていれば、外れた指標はない
+    part = buy_signal({k: v for k, v in GOOD.items() if k not in ("fcf_coverage", "eps_cagr")})
+    miss = {c["key"]: c["missing"] for c in part["categories"]}
+    assert miss["stability"] == ["フリーCFの配当カバー"] and miss["quality"] == ["EPSの成長"]

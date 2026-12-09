@@ -342,6 +342,23 @@ GROUPS = [
 GROUP_NOMINAL = {"value": 40, "stability": 30, "growth": 30}   # 各点数の満点(WEIGHTS の合計)
 
 
+# 各ルールの(観点, 画面に出す指標名)。取得できず採点から外れた指標を、詳細画面で示すために使う
+RULE_INFO = {
+    "_yield_level": (YIELD, "利回りの水準"), "_yield_position": (YIELD, "利回りの位置(過去比)"),
+    "_per_vs_self": (VALUATION, "PERの自己履歴比"), "_pbr_vs_self": (VALUATION, "PBRの自己履歴比"),
+    "_price_position": (VALUATION, "株価位置"), "_per": (VALUATION, "PER"), "_pbr": (VALUATION, "PBR"),
+    "_sector_relative": (VALUATION, "同業比"), "_ma200": (VALUATION, "200日移動平均との乖離"),
+    "_rsi": (VALUATION, "RSI(14日)"), "_pos52": (VALUATION, "52週レンジ内の位置"),
+    "_nocut": (STABILITY, "非減配年数"), "_payout": (STABILITY, "配当性向"),
+    "_earnings_stable": (STABILITY, "純利益の黒字継続"), "_fcf_coverage": (STABILITY, "フリーCFの配当カバー"),
+    "_debt_to_equity": (HEALTH, "有利子負債/自己資本"), "_current_ratio": (HEALTH, "流動比率"),
+    "_equity_ratio": (HEALTH, "自己資本比率"), "_volatility": (HEALTH, "株価の変動"), "_liquidity": (HEALTH, "売買代金"),
+    "_dividend_cagr": (GROWTH, "配当の年平均成長率"), "_increase": (GROWTH, "連続増配"), "_earnings_growth": (GROWTH, "利益成長"),
+    "_roe": (QUALITY, "ROE"), "_op_margin": (QUALITY, "営業利益率"),
+    "_eps_cagr": (QUALITY, "EPSの成長"), "_revenue_growth": (QUALITY, "売上成長"),
+}
+
+
 def _scaled(rule_fn, m) -> Optional[Rule]:
     """ルール関数の結果を、WEIGHTS の満点に比例して換算し、観点を付け替える。"""
     r = rule_fn(m)
@@ -424,7 +441,8 @@ def balance_gate(groups: list) -> dict:
 
 def buy_signal(m: dict) -> dict:
     """{score, label, reasons, categories, groups, warnings}。投資助言ではなく目安。"""
-    rules = [r for r in (_scaled(rule, m) for rule in RULES) if r]
+    evaluated = [(rule.__name__, _scaled(rule, m)) for rule in RULES]
+    rules = [r for _, r in evaluated if r]
     total = sum(r.max_pts for r in rules)
     raw = round(sum(r.pts for r in rules) / total * 100) if total else 0
     warnings = warnings_for(m)
@@ -434,14 +452,20 @@ def buy_signal(m: dict) -> dict:
     bal = balance_gate(groups)
     score = min(raw, WARNING_CAP) if (warnings or not gate["passed"] or size["limited"] or not bal["passed"]) else raw
     categories = []
+    done = {name for name, r in evaluated if r}
+    missing: dict = {}
+    for name, (cat, label) in RULE_INFO.items():
+        if name not in done:
+            missing.setdefault(cat, []).append(label)   # 取得できず、採点から外れた指標
     for key, label in CATEGORY_LABELS.items():
         rs = [r for r in rules if r.category == key]
         if rs:
             mx = sum(r.max_pts for r in rs)
             categories.append({"key": key, "label": label, "score": round(sum(r.pts for r in rs)), "max": round(mx),
-                               "pct": round(sum(r.pts for r in rs) / mx * 100) if mx else None})
+                               "pct": round(sum(r.pts for r in rs) / mx * 100) if mx else None,
+                               "missing": missing.get(key, [])})
     return {
         "score": score, "label": label_for(score), "raw_score": raw,
-        "reasons": [{"ok": r.ok, "text": r.text, "category": r.category} for r in rules],
+        "reasons": [{"ok": r.ok, "text": r.text, "category": r.category, "pts": round(r.pts, 1), "max": r.max_pts} for r in rules],
         "categories": categories, "groups": groups, "warnings": warnings, "gate": gate, "size_limit": size, "balance_gate": bal,
     }

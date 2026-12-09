@@ -89,8 +89,10 @@ export interface Metrics {
 
 export type CategoryKey =
   | "yield" | "valuation" | "stability" | "health" | "growth" | "quality";
-export interface Reason { ok: boolean; text: string; category: CategoryKey }
-export interface CategoryScore { key: CategoryKey; label: string; score: number; max: number }
+/** 採点した指標1つ。pts/max は、その指標の得点と満点(古いデータには、ない) */
+export interface Reason { ok: boolean; text: string; category: CategoryKey; pts?: number; max?: number }
+/** missing: 取得できず、採点から外れた指標の名前(古いデータには、ない) */
+export interface CategoryScore { key: CategoryKey; label: string; score: number; max: number; missing?: string[] }
 /** 3つの点数(割安度・安定性・成長性)。score は0〜100。使える指標がなければnull。available は、使えた指標の配点の割合(0〜1) */
 export interface SignalGroup {
   key: "value" | "stability" | "growth"; label: string; score: number | null; available: number;
