@@ -1,6 +1,6 @@
 {
   "enabled": true,
-  "min_yield": 3.5,
+  "min_yield": 3.0,
   "max_yield": 12.0,
   "max_stocks": 300,
   "markets": ["プライム", "スタンダード", "グロース"]
