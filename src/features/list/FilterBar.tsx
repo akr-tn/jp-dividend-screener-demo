@@ -22,7 +22,7 @@ export default function FilterBar({ filters: f, onChange, qualityCount }: Props)
       <input type="search" placeholder="銘柄名・コードで検索" value={f.query} onChange={(e) => set("query", e.target.value)} />
       <label>最低利回り <input type="number" step="0.5" min="0" value={f.minYield}
         onChange={(e) => set("minYield", Number(e.target.value) || 0)} />%</label>
-      <label><input type="checkbox" checked={f.onlyBuy} onChange={(e) => set("onlyBuy", e.target.checked)} /> 割安のみ</label>
+      <label><input type="checkbox" checked={f.onlyBuy} onChange={(e) => set("onlyBuy", e.target.checked)} /> 有望のみ</label>
       <label><input type="checkbox" checked={f.onlyQuality} onChange={(e) => set("onlyQuality", e.target.checked)} /> 優良のみ{qualityCount !== undefined && <span className="cnt">({qualityCount})</span>}</label>
       <label>利回りの背景 <select value={f.cause} onChange={(e) => set("cause", e.target.value as Filters["cause"])}
         title="増配: 直近の決算期に配当が10%以上増えた / 株価の下落: 1年で25%以上、または3年の高値から40%以上下がった">

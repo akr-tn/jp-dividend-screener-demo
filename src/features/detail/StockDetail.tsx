@@ -53,7 +53,9 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
         <Kpi label="売上成長">{fmt(m.revenue_growth, 1, "%")}</Kpi>
         <Kpi label="利益成長">{fmt(m.earnings_growth, 1, "%")}</Kpi>
         <Kpi label="配当の成長率(年率)">{fmt(m.dividend_cagr, 1, "%")}</Kpi>
+        <Kpi label="EPS(1株利益)の成長率(年率)">{m.eps_cagr == null ? "-" : `${fmt(m.eps_cagr, 1, "%")}${m.eps_years ? `(直近${m.eps_years}期)` : ""}`}</Kpi>
         <Kpi label="有利子負債/自己資本">{fmt(m.debt_to_equity, 0, "%")}</Kpi>
+        <Kpi label="自己資本比率">{fmt(m.equity_ratio, 0, "%")}</Kpi>
         <Kpi label="流動比率">{fmt(m.current_ratio, 2)}</Kpi>
         <Kpi label="FCFの配当カバー">{fmt(m.fcf_coverage, 1, "倍")}</Kpi>
         <Kpi label="株価の変動(年率)">{fmt(m.volatility, 0, "%")}</Kpi>

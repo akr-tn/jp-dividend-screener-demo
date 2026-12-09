@@ -323,3 +323,17 @@ def test_yield_cause_separates_dividend_increase_from_price_drop():
     prices = [[(today - timedelta(days=d)).isoformat(), 100.0 if d > 200 else 70.0] for d in range(400, -1, -1)]
     assert price_change_1y(prices, today) == -30.0
     assert price_change_1y(prices[-200:], today) is None             # 1年分なければ判定しない
+
+
+def test_equity_ratio_and_eps_growth():
+    from pipeline.metrics import equity_ratio, eps_growth
+    bal = [{"period_end": "2024-03-31", "equity": 50.0, "assets": 200.0}, {"period_end": "2025-03-31", "equity": 60.0, "assets": 200.0}]
+    assert equity_ratio(bal, "化学") == 30.0                                   # 直近の決算
+    assert equity_ratio(bal, "銀行業") is None and equity_ratio(bal, "保険業") is None   # 金融業は対象外
+    assert equity_ratio([{"period_end": "2025-03-31", "equity": 60.0, "assets": None}], "化学") is None
+    assert equity_ratio([], "化学") is None and equity_ratio(None, "化学") is None
+    fin = [{"year": 2021, "eps": 100.0}, {"year": 2022, "eps": 110.0}, {"year": 2023, "eps": 121.0}, {"year": 2024, "eps": 133.1}]
+    assert eps_growth(fin) == (10.0, 4)                                        # 年10%で成長
+    assert eps_growth(fin[:2]) == (None, None)                                 # 3期未満は出さない
+    assert eps_growth([{"year": 2021, "eps": -5.0}, {"year": 2022, "eps": 3.0}, {"year": 2023, "eps": 9.0}])[0] is None   # 最初が赤字なら、出さない
+    assert eps_growth([{"year": 2021, "eps": 5.0}, {"year": 2022, "eps": 3.0}, {"year": 2023, "eps": -9.0}])[0] is None

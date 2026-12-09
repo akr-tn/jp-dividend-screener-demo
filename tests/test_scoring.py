@@ -5,7 +5,7 @@ GOOD = {
     "earnings_stable": True, "increase_years": 6, "dividend_cagr": 8, "revenue_growth": 6, "earnings_growth": 12,
     "roe": 12, "op_margin": 12, "ma200_dev": -8, "pos52": 20, "yield": 4.0, "annual_years": 8,
     "per_vs_sector": 0.7, "pbr_vs_sector": 0.7, "debt_to_equity": 30, "current_ratio": 2.0,
-    "fcf_coverage": 2.5, "volatility": 15, "avg_turnover": 5e8,
+    "fcf_coverage": 2.5, "volatility": 15, "avg_turnover": 5e8, "equity_ratio": 60, "eps_cagr": 12, "eps_years": 5,
     "yield_pct_3y": 90, "yield_pct_5y": 90, "per_vs_self": 0.6, "per_median": 16.0, "per_hist_n": 4,
     "pbr_vs_self": 0.6, "pbr_median": 1.5, "pbr_hist_n": 4, "price_pos": 10, "drawdown_3y": -35, "rsi14": 25,
 }
@@ -14,7 +14,7 @@ BAD = {
     "earnings_stable": False, "increase_years": 0, "dividend_cagr": -5, "revenue_growth": -8, "earnings_growth": -20,
     "roe": 2, "op_margin": 1, "ma200_dev": 30, "pos52": 95, "yield": 2.0, "annual_years": 8,
     "per_vs_sector": 1.8, "pbr_vs_sector": 2.0, "debt_to_equity": 400, "current_ratio": 0.5,
-    "fcf_coverage": -1.0, "volatility": 60, "avg_turnover": 2e7,
+    "fcf_coverage": -1.0, "volatility": 60, "avg_turnover": 2e7, "equity_ratio": 10, "eps_cagr": -8, "eps_years": 5,
     "yield_pct_3y": 5, "yield_pct_5y": 5, "per_vs_self": 1.6, "per_median": 15.0, "per_hist_n": 4,
     "pbr_vs_self": 1.5, "pbr_median": 1.2, "pbr_hist_n": 4, "price_pos": 95, "drawdown_3y": -2, "rsi14": 80,
 }
@@ -74,7 +74,7 @@ def test_financial_company_without_cashflow_data_is_not_penalised():
 
 
 def test_health_and_cashflow_rules():
-    weak = {**GOOD, "debt_to_equity": 400, "current_ratio": 0.5, "fcf_coverage": -0.5}
+    weak = {**GOOD, "debt_to_equity": 400, "current_ratio": 0.5, "equity_ratio": 5, "fcf_coverage": -0.5}
     sig = buy_signal(weak)
     cats = {c["key"]: c for c in sig["categories"]}
     assert cats["health"]["score"] == 0 and cats["cashflow"]["score"] == 0
@@ -104,7 +104,7 @@ def test_yield_reason_states_actual_span():
 def test_valuation_has_largest_weight_and_past_comparison_rules():
     sig = buy_signal(GOOD)
     val = next(c for c in sig["categories"] if c["key"] == "valuation")
-    assert val["max"] == 45
+    assert val["max"] == 32
     texts = " ".join(r["text"] for r in sig["reasons"] if r["category"] == "valuation")
     for needle in ("利回りの水準", "利回りの位置", "PERは自身の過去", "PBRは自身の過去", "株価位置"):
         assert needle in texts
@@ -178,6 +178,63 @@ def test_streak_weights_are_small_and_do_not_reward_long_streaks_more():
     long = buy_signal({"nocut_years": 30, "increase_years": 20})
     mid = buy_signal({"nocut_years": 10, "increase_years": 3})
     assert long["raw_score"] == mid["raw_score"] == 100     # 10年・3年で、満点に届く
-    assert buy_signal({"nocut_years": 5, "increase_years": 1})["raw_score"] == round(100 * 2 / 4)
+    assert buy_signal({"nocut_years": 5, "increase_years": 1})["raw_score"] == round(100 * (2 / 3 * 4) / (4 + 3))   # 非減配5年は2/3点。連続増配1年は0点
     stab = next(c for c in buy_signal(GOOD)["categories"] if c["key"] == "stability")
-    assert stab["max"] == 13
+    assert stab["max"] == 13   # 連続増配は、安定性ではなく、成長性に入る
+
+
+def test_weights_add_up_to_100_by_group():
+    from pipeline.scoring import GROUP_NOMINAL, GROUPS, RULES, WEIGHTS, CATEGORY_OF
+    assert set(WEIGHTS) == {f.__name__ for f in RULES}          # すべてのルールに配点がある
+    assert sum(WEIGHTS.values()) == 100 and sum(GROUP_NOMINAL.values()) == 100
+    sig = buy_signal(GOOD)
+    cat = {c["key"]: c["max"] for c in sig["categories"]}
+    for key, _, cats in GROUPS:
+        assert sum(cat[c] for c in cats) == GROUP_NOMINAL[key]   # 観点の合計が、3つの点数の満点に一致する
+    assert CATEGORY_OF["_increase"] == "growth"
+
+
+def test_three_scores_are_separate_and_normalized():
+    g = {x["key"]: x for x in buy_signal(GOOD)["groups"]}
+    assert [x["label"] for x in buy_signal(GOOD)["groups"]] == ["割安度", "安定性", "成長性"]
+    assert g["value"]["score"] == g["stability"]["score"] == g["growth"]["score"] == 100
+    assert all(x["available"] == 1.0 for x in g.values())      # すべての指標が使えた
+    b = {x["key"]: x for x in buy_signal(BAD)["groups"]}
+    assert b["stability"]["score"] < 30 and b["growth"]["score"] < 30
+    only = {x["key"]: x for x in buy_signal({"nocut_years": 10})["groups"]}
+    assert only["value"]["score"] is None and only["value"]["available"] == 0       # 指標がなければ、点数は出さない
+    assert only["growth"]["available"] == 0.1                                      # 連続増配(3点)だけ。使えた配点の割合は、10%
+
+
+def test_stable_and_growing_is_needed_to_be_buy():
+    # 割安(利回り・PER・PBR・株価位置)は満点でも、安定性・成長性が低ければ、「買い時」にしない
+    weak = {**GOOD, "nocut_years": 0, "payout": 85, "earnings_stable": False, "debt_to_equity": 300, "current_ratio": 0.6,
+            "equity_ratio": 8, "fcf_coverage": -1, "volatility": 60, "avg_turnover": 1.5e7,
+            "dividend_cagr": -5, "increase_years": 0, "revenue_growth": -8, "earnings_growth": -20, "eps_cagr": -8,
+            "roe": 2, "op_margin": 1, "latest_loss": False}
+    sig = buy_signal(weak)
+    assert not sig["balance_gate"]["passed"] and set(sig["balance_gate"]["failed"]) == {"安定性", "成長性"}
+    assert sig["score"] <= WARNING_CAP and sig["label"] != "買い時"
+    # 成長性も割安度も満点で、安定性だけが低い銘柄: 素点は70以上でも、「買い時」にならない
+    unstable = {**GOOD, "payout": 85, "earnings_stable": False, "debt_to_equity": 300, "current_ratio": 0.6, "equity_ratio": 8,
+                "fcf_coverage": -1, "volatility": 60, "avg_turnover": 1.5e7}
+    sig = buy_signal(unstable)
+    assert sig["warnings"] == [] and sig["raw_score"] >= 70
+    assert sig["balance_gate"]["failed"] == ["安定性"] and sig["score"] == WARNING_CAP and sig["label"] == "検討"
+    assert buy_signal(GOOD)["balance_gate"] == {"passed": True, "failed": [], "need": {"stability": 50, "growth": 40}}
+
+
+def test_balance_gate_is_skipped_when_few_measures_are_available():
+    # 割安度の指標だけで、安定性・成長性の指標がほとんど取れない銘柄は、そこでは、除かない
+    sig = buy_signal({"yield": 4.0, "yield_percentile": 90, "yield_avg": 3.0, "yield_years": 10.0, "yield_pct_3y": 90, "yield_pct_5y": 90,
+                      "per_vs_self": 0.6, "per_median": 16.0, "per_hist_n": 4, "price_pos": 10, "drawdown_3y": -35, "roe": 1.0})
+    assert sig["balance_gate"]["passed"]                       # 成長性は、ROEだけ(満点の20%)で、判定しない
+
+
+def test_equity_ratio_and_eps_cagr_rules():
+    from pipeline.scoring import _eps_cagr, _equity_ratio
+    assert _equity_ratio({"equity_ratio": 60}).pts == 3 and _equity_ratio({"equity_ratio": 40}).pts == 2
+    assert _equity_ratio({"equity_ratio": 15}).pts == 0 and _equity_ratio({"equity_ratio": None}) is None
+    assert _equity_ratio({"equity_ratio": 40}).ok and not _equity_ratio({"equity_ratio": 39}).ok
+    assert _eps_cagr({"eps_cagr": 12}).pts == 5 and _eps_cagr({"eps_cagr": 6}).pts == 4 and _eps_cagr({"eps_cagr": -3}).pts == 0
+    assert _eps_cagr({"eps_cagr": None}) is None and "5期" in _eps_cagr({"eps_cagr": 4, "eps_years": 5}).text

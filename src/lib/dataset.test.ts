@@ -31,6 +31,12 @@ describe("public/data/stocks.json", () => {
       expect(Array.isArray(s.signal.warnings)).toBe(true);
       expect(s.signal.gate).toMatchObject({ passed: expect.any(Boolean), favorable: expect.any(Array), available: expect.any(Array), need: expect.any(Number) });
       if (!s.signal.gate.passed) expect(s.signal.label).not.toBe("買い時");   // 割安の根拠が足りなければ買い時にならない
+      // 安定性・成長性が下限に届かなければ、買い時にならない(割安度だけで決まらない)
+      if (s.signal.balance_gate && !s.signal.balance_gate.passed) expect(s.signal.label).not.toBe("買い時");
+      if (s.signal.groups) {   // 古いデータ(次の更新まで)には、ない
+        expect(s.signal.groups.map((g: { key: string }) => g.key)).toEqual(["value", "stability", "growth"]);
+        for (const g of s.signal.groups as { score: number | null }[]) expect(g.score === null || (g.score >= 0 && g.score <= 100)).toBe(true);
+      }
       expect(s.signal.categories.length).toBeGreaterThan(0);
       expect(s.signal.score).toBeLessThanOrEqual(s.signal.raw_score);
       for (const key of ["annual_dividends", "yield_history", "price_history", "financials"]) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Stock } from "../types";
-import { defaultDir, defaultFilters, filterStocks, inBuyZone, isHighDev, isStalePrice, latestPriceDate, sortStocks } from "./stocks";
+import { defaultDir, defaultFilters, filterStocks, groupScore, inBuyZone, isHighDev, isStalePrice, latestPriceDate, sortStocks } from "./stocks";
 
 function stock(code: string, name: string, over: { yield?: number | null; nocut?: number; score?: number; label?: Stock["signal"]["label"]; size?: Stock["size"]; style?: Stock["style"]; quality?: boolean } = {}): Stock {
   return {
@@ -24,6 +24,24 @@ const none = new Set<string>();
 const A = stock("1111", "アルファ", { yield: 4, nocut: 10, score: 80, label: "買い時" });
 const B = stock("2222", "ベータ", { yield: 2, nocut: 3, score: 40, label: "様子見" });
 const C = stock("3333", "ガンマ", { yield: null, nocut: 0, score: 60 });
+
+describe("3つの点数(割安度・安定性・成長性)", () => {
+  const withGroups = (st: Stock, v: number | null, sb: number | null, g: number | null): Stock => ({
+    ...st, signal: { ...st.signal, groups: [
+      { key: "value", label: "割安度", score: v, available: 1 }, { key: "stability", label: "安定性", score: sb, available: 1 },
+      { key: "growth", label: "成長性", score: g, available: 1 }] } });
+  it("groupScore は、点数を返す。古いデータ・指標なしは null", () => {
+    expect(groupScore(withGroups(A, 80, 60, 40), "stability")).toBe(60);
+    expect(groupScore(withGroups(A, 80, null, 40), "stability")).toBeNull();
+    expect(groupScore(A, "growth")).toBeNull();
+  });
+  it("安定性・成長性・割安度で並べ替えられる。値なしは、いつも末尾", () => {
+    const a = withGroups(A, 50, 90, 10), b = withGroups(B, 70, 60, 80), c = withGroups(C, null, null, null);
+    expect(sortStocks([a, b, c], "stability", -1, none).map((s) => s.code)).toEqual(["1111", "2222", "3333"]);
+    expect(sortStocks([a, b, c], "growth", -1, none).map((s) => s.code)).toEqual(["2222", "1111", "3333"]);
+    expect(sortStocks([a, b, c], "valueScore", 1, none).map((s) => s.code)).toEqual(["1111", "2222", "3333"]);
+  });
+});
 
 describe("filterStocks", () => {
   it("検索はコードと銘柄名に効く", () => {

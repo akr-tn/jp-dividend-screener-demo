@@ -165,6 +165,31 @@ def dividend_cagr(annual, min_span=3, max_span=5):
     return round(((annual[last] / annual[base]) ** (1 / n) - 1) * 100, 2)
 
 
+FINANCIAL_SECTORS = ("銀行業", "保険業", "証券、商品先物取引業", "その他金融業")   # 自己資本比率の見方が違うので、対象外にする
+
+
+def equity_ratio(balance, sector):
+    """直近の決算の自己資本比率(%)。総資産・自己資本が取れない、または金融業なら None。"""
+    if sector in FINANCIAL_SECTORS:
+        return None
+    for b in reversed(balance or []):
+        eq, assets = b.get("equity"), b.get("assets")
+        if eq is not None and assets and assets > 0:
+            return round(eq / assets * 100, 1)
+    return None
+
+
+def eps_growth(financials, min_periods=3):
+    """EPS(1株利益)の年平均成長率(%)と、使った期の数。最初と最後が、どちらも黒字(EPS>0)で、3期以上のときだけ。概算。"""
+    eps = [(r["year"], r["eps"]) for r in financials if r.get("eps") is not None]
+    if len(eps) < min_periods:
+        return None, None
+    (y0, e0), (y1, e1) = eps[0], eps[-1]
+    if e0 <= 0 or e1 <= 0 or y1 <= y0:
+        return None, len(eps)
+    return round(((e1 / e0) ** (1 / (y1 - y0)) - 1) * 100, 1), len(eps)
+
+
 def earnings_flags(financials):
     """(黒字安定, 直近赤字)。純利益が取れた年が3年未満なら (None, None)。"""
     ni = [r["net_income"] for r in financials if r.get("net_income") is not None]
@@ -379,6 +404,8 @@ def build(raw, today=None, quality=None):
         if px and m["high52"] > m["low52"]:
             m["pos52"] = round((px - m["low52"]) / (m["high52"] - m["low52"]) * 100, 1)
     m["earnings_stable"], m["latest_loss"] = earnings_flags(raw.get("financials", []))
+    m["equity_ratio"] = equity_ratio(raw.get("balance"), raw.get("sector"))
+    m["eps_cagr"], m["eps_years"] = eps_growth(raw.get("financials", []))
     m["price_chg_1y"] = price_change_1y(prices, today)
     m["div_chg_fy"] = dividend_change_fy(annual)
     m["yield_cause"] = yield_cause(m["div_chg_fy"], m["price_chg_1y"], m["drawdown_3y"])

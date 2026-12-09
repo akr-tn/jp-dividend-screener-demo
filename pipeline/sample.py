@@ -49,15 +49,16 @@ def gen(code, policy, today, name=None):
          "fcf": rnd.uniform(-0.1, 1.5) * 3e11, "shares": rnd.uniform(5e8, 4e9)}
     rev = rnd.uniform(3, 15) * 1e12
     fin = []
+    eps0, eps_g = rnd.uniform(150, 400), rnd.uniform(-0.06, 0.12)   # EPSは、年ごとに、ある程度なめらかに増減する
     for y in range(today.year - 4, today.year):
         rev *= rnd.uniform(0.95, 1.1)
         fin.append({"year": y, "period_end": f"{y}-03-31", "revenue": rev, "op_income": rev * f["op_margin"] / 100,
-                    "net_income": rev * f["op_margin"] / 100 * 0.7, "eps": round(rnd.uniform(150, 400), 1)})
+                    "net_income": rev * f["op_margin"] / 100 * 0.7, "eps": round(eps0 * (1 + eps_g) ** (y - (today.year - 4)), 1)})
     return {"code": code, "name": name or NAMES.get(code, code), "sector": SECTORS.get(code), "size": SIZES.get(code),
             "style": STYLES.get(code), "policy": policy,
             "prices": prices, "dividends": divs, "fundamentals": f,
             "balance": [{"period_end": x["period_end"], "equity": 1e11 * rnd.uniform(0.8, 1.4) * (1 + 0.04 * i),
-                         "shares": 1e8} for i, x in enumerate(fin)],
+                         "shares": 1e8, "assets": 1e11 * rnd.uniform(1.6, 5.0)} for i, x in enumerate(fin)],
             "avg_turnover": rnd.uniform(5e6, 5e9), "financials": fin}
 
 

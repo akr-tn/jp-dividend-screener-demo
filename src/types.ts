@@ -68,6 +68,11 @@ export interface Metrics {
   price_chg_1y?: number | null;
   /** 直近の決算期の年間配当が、前の期から何%変わったか(古いデータには、ない) */
   div_chg_fy?: number | null;
+  /** 自己資本比率(%)。金融業・総資産が取れない銘柄はnull(古いデータには、ない) */
+  equity_ratio?: number | null;
+  /** EPS(1株利益)の年平均成長率(%)と、使った期の数。概算。最初か最後が赤字ならnull(古いデータには、ない) */
+  eps_cagr?: number | null;
+  eps_years?: number | null;
   /** 利回りの背景。increase=増配(配当が10%以上増えた) / drop=株価の大幅下落(1年で-25%以下、または3年の高値から-40%以下) / both=両方 */
   yield_cause?: "increase" | "drop" | "both" | null;
   /** 株価が大きく下がった銘柄で、業績・配当の悪化の兆候(赤字・大幅減益・直近の減配)が重なるか */
@@ -86,6 +91,10 @@ export type CategoryKey =
   | "valuation" | "stability" | "health" | "cashflow" | "growth" | "quality" | "timing" | "market";
 export interface Reason { ok: boolean; text: string; category: CategoryKey }
 export interface CategoryScore { key: CategoryKey; label: string; score: number; max: number }
+/** 3つの点数(割安度・安定性・成長性)。score は0〜100。使える指標がなければnull。available は、使えた指標の配点の割合(0〜1) */
+export interface SignalGroup { key: "value" | "stability" | "growth"; label: string; score: number | null; available: number }
+/** 安定性・成長性が、「買い時」にするための下限に届いているか(使える指標が少ない項目は、判定しない) */
+export interface BalanceGate { passed: boolean; failed: string[]; need: { stability: number; growth: number } }
 export interface Signal {
   /** 警告があるか、割安の根拠が足りなければ上限(69)が掛かった後の値 */
   score: number;
@@ -94,6 +103,9 @@ export interface Signal {
   raw_score: number;
   reasons: Reason[];
   categories: CategoryScore[];
+  /** 3つの点数。古いデータには、ない */
+  groups?: SignalGroup[];
+  balance_gate?: BalanceGate;
   /** 危険信号。1つでもあれば「買い時」にならない */
   warnings: string[];
   /** 過去比較の物差し(利回り・PER・PBR・株価位置)のうち、割安を示すものが足りているか。足りないと「買い時」にならない */
