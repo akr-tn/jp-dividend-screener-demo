@@ -28,7 +28,7 @@ export default function App() {
       <main>
         {data && (stock
           ? <StockDetail stock={stock} onBack={() => go("")} />
-          : <StockList stocks={data.stocks} priceDate={priceDate} favs={favs} onToggleFav={toggleFav} onOpen={go} />)}
+          : <StockList stocks={data.stocks} criteria={data.quality_criteria} priceDate={priceDate} favs={favs} onToggleFav={toggleFav} onOpen={go} />)}
       </main>
       <footer>
         データは Yahoo Finance(yfinance)由来で、遅延・誤りを含む場合があります。配当方針は手動管理です。買い時スコアは機械的な目安であり投資助言ではありません。投資は自己責任で。

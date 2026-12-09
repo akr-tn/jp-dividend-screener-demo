@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { Stock } from "../types";
 import { defaultDir, defaultFilters, filterStocks, inBuyZone, isHighDev, isStalePrice, latestPriceDate, sortStocks } from "./stocks";
 
-function stock(code: string, name: string, over: { yield?: number | null; nocut?: number; score?: number; label?: Stock["signal"]["label"]; size?: Stock["size"]; style?: Stock["style"] } = {}): Stock {
+function stock(code: string, name: string, over: { yield?: number | null; nocut?: number; score?: number; label?: Stock["signal"]["label"]; size?: Stock["size"]; style?: Stock["style"]; quality?: boolean } = {}): Stock {
   return {
-    code, name, sector: null, size: over.size ?? null, size_basis: over.size ? "TOPIX" : null, style: over.style ?? null,
+    code, name, sector: null, size: over.size ?? null, size_basis: over.size ? "TOPIX" : null, style: over.style ?? null, quality: over.quality ?? false,
     policy: "", updated: "2026-01-01",
     metrics: {
       price: 1000, price_date: "2026-12-08", yield: over.yield === undefined ? 3 : over.yield, ttm_dividend: 30, yield_avg: 3, yield_years: 10,
@@ -125,5 +125,21 @@ describe("利回り偏差値", () => {
   it("高い順が初期の並び。値なしは末尾", () => {
     const [a, b, c] = [withDev("a", 45), withDev("b", 72), withDev("c", null)];
     expect(sortStocks([a, c, b], "yieldDev", defaultDir("yieldDev"), none)).toEqual([b, a, c]);
+  });
+});
+
+describe("優良銘柄", () => {
+  const Q = stock("8001", "優良", { quality: true });
+  const N = stock("8002", "通常");
+  it("優良のみで絞り込める", () => {
+    expect(filterStocks([Q, N], { ...defaultFilters, onlyQuality: true }, none)).toEqual([Q]);
+    expect(filterStocks([Q, N], defaultFilters, none)).toEqual([Q, N]);
+  });
+  it("増配率・ROEで並べ替えられる(値なしは末尾)", () => {
+    const a = stock("a", "a"), b = stock("b", "b"), c = stock("c", "c");
+    a.metrics.dividend_cagr = 3; b.metrics.dividend_cagr = 9; c.metrics.dividend_cagr = null;
+    expect(sortStocks([a, c, b], "cagr", defaultDir("cagr"), none)).toEqual([b, a, c]);
+    a.metrics.roe = 5; b.metrics.roe = 2;
+    expect(sortStocks([b, a], "roe", defaultDir("roe"), none)).toEqual([a, b]);
   });
 });

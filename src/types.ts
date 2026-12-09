@@ -121,6 +121,8 @@ export interface Stock {
   size_basis: "TOPIX" | "時価総額" | null;
   /** 景気感応。33業種の対応表+個別の上書き */
   style: Style | null;
+  /** 優良銘柄か(非減配・連続増配が基準以上で、買い時スコアの警告がない)。基準は Dataset.quality_criteria */
+  quality: boolean;
   policy: string;
   metrics: Metrics;
   signal: Signal;
@@ -131,9 +133,12 @@ export interface Stock {
   updated: string;
 }
 
+export interface QualityCriteria { min_nocut_years: number; min_increase_years: number }
+
 export interface Dataset {
   generated: string;
   sample: boolean;
   failed: string[];
+  quality_criteria: QualityCriteria;
   stocks: Stock[];
 }

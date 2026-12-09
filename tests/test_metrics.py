@@ -200,3 +200,28 @@ def test_build_reports_yield_deviation():
     from pipeline import sample
     stock = build(sample.gen("8058", "", TODAY), TODAY)
     assert stock["metrics"]["yield_dev"] is not None and 0 <= stock["metrics"]["yield_dev"] <= 100
+
+
+def test_quality_criteria_defaults_and_overrides():
+    from pipeline.config import quality_criteria
+    assert quality_criteria() == {"min_nocut_years": 10, "min_increase_years": 3}
+    assert quality_criteria({"enabled": True, "min_nocut_years": 7, "min_yield": 1.5}) == {"min_nocut_years": 7, "min_increase_years": 3}
+
+
+def test_is_quality_needs_both_streaks_and_no_warnings():
+    from pipeline.metrics import is_quality
+    assert is_quality(10, 3, []) and is_quality(15, 8, [])
+    assert not is_quality(9, 5, []) and not is_quality(12, 2, [])        # どちらかが基準未満
+    assert not is_quality(12, 5, ["配当性向が120%と100%超"])               # 警告があれば優良にしない
+    assert is_quality(7, 1, [], {"min_nocut_years": 7, "min_increase_years": 1})   # 基準は設定で変えられる
+
+
+def test_build_marks_quality_and_dataset_carries_criteria(tmp_path, monkeypatch):
+    import json
+    from pipeline import config, sample
+    stock = build(sample.gen("8058", "", TODAY), TODAY)
+    assert stock["quality"] == (stock["metrics"]["nocut_years"] >= 10 and stock["metrics"]["increase_years"] >= 3
+                                and not stock["signal"]["warnings"])
+    monkeypatch.setattr(config, "DATA_PATH", tmp_path / "stocks.json")
+    config.write_dataset([stock], TODAY, sample=True, failed=[], quality={"min_nocut_years": 8})
+    assert json.loads((tmp_path / "stocks.json").read_text())["quality_criteria"] == {"min_nocut_years": 8, "min_increase_years": 3}

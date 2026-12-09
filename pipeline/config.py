@@ -8,6 +8,16 @@ TICKERS_PATH = ROOT / "tickers.json"
 SCREENING_PATH = ROOT / "screening.json"
 
 
+# 優良銘柄の基準。screening.json の quality(優良枠)と同じ値を、全銘柄に当てはめて「優良」の印にする
+QUALITY_DEFAULTS = {"min_nocut_years": 10, "min_increase_years": 3}
+
+
+def quality_criteria(cfg: dict | None = None) -> dict:
+    """優良銘柄の基準(非減配・連続増配の年数)。cfg は screening.json の quality 節。"""
+    c = {**QUALITY_DEFAULTS, **{k: v for k, v in (cfg or {}).items() if k in QUALITY_DEFAULTS}}
+    return {k: int(v) for k, v in c.items()}
+
+
 def load_tickers() -> list[dict]:
     return json.loads(TICKERS_PATH.read_text())
 
@@ -16,6 +26,8 @@ def load_screening() -> dict:
     return json.loads(SCREENING_PATH.read_text())
 
 
-def write_dataset(stocks: list[dict], generated, sample: bool, failed: list[str]) -> None:
-    out = {"generated": generated.isoformat(), "sample": sample, "failed": failed, "stocks": stocks}
+def write_dataset(stocks: list[dict], generated, sample: bool, failed: list[str], quality: dict | None = None) -> None:
+    """quality: 優良銘柄の基準(画面の説明に使う)。"""
+    out = {"generated": generated.isoformat(), "sample": sample, "failed": failed,
+           "quality_criteria": quality_criteria(quality), "stocks": stocks}
     DATA_PATH.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
