@@ -1,0 +1,92 @@
+"""指定した銘柄が、スクリーニングで選ばれるか・選ばれない理由を表示する(調査用。Yahoo に接続するので、Actions で動かす)。
+
+    python -m pipeline.check 1835 2001 4063
+
+本番のスクリーニング(pipeline/screen.py)と同じ取得・同じ計算で、利回り・連続増配・非減配年数を出し、
+高利回り枠・優良枠の条件を、1つずつ照らし合わせる。あわせて、全期間の配当履歴で数えた年数も出す
+(スクリーニングは直近11年分だけを見るため、年数が短く出て、優良枠から漏れていないかを確かめる)。
+"""
+import sys
+from datetime import date
+
+import yfinance as yf
+
+from . import screen
+from .config import load_screening
+from .metrics import annual_dividends, best_streaks, streaks
+
+
+def judge(st, cfg):
+    """スクリーニング用の指標 st から、各枠の判定と理由を返す。[(枠名, 通るか, 理由)]。"""
+    lo, hi = cfg["min_yield"], cfg["max_yield"]
+    y = st["yield"]
+    out = [("高利回り枠", lo <= y <= hi, f"利回り {y:.2f}% (条件 {lo}〜{hi}%)")]
+    q = cfg.get("quality") or {}
+    if q.get("enabled"):
+        why = []
+        if not (q["min_yield"] <= y <= hi):
+            why.append(f"利回り {y:.2f}% (条件 {q['min_yield']}〜{hi}%)")
+        if st["nocut_years"] < q["min_nocut_years"]:
+            why.append(f"非減配 {st['nocut_years']}年 (条件 {q['min_nocut_years']}年以上)")
+        if st["increase_years"] < q["min_increase_years"]:
+            why.append(f"連続増配 {st['increase_years']}年 (条件 {q['min_increase_years']}年以上)")
+        out.append(("優良枠", not why, "すべて満たす" if not why else " / ".join(why)))
+    return out
+
+
+def divs_of(d):
+    div = d["Dividends"].fillna(0)
+    return [(ts.strftime("%Y-%m-%d"), float(v)) for ts, v in div[div > 0].items()]
+
+
+def report(code, d11, dmax, cfg, today, meta):
+    print(f"\n===== {code} {meta.get('name', '(JPXの一覧にない)')} =====")
+    print(f"JPX一覧: {'あり' if meta else 'なし(市場区分・ETF/REIT等で除外された可能性)'}"
+          + (f"  業種={meta.get('sector')} 規模={meta.get('size')}" if meta else ""))
+    if d11 is None or d11["Close"].dropna().empty:
+        print("取得結果: 株価が取れませんでした(上場廃止・コード違い・取得失敗)")
+        return
+    st = screen.stats_from_frame(d11, today)
+    close = d11["Close"].dropna()
+    divs = divs_of(d11)
+    print(f"取得(11年): 株価 {len(close)}件 {close.index[0].date()}〜{close.index[-1].date()} 最終 {close.iloc[-1]:.1f}円 / 配当 {len(divs)}回")
+    print("直近の配当:", divs[-8:])
+    if st is None:
+        print("→ 選ばれない: 直近1年の配当がない(または株価が不正)")
+        return
+    print(f"利回り {st['yield']:.2f}% (直近12か月の配当 {st['ttm']:.2f}円 / 株価 {st['price']:.1f}円)")
+    print(f"連続増配 {st['increase_years']}年 / 非減配 {st['nocut_years']}年 (11年分・12通りの決算月の最大)")
+    for m in range(1, 13):
+        a = annual_dividends(divs, today, m)
+        i, n = streaks(a)
+        if (i, n) == (st["increase_years"], st["nocut_years"]) or m in (3, 12):
+            print(f"  決算月{m:>2}: 増配{i} 非減配{n}  年別 {list(a.items())[-12:]}")
+    verdicts = judge(st, cfg)
+    for name, ok, why in verdicts:
+        print(f"  {name}: {'通る' if ok else '通らない'} - {why}")
+    print("→ " + ("選ばれる見込み(上位の件数で、足切りされる場合を除く)" if any(ok for _, ok, _ in verdicts) else "選ばれない"))
+    if dmax is not None and not dmax["Close"].dropna().empty:
+        full = divs_of(dmax)
+        i, n = best_streaks(full, today)
+        print(f"参考: 全期間({len(full)}回、最初 {full[0] if full else None})で数えると 連続増配 {i}年 / 非減配 {n}年")
+
+
+def main(codes):
+    cfg = load_screening()
+    today = date.today()
+    try:
+        meta = screen.universe_meta(screen.load_universe(cfg["markets"]))
+    except Exception as e:
+        print(f"JPX一覧が取れませんでした: {e}")
+        meta = {}
+    syms = [f"{c}.T" for c in codes]
+    kw = dict(actions=True, group_by="ticker", auto_adjust=False, threads=True, progress=False)
+    d11 = yf.download(syms, period="11y", **kw)
+    dmax = yf.download(syms, period="max", **kw)
+    for c, sym in zip(codes, syms):
+        pick = lambda df: df[sym] if df is not None and sym in df.columns.get_level_values(0) else None
+        report(c, pick(d11), pick(dmax), cfg, today, meta.get(c, {}))
+
+
+if __name__ == "__main__":
+    main([c for c in sys.argv[1:] if c] or ["1835"])
