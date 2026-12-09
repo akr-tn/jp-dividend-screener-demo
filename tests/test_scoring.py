@@ -259,3 +259,11 @@ def test_each_category_lists_its_indicators_and_missing_ones():
     part = buy_signal({k: v for k, v in GOOD.items() if k not in ("fcf_coverage", "eps_cagr")})
     miss = {c["key"]: c["missing"] for c in part["categories"]}
     assert miss["stability"] == ["フリーCFの配当カバー"] and miss["quality"] == ["EPSの成長"]
+
+
+def test_payout_tiers_match_quality_limit():
+    from pipeline.scoring import _payout
+    got = {po: (_payout({"payout": po}).pts, _payout({"payout": po}).ok) for po in (30, 40, 47, 50, 60, 70, 85, 95)}
+    assert got == {30: (5, True), 40: (5, True), 47: (4, True), 50: (4, True),
+                   60: (2, False), 70: (2, False), 85: (1, False), 95: (0, False)}   # 50%以下が、「余力あり」
+    assert "50%以下で余力あり" in _payout({"payout": 47}).text
