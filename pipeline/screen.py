@@ -107,29 +107,40 @@ def stats_from_frame(d, today):
     if price <= 0 or ttm <= 0:
         return None
     inc, nocut = best_streaks(divs, today)   # 決算月は未取得なので、12通りで数えた最大(最終判定は、取得後に決算月で行う)
-    return {"price": price, "ttm": ttm, "yield": ttm / price * 100, "increase_years": inc, "nocut_years": nocut}
+    out = {"price": price, "ttm": ttm, "yield": ttm / price * 100, "increase_years": inc, "nocut_years": nocut}
+    # 直近60営業日の平均売買代金(円)。詳細取得(yahoo.fetch)と同じ定義。優良の基準(流動性)を、候補の段階で先に当てはめるのに使う
+    if "Volume" in d.columns:
+        recent = d[["Close", "Volume"]].dropna().tail(60)
+        if len(recent):
+            out["turnover"] = float((recent["Close"] * recent["Volume"]).mean())
+    return out
 
 
 def pick(stats, universe, cfg, watch_codes=()):
     """候補を選ぶ。ウォッチ銘柄は別枠(常に表示)なので除く。
 
-    - 高利回り枠: 利回りが min_yield〜max_yield の、利回りの高い順に上位 max_stocks
-    - 優良枠(cfg["quality"]): 利回りが低めでも、非減配・連続増配の実績が長い銘柄
+    - 高利回り枠: 利回りが min_yield〜max_yield で、min_nocut_years 年以上減配のない銘柄を、利回りの高い順に上位 max_stocks
+      (減配を繰り返す銘柄は、利回りが高く出るだけなので、上位を占めて、実績のある銘柄を押し出さないようにする)
+    - 優良枠(cfg["quality"]): 利回りが低めでも、非減配(設定すれば連続増配も)の実績が長い銘柄
       (利回り条件だけだと、増配を続けてきた優良銘柄が漏れるため)
     両枠に当てはまる銘柄は高利回り枠として扱い、重複しない。
     """
     meta = universe_meta(universe)
     lo, hi = cfg["min_yield"], cfg["max_yield"]
-    high = sorted((c for c, st in stats.items() if lo <= st["yield"] <= hi), key=lambda c: -stats[c]["yield"])
+    min_nocut = cfg.get("min_nocut_years", 0)
+    high = sorted((c for c, st in stats.items() if lo <= st["yield"] <= hi and st["nocut_years"] >= min_nocut),
+                  key=lambda c: -stats[c]["yield"])
     chosen = [(c, "高利回り") for c in high[: cfg["max_stocks"]]]
 
     q = cfg.get("quality") or {}
     if q.get("enabled"):
         taken = {c for c, _ in chosen}
+        min_turnover = q.get("min_turnover_man", 0) * 1e4   # 流動性が足りない銘柄は、どのみち優良になれないので、枠を使わない
         pool = [c for c, st in stats.items()
                 if c not in taken and q["min_yield"] <= st["yield"] <= hi
-                and st["nocut_years"] >= q["min_nocut_years"] and st["increase_years"] >= q["min_increase_years"]]
-        pool.sort(key=lambda c: (-stats[c]["increase_years"], -stats[c]["nocut_years"], -stats[c]["yield"]))
+                and st["nocut_years"] >= q["min_nocut_years"] and st["increase_years"] >= q.get("min_increase_years", 0)
+                and (st.get("turnover") is None or st["turnover"] >= min_turnover)]
+        pool.sort(key=lambda c: (-stats[c]["nocut_years"], -stats[c]["increase_years"], -stats[c]["yield"]))
         chosen += [(c, "優良") for c in pool[: q["max_stocks"]]]
 
     return [{"code": c, "name": meta[c]["name"], "sector": meta[c]["sector"], "size": meta[c]["size"], "reason": why}
