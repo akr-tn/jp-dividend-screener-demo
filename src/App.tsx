@@ -1,0 +1,34 @@
+import { useDataset, useFavorites, useHashRoute } from "./hooks";
+import StockList from "./components/StockList";
+import StockDetail from "./components/StockDetail";
+
+export default function App() {
+  const { data, error } = useDataset();
+  const [code, go] = useHashRoute();
+  const [favs, toggleFav] = useFavorites();
+  const stock = data?.stocks.find((s) => s.code === code);
+
+  return (
+    <>
+      <header>
+        <h1>高配当株マネージャー</h1>
+        <span id="meta">
+          {error ?? (data ? `更新: ${data.generated} / ${data.stocks.length}銘柄` : "読み込み中…")}
+        </span>
+      </header>
+      {data?.sample && (
+        <div id="banner">
+          ⚠ これは合成サンプルデータです(実在企業の実績ではありません)。実データは GitHub Actions の取得ジョブで生成されます。
+        </div>
+      )}
+      <main>
+        {data && (stock
+          ? <StockDetail stock={stock} onBack={() => go("")} />
+          : <StockList stocks={data.stocks} favs={favs} onToggleFav={toggleFav} onOpen={go} />)}
+      </main>
+      <footer>
+        データは Yahoo Finance(yfinance)由来で、遅延・誤りを含む場合があります。配当方針は手動管理です。買い時スコアは機械的な目安であり投資助言ではありません。投資は自己責任で。
+      </footer>
+    </>
+  );
+}

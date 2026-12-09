@@ -90,7 +90,7 @@ def main():
     if not stocks:
         sys.exit("no data fetched; keeping previous file")
     out = {"generated": date.today().isoformat(), "sample": False, "failed": failed, "stocks": stocks}
-    (ROOT / "web/data/stocks.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+    (ROOT / "public/data/stocks.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
     print(f"ok {len(stocks)} stocks, failed {failed}")
 
 

@@ -2,16 +2,16 @@
 
 > **ご注意**: このアプリはデモ用です。表示される数値や判定(買い時スコアなど)は、正確性・最新性を保証するものではなく、誤りを含む可能性があります。投資判断には使用せず、必ず企業の開示資料や証券会社の情報で確認してください。
 
-配当利回り・利回り推移・連続増配・非減配年数・配当方針・業績指標・買い時スコアを一覧/詳細で確認する静的Webアプリ。
+配当利回り・利回り推移・連続増配・非減配年数・配当方針・業績指標・買い時スコアを一覧/詳細で確認する静的Webアプリ(React + TypeScript + Vite)。
 
-- データ取得: `scripts/fetch_data.py`(yfinance)→ `web/data/stocks.json`
+- データ取得: `scripts/fetch_data.py`(yfinance)→ `public/data/stocks.json`
 - ホスティング: GitHub Pages(公開リポジトリの場合は無料枠で利用可能)。GitHub Actions が平日夕方に自動更新
 - お気に入りはブラウザの localStorage に保存(サーバー不要)
 
 ## 使い方
 1. `tickers.json` に銘柄コードと配当方針(手動メモ)を追加
 2. リポジトリの Settings → Pages → Source を「GitHub Actions」に設定
-3. ローカル確認: `pip install yfinance && python scripts/fetch_data.py && python -m http.server -d web`
+3. ローカル確認: `pip install yfinance xlrd openpyxl && python scripts/fetch_data.py && npm ci && npm run dev`
    (ネット無しなら `python scripts/make_sample.py` で合成サンプル)
 
 ## 買い時スコア(0〜100の目安)
