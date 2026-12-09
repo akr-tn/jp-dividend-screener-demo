@@ -45,9 +45,12 @@ const COLUMNS: Record<SortKey, Column> = {
         <div className="who">
           <span className={"star" + (fav ? " on" : "")} title="お気に入り"
             onClick={(e) => { e.stopPropagation(); onToggleFav(s.code); }}>{fav ? "★" : "☆"}</span>
-          <div>
-            <b>{s.name}</b>{s.quality && <span className="q-badge" title="優良銘柄(非減配・連続増配が基準以上で、警告なし)">優良</span>}
-            <div className="sub">{s.code}{s.sector ? ` · ${s.sector}` : ""}</div>
+          <div className="who-text">
+            <div className="name-line">
+              <b className="name-text" title={s.name}>{s.name}</b>
+              {s.quality && <span className="q-badge" title="優良銘柄(非減配・連続増配が基準以上で、警告なし)">優良</span>}
+            </div>
+            <div className="sub">{s.code}{s.sector && <span className="sector-part"> · {s.sector}</span>}</div>
             {streakInName && <div className="sub narrow-only"><span className="nw">増配{s.metrics.increase_years}年</span> · <span className="nw">非減配{s.metrics.nocut_years}年</span></div>}
           </div>
         </div>
