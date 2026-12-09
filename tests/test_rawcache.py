@@ -179,6 +179,32 @@ def test_failed_tickers_are_remembered_and_reported(env, monkeypatch):
     assert read(env)["failed"] == ["9999"]                                        # 失敗の記録は引き継ぐ
 
 
+def test_reuse_does_not_retry_failed_tickers(env, monkeypatch):
+    log = []
+
+    def fetch_raw(tk):
+        log.append(tk["code"])
+        if tk["code"] == "9999":
+            raise RuntimeError("boom")
+        return sample.gen(tk["code"], "", TODAY)
+    monkeypatch.setattr(fetch, "candidates", lambda: [{"code": "8058", "watch": True}, {"code": "9999", "watch": True}])
+    monkeypatch.setattr(fetch, "fetch_raw", fetch_raw)
+    monkeypatch.setenv("FETCH_MODE", "refresh")
+    fetch.main()
+    assert log == ["8058", "9999"]
+    monkeypatch.setattr(fetch, "load_tickers", lambda: [{"code": "8058"}, {"code": "9999"}])   # 失敗した銘柄は、まだウォッチに入っている
+    monkeypatch.setenv("FETCH_MODE", "reuse")
+    for _ in range(2):
+        log.clear()
+        fetch.main()
+        assert log == []                                                          # 再計算では取り直さない
+        assert read(env)["failed"] == ["9999"]                                    # 失敗の記録は増えない(重複なし)
+    monkeypatch.setenv("FETCH_MODE", "refresh")
+    log.clear()
+    fetch.main()
+    assert "9999" in log                                                          # 定期取得(全取得)では、取り直す
+
+
 def test_no_records_exits_without_overwriting(env, monkeypatch):
     monkeypatch.setattr(fetch, "candidates", lambda: [{"code": "9999", "watch": True}])
     monkeypatch.setattr(fetch, "fetch_raw", lambda tk: (_ for _ in ()).throw(RuntimeError("down")))
