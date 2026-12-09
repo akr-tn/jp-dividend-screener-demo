@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { QualityCriteria, Stock } from "../../types";
-import { defaultDir, defaultFilters, filterStocks, sortStocks, type SortDir, type SortKey } from "../../lib/stocks";
+import type { ListPrefs } from "../../lib/prefs";
+import { defaultDir, filterStocks, sortStocks, type SortKey } from "../../lib/stocks";
 import FilterBar from "./FilterBar";
 import StockTable from "./StockTable";
 import { VIEW_SORT, type View } from "./columns";
@@ -11,16 +12,16 @@ interface Props {
   criteria: QualityCriteria;
   /** 最新の株価の日付(テーブルの注記用) */
   priceDate: string | null;
+  /** タブ・絞り込み・並び順。画面をまたいで残すため、状態は親(App)が持つ */
+  prefs: ListPrefs;
+  onPrefs: (p: ListPrefs) => void;
   favs: ReadonlySet<string>;
   onToggleFav: (code: string) => void;
   onOpen: (code: string) => void;
 }
 
-export default function StockList({ stocks, criteria, priceDate, favs, onToggleFav, onOpen }: Props) {
-  const [view, setView] = useState<View>("all");
-  const [filters, setFilters] = useState(defaultFilters);
-  const [sortKey, setSortKey] = useState<SortKey>(VIEW_SORT.all);
-  const [sortDir, setSortDir] = useState<SortDir>(defaultDir(VIEW_SORT.all));
+export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs, favs, onToggleFav, onOpen }: Props) {
+  const { view, filters, sortKey, sortDir } = prefs;
 
   const effective = useMemo(() => ({ ...filters, onlyQuality: view === "quality" }), [filters, view]);
   const rows = useMemo(
@@ -30,14 +31,10 @@ export default function StockList({ stocks, criteria, priceDate, favs, onToggleF
   const qualityCount = useMemo(() => stocks.filter((s) => s.quality).length, [stocks]);
 
   const onSort = (k: SortKey) => {
-    if (k === sortKey) setSortDir((d) => (d === 1 ? -1 : 1));
-    else { setSortKey(k); setSortDir(defaultDir(k)); }
+    if (k === sortKey) onPrefs({ ...prefs, sortDir: sortDir === 1 ? -1 : 1 });
+    else onPrefs({ ...prefs, sortKey: k, sortDir: defaultDir(k) });
   };
-  const switchView = (v: View) => {
-    setView(v);
-    setSortKey(VIEW_SORT[v]);
-    setSortDir(defaultDir(VIEW_SORT[v]));
-  };
+  const switchView = (v: View) => onPrefs({ ...prefs, view: v, sortKey: VIEW_SORT[v], sortDir: defaultDir(VIEW_SORT[v]) });
 
   return (
     <section>
@@ -55,7 +52,7 @@ export default function StockList({ stocks, criteria, priceDate, favs, onToggleF
           配当の実績を重視した列で表示します。機械的な目安で、将来の増配を保証するものではありません。
         </p>
       )}
-      <FilterBar filters={effective} onChange={(f) => setFilters(f)} />
+      <FilterBar filters={effective} onChange={(f) => onPrefs({ ...prefs, filters: { ...f, onlyQuality: false } })} />
       <StockTable rows={rows} view={view} priceDate={priceDate} favs={favs} onSort={onSort} onToggleFav={onToggleFav} onOpen={onOpen} />
     </section>
   );

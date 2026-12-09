@@ -8,7 +8,7 @@
 
 - データ取得: `pipeline/`(`python -m pipeline.fetch`)(yfinance)→ `public/data/stocks.json`
 - ホスティング: GitHub Pages(公開リポジトリの場合は無料枠で利用可能)。GitHub Actions が平日夕方に自動更新
-- お気に入りはブラウザの localStorage に保存(サーバー不要)
+- お気に入りと、一覧の表示設定(タブ・絞り込み・並び順)はブラウザの localStorage に保存(サーバー不要)。詳細画面から戻っても、再読み込みしても残る
 
 ## アーキテクチャ
 サーバーを持たない静的サイトです。データ取得と計算は GitHub Actions 上で Python が行い、結果を1つの JSON にして、画面(React)がそれを読み込んで表示します。
@@ -186,7 +186,7 @@ flowchart LR
 - **ウォッチ銘柄の一覧と日本語名(`code` / `name`)**: 条件に関係なく常に表示する銘柄。自動選定された銘柄には配当方針を書けないため、方針を載せたい銘柄はここに追加します。
 
 自動で取得・計算するもの: 株価、配当利回り、利回り推移、連続増配・非減配年数、PER、PBR、配当性向、業績指標、買い時スコア、(自動選定銘柄の)銘柄名・業種、規模区分、景気区分(業種の対応表から)。
-お気に入り(★)はブラウザの localStorage にのみ保存され、リポジトリには含まれません。
+お気に入り(★)と、一覧の表示設定(タブ・絞り込み・並び順)は、ブラウザの localStorage にのみ保存され、リポジトリには含まれません。
 
 ## ディレクトリ構成
 ```
@@ -202,7 +202,7 @@ pipeline/            データ取得・計算(Python)。`python -m pipeline.fetc
 src/                 画面(React + TypeScript)
   types.ts           stocks.json の型(pipeline の出力と対応)
   lib/               画面に依存しない純粋関数(整形、絞り込み・並べ替え)
-  hooks/             データ読み込み、URLハッシュのルーティング、お気に入り
+  hooks/             データ読み込み、URLハッシュのルーティング、お気に入り、一覧の表示設定
   features/list/     一覧(FilterBar / StockTable / StockList)
   features/detail/   詳細(StockDetail / FinancialsTable)
   components/charts/ SVGグラフ(LineChart / BarChart)

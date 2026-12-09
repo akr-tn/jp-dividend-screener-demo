@@ -1,6 +1,7 @@
 import { useDataset } from "./hooks/useDataset";
 import { useFavorites } from "./hooks/useFavorites";
 import { useHashRoute } from "./hooks/useHashRoute";
+import { useListPrefs } from "./hooks/useListPrefs";
 import { latestPriceDate } from "./lib/stocks";
 import StockList from "./features/list/StockList";
 import StockDetail from "./features/detail/StockDetail";
@@ -9,6 +10,7 @@ export default function App() {
   const { data, error } = useDataset();
   const [code, go] = useHashRoute();
   const [favs, toggleFav] = useFavorites();
+  const [prefs, setPrefs] = useListPrefs();   // 一覧の絞り込み・並び順。詳細から戻っても残す
   const stock = data?.stocks.find((s) => s.code === code);
   const priceDate = data ? latestPriceDate(data.stocks) : null;
 
@@ -33,7 +35,7 @@ export default function App() {
       <main>
         {data && (stock
           ? <StockDetail stock={stock} onBack={() => go("")} />
-          : <StockList stocks={data.stocks} criteria={data.quality_criteria} priceDate={priceDate} favs={favs} onToggleFav={toggleFav} onOpen={go} />)}
+          : <StockList stocks={data.stocks} criteria={data.quality_criteria} priceDate={priceDate} prefs={prefs} onPrefs={setPrefs} favs={favs} onToggleFav={toggleFav} onOpen={go} />)}
       </main>
       <footer>
         データは Yahoo Finance(yfinance)由来で、遅延・誤りを含む場合があります。配当方針は手動管理です。買い時スコアは機械的な目安であり投資助言ではありません。投資は自己責任で。
