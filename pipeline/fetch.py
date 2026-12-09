@@ -1,6 +1,7 @@
 """データ取得ジョブ: 候補を決め、取得・計算して public/data/stocks.json を出力する。
 実行: python -m pipeline.fetch
 """
+import os
 import sys
 import time
 from datetime import date
@@ -39,9 +40,47 @@ def candidates():
     return out
 
 
+def resolve_limit(cfg, env=None):
+    """取得する銘柄数の上限(試験用)。環境変数 FETCH_LIMIT が優先(空=設定を使う、0=制限なし)、なければ screening.json の fetch_limit。
+
+    制限しないときは None。数字でない値や負の値は制限なしとして扱う。
+    """
+    raw = os.environ.get("FETCH_LIMIT", "") if env is None else env
+    value = raw.strip() if raw and raw.strip() else cfg.get("fetch_limit")
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        return None
+    return n if n > 0 else None
+
+
+def apply_limit(tickers, n):
+    """n銘柄に絞る。ウォッチ銘柄と自動選定の銘柄を半々にし、自動選定は枠(高利回り・優良)を交互に混ぜる。
+
+    どちらかが足りなければ、もう一方で埋める。新機能を一通り試せるようにするための絞り方。
+    """
+    watch = [t for t in tickers if t.get("watch")]
+    by_reason = {}
+    for t in tickers:
+        if not t.get("watch"):
+            by_reason.setdefault(t.get("reason"), []).append(t)
+    mixed = []
+    for i in range(max((len(v) for v in by_reason.values()), default=0)):
+        mixed += [v[i] for v in by_reason.values() if i < len(v)]
+    n_watch = min(len(watch), (n + 1) // 2)
+    n_other = min(len(mixed), n - n_watch)
+    n_watch = min(len(watch), n - n_other)     # 自動選定が足りなければ、ウォッチ銘柄で埋める
+    return watch[:n_watch] + mixed[:n_other]
+
+
 def main():
+    cfg = load_screening()
     tickers = candidates()
-    quality = load_screening().get("quality")
+    limit = resolve_limit(cfg)
+    if limit:
+        print(f"TEST MODE: limiting detail fetch to {limit} of {len(tickers)} candidates")
+        tickers = apply_limit(tickers, limit)
+    quality = cfg.get("quality")
     stocks, failed = [], []
     for tk in tickers:
         try:
@@ -55,7 +94,7 @@ def main():
     if not stocks:
         sys.exit("no data fetched; keeping previous file")
     annotate(stocks)  # 業種内の相対評価(全銘柄が揃ってから)
-    write_dataset(stocks, date.today(), sample=False, failed=failed, quality=quality)
+    write_dataset(stocks, date.today(), sample=False, failed=failed, quality=quality, limit=limit)
     print(f"ok {len(stocks)} stocks, failed {failed}")
 
 

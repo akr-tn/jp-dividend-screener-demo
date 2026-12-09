@@ -26,8 +26,9 @@ def load_screening() -> dict:
     return json.loads(SCREENING_PATH.read_text())
 
 
-def write_dataset(stocks: list[dict], generated, sample: bool, failed: list[str], quality: dict | None = None) -> None:
-    """quality: 優良銘柄の基準(画面の説明に使う)。"""
-    out = {"generated": generated.isoformat(), "sample": sample, "failed": failed,
+def write_dataset(stocks: list[dict], generated, sample: bool, failed: list[str], quality: dict | None = None,
+                  limit: int | None = None) -> None:
+    """quality: 優良銘柄の基準(画面の説明に使う)。limit: 試験用に取得数を絞っているときの上限(画面に帯を出す)。"""
+    out = {"generated": generated.isoformat(), "sample": sample, "failed": failed, "limit": limit,
            "quality_criteria": quality_criteria(quality), "stocks": stocks}
     DATA_PATH.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))

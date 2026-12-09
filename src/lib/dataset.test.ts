@@ -17,6 +17,7 @@ const METRIC_KEYS = [
 describe("public/data/stocks.json", () => {
   it("トップレベル", () => {
     expect(data).toMatchObject({ generated: expect.any(String), sample: expect.any(Boolean), stocks: expect.any(Array) });
+    expect(data).toHaveProperty("limit");
     expect(data.quality_criteria).toMatchObject({ min_nocut_years: expect.any(Number), min_increase_years: expect.any(Number) });
     expect(data.stocks.length).toBeGreaterThan(0);
   });

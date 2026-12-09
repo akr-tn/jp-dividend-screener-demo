@@ -20,6 +20,11 @@ export default function App() {
           {error ?? (data ? `更新: ${data.generated} / 株価: ${priceDate ?? "-"} 時点 / ${data.stocks.length}銘柄` : "読み込み中…")}
         </span>
       </header>
+      {data?.limit != null && (
+        <div id="banner">
+          ⚠ 試験表示: 動作確認のため、取得する銘柄を{data.limit}銘柄に絞っています(通常の表示ではありません)。全銘柄に戻すには、screening.json の fetch_limit を null にします。
+        </div>
+      )}
       {data?.sample && (
         <div id="banner">
           ⚠ これは合成サンプルデータです(実在企業の実績ではありません)。実データは GitHub Actions の取得ジョブで生成されます。
