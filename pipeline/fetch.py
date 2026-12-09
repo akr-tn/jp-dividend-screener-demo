@@ -130,13 +130,15 @@ def main():
     cache = rawcache.load(RAW_PATH) if resolve_mode() == "reuse" else None
     if cache is not None:
         records, missing = reuse_raw(cache, load_tickers())
-        failed, fetched_on, changed = list(cache["failed"]), cache["fetched_on"], False
+        failed, fetched_on, changed = list(dict.fromkeys(cache["failed"])), cache["fetched_on"], False
+        # 前回の取得で失敗した銘柄(上場廃止など)は、再計算のたびには取り直さない。取り直すのは、定期取得(全取得)のとき
+        missing = [t for t in missing if t["code"] not in failed]
         print(f"REUSE: {len(records)} stocks from raw cache of {fetched_on}"
               + (f", fetching {len(missing)} newly added" if missing else ""))
         if missing:
             added, new_failed = refresh_raw(missing)
             records += added
-            failed += new_failed
+            failed = list(dict.fromkeys(failed + new_failed))
             changed = bool(added)
     else:
         if resolve_mode() == "reuse":
