@@ -1,11 +1,12 @@
 """データ取得ジョブ: 候補を決め、取得・計算して public/data/stocks.json を出力する。
 実行: python -m pipeline.fetch
 """
+import os
 import sys
 import time
 from datetime import date
 
-from . import screen
+from . import sample, screen
 from .config import load_screening, load_tickers, write_dataset
 from .metrics import build
 from .relative import annotate
@@ -39,9 +40,25 @@ def candidates():
     return out
 
 
+def resolve_mock(cfg, env=None):
+    """モックデータを使うか。環境変数 USE_MOCK(true/false)が優先、それ以外(空など)は screening.json の use_mock に従う。"""
+    raw = (os.environ.get("USE_MOCK", "") if env is None else env).strip().lower()
+    if raw in ("true", "1", "yes"):
+        return True
+    if raw in ("false", "0", "no"):
+        return False
+    return bool(cfg.get("use_mock"))
+
+
 def main():
+    cfg = load_screening()
+    if resolve_mock(cfg):
+        # 動作確認用: JPX・Yahooへは接続せず、合成のサンプルデータで画面と公開だけを確認する(1分ほどで終わる)
+        print("MOCK MODE: skipping JPX/Yahoo fetch; using synthetic sample data")
+        sample.main(mock=True)
+        return
     tickers = candidates()
-    quality = load_screening().get("quality")
+    quality = cfg.get("quality")
     stocks, failed = [], []
     for tk in tickers:
         try:

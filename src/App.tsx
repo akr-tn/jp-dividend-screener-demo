@@ -20,7 +20,12 @@ export default function App() {
           {error ?? (data ? `更新: ${data.generated} / 株価: ${priceDate ?? "-"} 時点 / ${data.stocks.length}銘柄` : "読み込み中…")}
         </span>
       </header>
-      {data?.sample && (
+      {data?.mock && (
+        <div id="banner">
+          ⚠ 動作確認用のモックデータ(合成サンプル)を表示中です。実在企業の実績ではありません。実データに戻すには、screening.json の use_mock を false にします。
+        </div>
+      )}
+      {data?.sample && !data.mock && (
         <div id="banner">
           ⚠ これは合成サンプルデータです(実在企業の実績ではありません)。実データは GitHub Actions の取得ジョブで生成されます。
         </div>

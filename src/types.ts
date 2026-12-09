@@ -139,6 +139,8 @@ export interface Dataset {
   generated: string;
   sample: boolean;
   failed: string[];
+  /** 更新ジョブの動作確認用に、取得を飛ばして合成データを出力したか(画面に帯を出す) */
+  mock: boolean;
   quality_criteria: QualityCriteria;
   stocks: Stock[];
 }
