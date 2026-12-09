@@ -159,8 +159,8 @@ export const VIEW_COLUMNS: Record<Layout, Record<View, SortKey[]>> = {
     quality: ["stock", "size", "style", "price", "yield", "inc", "nocut", "buy"],     // 狭い画面では、増配・非減配は銘柄の列の下に出す(Ctx.streakInName)
   },
   full: {
-    all: ["stock", "sector", "size", "style", "price", "yield", "avg", "yieldDev", "inc", "nocut", "buy"],     // PER・PBR・配当性向は詳細画面で見る
-    quality: ["stock", "sector", "size", "style", "price", "yield", "yieldDev", "inc", "nocut", "cagr", "payout", "roe", "buy"],
+    all: ["stock", "code", "sector", "size", "style", "price", "yield", "avg", "yieldDev", "inc", "nocut", "buy"],     // PER・PBR・配当性向は詳細画面で見る
+    quality: ["stock", "code", "sector", "size", "style", "price", "yield", "yieldDev", "inc", "nocut", "cagr", "payout", "roe", "buy"],
   },
 };
 

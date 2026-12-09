@@ -67,7 +67,7 @@ footer{max-width:var(--page);margin:0 auto;padding:8px 16px 32px;color:var(--mut
 .name-text{min-width:0;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* 長い銘柄名は省略し、行の高さをそろえる(全体の名前は、マウスを重ねると見える) */
 .name-line .q-badge{flex:none;margin-left:0}
 table.full .name-text{max-width:200px}
-table.full .sector-part{display:none}   /* くわしく表示は、業種を別の列に出す */   /* くわしく表示は列が多いので、銘柄名の幅を抑えて、横スクロールを避ける */
+table.full .who .sub{display:none}   /* くわしく表示は、コードと業種を別の列に出す */   /* くわしく表示は列が多いので、銘柄名の幅を抑えて、横スクロールを避ける */
 /* 行の高さを一定にする(2段のセルがある行と、ない行で、高さが変わらないように) */
 tbody td{height:62px}
 .nw{white-space:nowrap}
