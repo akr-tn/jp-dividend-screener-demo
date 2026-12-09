@@ -11,10 +11,10 @@
     "min_nocut_years": 10,
     "min_increase_years": 0,
     "max_payout": 50,
-    "min_roe": 5,
-    "min_market_cap_oku": 300,
+    "min_roe": 8,
+    "min_market_cap_oku": 1000,
     "min_turnover_man": 5000,
-    "min_stocks": 100
+    "min_stocks": 70
   },
   "markets": [
     "プライム",
