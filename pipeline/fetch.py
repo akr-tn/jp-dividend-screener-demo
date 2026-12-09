@@ -41,12 +41,13 @@ def candidates():
 
 def main():
     tickers = candidates()
+    quality = load_screening().get("quality")
     stocks, failed = [], []
     for tk in tickers:
         try:
             print("fetch", tk["code"])
             stocks.append(build(fetch_retry(tk["code"], tk.get("policy", ""), tk.get("name"), tk.get("sector"),
-                                       tk.get("size"), tk.get("style"))))
+                                       tk.get("size"), tk.get("style")), quality=quality))
         except Exception as e:
             print("  FAILED", e)
             failed.append(tk["code"])
@@ -54,7 +55,7 @@ def main():
     if not stocks:
         sys.exit("no data fetched; keeping previous file")
     annotate(stocks)  # 業種内の相対評価(全銘柄が揃ってから)
-    write_dataset(stocks, date.today(), sample=False, failed=failed)
+    write_dataset(stocks, date.today(), sample=False, failed=failed, quality=quality)
     print(f"ok {len(stocks)} stocks, failed {failed}")
 
 

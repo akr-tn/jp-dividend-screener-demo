@@ -50,3 +50,9 @@ footer{max-width:1100px;margin:0 auto;padding:8px 16px 32px;color:var(--mut);fon
 .style-景気敏感{background:#fdeaea;color:#a33}
 .style-中間{background:#eef1f5;color:#556}
 .warnings.gate{border-color:var(--warn);color:var(--warn)}.warnings.gate li::before{content:"ℹ "}
+.tabs{display:flex;gap:4px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:none;padding:8px 16px;font-size:14px;cursor:pointer;color:var(--mut);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--fg,#1b2430);font-weight:600;border-bottom-color:var(--good)}
+.tabs .cnt{margin-left:6px;font-size:12px;font-weight:400;color:var(--mut)}
+.tab-note{margin:0 0 10px;line-height:1.6}
+.q-badge{margin-left:6px;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600;color:var(--card);background:var(--good);vertical-align:1px}

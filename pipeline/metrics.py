@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from bisect import bisect_right
 
 from .classify import resolve_size, style_for
+from .config import quality_criteria
 from .scoring import buy_signal
 
 
@@ -238,8 +239,14 @@ def sma(prices, n):
     return sum(p[1] for p in prices[-n:]) / n
 
 
-def build(raw, today=None):
-    """raw -> 画面用データ。"""
+def is_quality(nocut, inc, warnings, cfg=None):
+    """優良銘柄か。非減配と連続増配が基準以上で、買い時スコアの警告(赤字・100%超の配当性向など)がないこと。"""
+    c = quality_criteria(cfg)
+    return nocut >= c["min_nocut_years"] and inc >= c["min_increase_years"] and not warnings
+
+
+def build(raw, today=None, quality=None):
+    """raw -> 画面用データ。quality は優良銘柄の基準(screening.json の quality 節)。"""
     today = today or date.today()
     prices, divs = raw["prices"], raw["dividends"]
     px = prices[-1][1] if prices else None
@@ -303,6 +310,7 @@ def build(raw, today=None):
         "code": raw["code"], "name": raw["name"], "sector": raw.get("sector"),
         "size": size, "size_basis": size_basis,                       # 大型/中型/小型 とその根拠(TOPIX or 時価総額)
         "style": style_for(raw.get("sector"), raw.get("style")),      # ディフェンシブ/景気敏感/中間(業種+個別上書き)
+        "quality": is_quality(nocut, inc, signal["warnings"], quality),
         "policy": raw.get("policy", ""), "metrics": m,
         "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],
