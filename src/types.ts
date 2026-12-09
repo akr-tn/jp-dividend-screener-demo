@@ -11,6 +11,9 @@ export interface Metrics {
   /** 平均・パーセンタイル・買い時ラインの実際の対象年数(最大10。上場が浅い銘柄は短い) */
   yield_years: number | null;
   yield_percentile: number | null;
+  /** 利回りの位置を3年・5年の期間で見たパーセンタイル(0〜100、高いほど割安)。履歴不足ならnull */
+  yield_pct_3y: number | null;
+  yield_pct_5y: number | null;
   increase_years: number;
   nocut_years: number;
   ma200_dev: number | null;
@@ -46,6 +49,19 @@ export interface Metrics {
   /** 同業(取得銘柄内)の中央値に対する倍率。1未満は同業より割安 */
   per_vs_sector: number | null;
   pbr_vs_sector: number | null;
+  /** 現在のPER・PBR ÷ その銘柄の過去(決算期末)の中央値。1未満は自身の過去より割安。過去が3期未満ならnull */
+  per_vs_self: number | null;
+  per_median: number | null;
+  per_hist_n: number;
+  pbr_vs_self: number | null;
+  pbr_median: number | null;
+  pbr_hist_n: number;
+  /** 直近10年の株価レンジ内の位置(0=最安, 100=最高) */
+  price_pos: number | null;
+  /** 直近3年の高値からの下落率(%、0以下) */
+  drawdown_3y: number | null;
+  /** RSI(14日)。30以下は売られすぎの目安 */
+  rsi14: number | null;
   /** 買い時利回り(%): 履歴期間(最大10年)の月末利回りの上位30%ライン。履歴が24ヶ月未満ならnull */
   buy_yield: number | null;
   /** 買い時株価(円) = 直近12ヶ月の配当 ÷ 買い時利回り */
@@ -59,7 +75,7 @@ export type CategoryKey =
 export interface Reason { ok: boolean; text: string; category: CategoryKey }
 export interface CategoryScore { key: CategoryKey; label: string; score: number; max: number }
 export interface Signal {
-  /** 警告があれば上限(69)が掛かった後の値 */
+  /** 警告があるか、割安の根拠が足りなければ上限(69)が掛かった後の値 */
   score: number;
   label: Label;
   /** 上限を掛ける前の素点 */
@@ -68,6 +84,17 @@ export interface Signal {
   categories: CategoryScore[];
   /** 危険信号。1つでもあれば「買い時」にならない */
   warnings: string[];
+  /** 過去比較の物差し(利回り・PER・PBR・株価位置)のうち、割安を示すものが足りているか。足りないと「買い時」にならない */
+  gate: Gate;
+}
+export interface Gate {
+  passed: boolean;
+  /** 割安を示した物差し */
+  favorable: string[];
+  /** 判定に使えた物差し(過去の履歴が足りないものは含まれない) */
+  available: string[];
+  /** 通過に必要な数 */
+  need: number;
 }
 export interface AnnualDividend { year: number; dividend: number }
 export interface Financial {

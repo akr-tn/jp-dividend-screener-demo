@@ -10,6 +10,8 @@ const METRIC_KEYS = [
   "dividend_cagr", "annual_years", "earnings_stable", "latest_loss",
   "debt_to_equity", "current_ratio", "fcf", "fcf_coverage", "volatility", "avg_turnover", "per_vs_sector", "pbr_vs_sector",
   "buy_yield", "buy_price", "to_buy_pct",
+  "yield_pct_3y", "yield_pct_5y", "per_vs_self", "per_median", "per_hist_n", "pbr_vs_self", "pbr_median", "pbr_hist_n",
+  "price_pos", "drawdown_3y", "rsi14",
 ];
 
 describe("public/data/stocks.json", () => {
@@ -25,6 +27,8 @@ describe("public/data/stocks.json", () => {
       expect(["買い時", "検討", "様子見"]).toContain(s.signal.label);
       expect(Array.isArray(s.signal.reasons)).toBe(true);
       expect(Array.isArray(s.signal.warnings)).toBe(true);
+      expect(s.signal.gate).toMatchObject({ passed: expect.any(Boolean), favorable: expect.any(Array), available: expect.any(Array), need: expect.any(Number) });
+      if (!s.signal.gate.passed) expect(s.signal.label).not.toBe("買い時");   // 割安の根拠が足りなければ買い時にならない
       expect(s.signal.categories.length).toBeGreaterThan(0);
       expect(s.signal.score).toBeLessThanOrEqual(s.signal.raw_score);
       for (const key of ["annual_dividends", "yield_history", "price_history", "financials"]) {

@@ -12,6 +12,19 @@ export default function SignalCard({ signal: g }: { signal: Signal }) {
           {capped && <li className="cap">警告があるため、スコアの上限を{g.score}点に制限しています(素点 {g.raw_score}点)</li>}
         </ul>
       )}
+      {!g.gate.passed && (
+        <ul className="warnings gate">
+          <li>
+            {g.gate.available.length === 0
+              ? "過去との比較ができる指標がないため、「買い時」とは判定しません"
+              : `過去と比べて割安と言える指標が足りないため、「買い時」とは判定しません(割安 ${g.gate.favorable.length}/${g.gate.available.length}、必要 ${g.gate.need})`}
+          </li>
+          {g.score < g.raw_score && g.warnings.length === 0 && <li className="cap">スコアの上限を{g.score}点に制限しています(素点 {g.raw_score}点)</li>}
+        </ul>
+      )}
+      {g.gate.passed && g.gate.available.length > 0 && (
+        <div className="sub" style={{ marginBottom: 6 }}>過去比較で割安と言える指標: {g.gate.favorable.join("・")}({g.gate.favorable.length}/{g.gate.available.length})</div>
+      )}
       <div className="cats">
         {g.categories.map((c) => (
           <div key={c.key} className="cat">
@@ -24,7 +37,7 @@ export default function SignalCard({ signal: g }: { signal: Signal }) {
       <ul className="reasons">
         {g.reasons.map((r, i) => <li key={i} className={r.ok ? "" : "ng"}>{r.text}</li>)}
       </ul>
-      <div className="sub" style={{ marginTop: 6 }}>スコア70以上=買い時 / 50以上=検討 / 未満=様子見(目安)。PER・PBRは一律基準に加え、同業(取得銘柄内)の中央値とも比べています。金融業などは一部の指標が取得できず、その分は採点から外れます。</div>
+      <div className="sub" style={{ marginTop: 6 }}>スコア70以上=買い時 / 50以上=検討 / 未満=様子見(目安)。割安度は、その銘柄自身の過去(利回り・PER・PBR・株価位置)との比較を軸に、一律基準と同業比も補助的に見ています。「買い時」には、過去比較の指標のうち2つ以上が割安を示すことが必要です。PER・PBRの過去は、取得できる直近4〜5期の概算です。金融業などは一部の指標が取得できず、その分は採点から外れます。</div>
     </div>
   );
 }

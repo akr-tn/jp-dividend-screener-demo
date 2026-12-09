@@ -49,3 +49,4 @@ footer{max-width:1100px;margin:0 auto;padding:8px 16px 32px;color:var(--mut);fon
 .style-ディフェンシブ{background:#e3f3e8;color:#1f6b3a}
 .style-景気敏感{background:#fdeaea;color:#a33}
 .style-中間{background:#eef1f5;color:#556}
+.warnings.gate{border-color:var(--warn);color:var(--warn)}.warnings.gate li::before{content:"ℹ "}

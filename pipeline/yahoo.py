@@ -23,12 +23,24 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
         df = t.financials
         for col in df.columns:
             g = lambda k: (None if k not in df.index or df.at[k, col] != df.at[k, col] else float(df.at[k, col]))
-            fin.append({"year": col.year, "revenue": g("Total Revenue"),
+            fin.append({"year": col.year, "period_end": col.strftime("%Y-%m-%d"), "revenue": g("Total Revenue"),
                         "op_income": g("Operating Income"), "net_income": g("Net Income"),
                         "eps": g("Diluted EPS")})
         fin.sort(key=lambda r: r["year"])
     except Exception as e:
         print(f"  financials skipped: {e}")
+    balance = []
+    try:
+        bs = t.balance_sheet
+        pick = lambda col, keys: next((float(bs.at[k, col]) for k in keys
+                                       if k in bs.index and bs.at[k, col] == bs.at[k, col]), None)
+        for col in bs.columns:
+            balance.append({"period_end": col.strftime("%Y-%m-%d"),
+                            "equity": pick(col, ("Stockholders Equity", "Common Stock Equity")),
+                            "shares": pick(col, ("Ordinary Shares Number", "Share Issued"))})
+        balance.sort(key=lambda r: r["period_end"])
+    except Exception as e:
+        print(f"  balance sheet skipped: {e}")
     return {
         "code": code, "name": name or info.get("longName") or info.get("shortName") or code,
         "sector": sector or info.get("sector"), "size": size, "style": style, "policy": policy, "prices": prices, "dividends": divs,
@@ -43,7 +55,7 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
             "debt_to_equity": info.get("debtToEquity"), "current_ratio": info.get("currentRatio"),
             "fcf": info.get("freeCashflow"), "shares": info.get("sharesOutstanding"),
         },
-        "financials": fin,
+        "financials": fin, "balance": balance,
     }
 
 
