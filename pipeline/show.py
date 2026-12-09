@@ -108,6 +108,32 @@ def distributions(rows, q):
         print(f"{rec['raw']['code']} {str(s['name'])[:12]:<12} 売買代金{(m['avg_turnover'] or 0) / 1e6:>7.0f}百万 時価総額{(m['market_cap'] or 0) / 1e8:>6.0f}億 FCFカバー{m['fcf_coverage'] if m['fcf_coverage'] is not None else '-'} 規模{s.get('size') or '-'}")
 
 
+def streak_stats(cache, qcfg):
+    """連続増配・非減配の年数の分布と、配当の履歴の長さ。『同じ年数が多い』ときの原因(履歴の長さで頭打ちになっていないか)を調べる。"""
+    rows = []
+    for rec in cache["records"]:
+        s = build(rec["raw"], cache["fetched_on"], quality=qcfg)
+        m = s["metrics"]
+        divs = rec["raw"]["dividends"]
+        rows.append({"code": rec["raw"]["code"], "name": str(s["name"]), "inc": m["increase_years"], "noc": m["nocut_years"],
+                     "years": m["annual_years"], "first": divs[0][0][:4] if divs else None, "fy": m["fy_month"]})
+    h = lambda key: dict(sorted(Counter(r[key] for r in rows).items(), key=lambda kv: (kv[0] is None, kv[0])))
+    print(f"\n全 {len(rows)} 銘柄")
+    print("非減配の年数 分布:", h("noc"))
+    print("連続増配の年数 分布:", h("inc"))
+    print("集計できた決算期の数(=履歴の長さ) 分布:", h("years"))
+    print("最初の配当の年 分布:", h("first"))
+    capped = [r for r in rows if r["years"] > 1 and r["noc"] >= r["years"] - 1]
+    print(f"\n非減配が『履歴の長さで頭打ち』(非減配 = 決算期の数 - 1): {len(capped)}銘柄(うち減配なしで履歴の最初まで届いた銘柄)")
+    print("  頭打ちの年数 分布:", dict(sorted(Counter(r["noc"] for r in capped).items())))
+    for n in (12,):
+        sel = [r for r in rows if r["noc"] == n]
+        cap = [r for r in sel if r in capped]
+        print(f"\n非減配={n}年: {len(sel)}銘柄(頭打ち {len(cap)}銘柄)。最初の配当の年:", dict(sorted(Counter(r["first"] for r in sel).items())))
+        print("  決算月:", dict(sorted(Counter(r["fy"] for r in sel).items())))
+        print("  例:", [(r["code"], r["name"][:8], f"増配{r['inc']}", f"履歴{r['years']}期", r["first"]) for r in sel[:12]])
+
+
 def summary(cache, qcfg):
     """優良判定の全体像: 優良に入った銘柄、惜しい銘柄(非減配は十分だが連続増配が足りない)、基準の例との照合。"""
     rows = []
@@ -155,8 +181,12 @@ def main(codes):
         sys.exit("保存済みの生データがありません")
     print(f"生データ: 取得日 {cache['fetched_on']} / {len(cache['records'])}銘柄 / 失敗 {cache['failed']}")
     qcfg = load_screening().get("quality")
-    if codes == ["quality"]:
-        return summary(cache, qcfg)
+    special = {"quality": summary, "streaks": streak_stats}
+    for kw in [c for c in codes if c in special]:
+        special[kw](cache, qcfg)
+    codes = [c for c in codes if c not in special]
+    if not codes:
+        return
     by = {r["tk"]["code"]: r for r in cache["records"]}
     for code in codes:
         if code in by:
