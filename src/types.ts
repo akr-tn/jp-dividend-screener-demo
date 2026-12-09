@@ -139,8 +139,6 @@ export interface Dataset {
   generated: string;
   sample: boolean;
   failed: string[];
-  /** 試験用に取得する銘柄数を絞っているときの上限。通常はnull */
-  limit: number | null;
   quality_criteria: QualityCriteria;
   stocks: Stock[];
 }
