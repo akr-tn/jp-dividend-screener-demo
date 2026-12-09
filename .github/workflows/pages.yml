@@ -8,10 +8,9 @@ concurrency: {group: pages, cancel-in-progress: true}
 jobs:
   ci:   # テスト・型チェック・ビルドが通らなければデプロイしない
     uses: ./.github/workflows/ci.yml
-  deploy:
+  build:   # データ取得 → ビルド → 成果物のアップロード(約30〜60分)
     needs: ci
     runs-on: ubuntu-latest
-    environment: {name: github-pages, url: "${{ steps.d.outputs.page_url }}"}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,5 +24,10 @@ jobs:
       - run: npm run build   # 型チェック + Vite ビルド(dist/ に出力)
       - uses: actions/upload-pages-artifact@v3
         with: {path: dist}
+  deploy:  # 公開だけ失敗した場合は、このジョブだけ再実行すればよい(取得のやり直しは不要)
+    needs: build
+    runs-on: ubuntu-latest
+    environment: {name: github-pages, url: "${{ steps.d.outputs.page_url }}"}
+    steps:
       - id: d
         uses: actions/deploy-pages@v4
