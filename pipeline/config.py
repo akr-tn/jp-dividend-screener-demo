@@ -11,7 +11,7 @@ RAW_PATH = ROOT / "cache" / "raw.json.gz"   # 取得した生データ(Gitには
 
 # 優良銘柄の基準。screening.json の quality(優良枠)と同じ値を、全銘柄に当てはめて「優良」の印にする
 QUALITY_DEFAULTS = {"min_nocut_years": 10, "min_increase_years": 3,
-                    "max_payout": 75.0,   # 配当性向の上限(%)。高すぎると、増配の余力がない
+                    "max_payout": 50.0,   # 配当性向の上限(%)。高すぎると、増配の余力がない
                     "min_roe": 5.0,       # ROEの下限(%)。マイナス(赤字)も除く
                     "min_market_cap_oku": 300.0,   # 時価総額の下限(億円)
                     "min_turnover_man": 5000.0}    # 1日の平均売買代金の下限(万円)=流動性

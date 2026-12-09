@@ -10,7 +10,7 @@
     "min_yield": 2,
     "min_nocut_years": 10,
     "min_increase_years": 0,
-    "max_payout": 75,
+    "max_payout": 50,
     "min_roe": 5,
     "min_market_cap_oku": 300,
     "min_turnover_man": 5000,
