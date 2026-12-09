@@ -7,6 +7,7 @@ const data = JSON.parse(readFileSync("public/data/stocks.json", "utf-8"));
 const METRIC_KEYS = [
   "price", "yield", "ttm_dividend", "yield_avg5", "yield_percentile", "increase_years", "nocut_years",
   "ma200_dev", "per", "pbr", "roe", "payout", "eps", "op_margin", "revenue_growth", "earnings_growth", "market_cap",
+  "dividend_cagr", "annual_years", "earnings_stable", "latest_loss",
 ];
 
 describe("public/data/stocks.json", () => {
@@ -20,6 +21,9 @@ describe("public/data/stocks.json", () => {
       for (const k of METRIC_KEYS) expect(s.metrics, `${s.code}.metrics.${k}`).toHaveProperty(k);
       expect(["買い時", "検討", "様子見"]).toContain(s.signal.label);
       expect(Array.isArray(s.signal.reasons)).toBe(true);
+      expect(Array.isArray(s.signal.warnings)).toBe(true);
+      expect(s.signal.categories.length).toBeGreaterThan(0);
+      expect(s.signal.score).toBeLessThanOrEqual(s.signal.raw_score);
       for (const key of ["annual_dividends", "yield_history", "price_history", "financials"]) {
         expect(Array.isArray(s[key]), `${s.code}.${key}`).toBe(true);
       }

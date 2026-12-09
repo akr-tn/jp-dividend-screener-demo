@@ -74,6 +74,28 @@ def percentile(values, x):
     return round(sum(v <= x for v in values) / len(values) * 100)
 
 
+def dividend_cagr(annual, min_span=3, max_span=5):
+    """直近の確定年を基準にした配当の年平均成長率(%)。期間が足りなければ None。"""
+    ys = sorted(annual)
+    if len(ys) < min_span + 1:
+        return None
+    last = ys[-1]
+    # 基準年: 3〜5年前のうち、最も古く配当が正の年(期間が長いほど安定した成長率になる)
+    base = min((y for y in ys if last - max_span <= y <= last - min_span and annual[y] > 0), default=None)
+    if base is None:
+        return None
+    n = last - base
+    return round(((annual[last] / annual[base]) ** (1 / n) - 1) * 100, 2)
+
+
+def earnings_flags(financials):
+    """(黒字安定, 直近赤字)。純利益が取れた年が3年未満なら (None, None)。"""
+    ni = [r["net_income"] for r in financials if r.get("net_income") is not None]
+    if len(ni) < 3:
+        return None, None
+    return all(v > 0 for v in ni), ni[-1] < 0
+
+
 def sma(prices, n):
     if len(prices) < n:
         return None
@@ -100,6 +122,8 @@ def build(raw, today=None):
         "increase_years": inc,
         "nocut_years": nocut,
         "ma200_dev": None,
+        "dividend_cagr": dividend_cagr(annual),
+        "annual_years": len(annual),
         **{k: raw["fundamentals"].get(k) for k in ("per", "pbr", "roe", "payout", "eps", "op_margin",
                                                    "revenue_growth", "earnings_growth", "market_cap")},
     }
@@ -109,13 +133,16 @@ def build(raw, today=None):
     if prices:
         yr = [p[1] for p in prices[-250:]]
         m["high52"], m["low52"] = max(yr), min(yr)
-    score, label, reasons = buy_signal(m)
+        if px and m["high52"] > m["low52"]:
+            m["pos52"] = round((px - m["low52"]) / (m["high52"] - m["low52"]) * 100, 1)
+    m["earnings_stable"], m["latest_loss"] = earnings_flags(raw.get("financials", []))
+    signal = buy_signal(m)
     # 価格推移は週次に間引いて軽量化
     weekly = prices[::5] + ([prices[-1]] if prices and (len(prices) - 1) % 5 else [])
     return {
         "code": raw["code"], "name": raw["name"], "sector": raw.get("sector"),
         "policy": raw.get("policy", ""), "metrics": m,
-        "signal": {"score": score, "label": label, "reasons": reasons},
+        "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],
         "yield_history": yh, "price_history": weekly,
         "financials": raw.get("financials", []),

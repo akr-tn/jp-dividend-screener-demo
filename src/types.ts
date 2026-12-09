@@ -20,10 +20,30 @@ export interface Metrics {
   market_cap: number | null;
   high52?: number;
   low52?: number;
+  /** 52週レンジ内の位置(0=安値, 100=高値) */
+  pos52?: number;
+  /** 配当の年平均成長率(%)。期間不足ならnull */
+  dividend_cagr: number | null;
+  annual_years: number;
+  /** 純利益が全年黒字か。データ不足ならnull */
+  earnings_stable: boolean | null;
+  latest_loss: boolean | null;
 }
 
-export interface Reason { ok: boolean; text: string }
-export interface Signal { score: number; label: Label; reasons: Reason[] }
+export type CategoryKey = "valuation" | "stability" | "growth" | "quality" | "timing";
+export interface Reason { ok: boolean; text: string; category: CategoryKey }
+export interface CategoryScore { key: CategoryKey; label: string; score: number; max: number }
+export interface Signal {
+  /** 警告があれば上限(69)が掛かった後の値 */
+  score: number;
+  label: Label;
+  /** 上限を掛ける前の素点 */
+  raw_score: number;
+  reasons: Reason[];
+  categories: CategoryScore[];
+  /** 危険信号。1つでもあれば「買い時」にならない */
+  warnings: string[];
+}
 export interface AnnualDividend { year: number; dividend: number }
 export interface Financial {
   year: number;

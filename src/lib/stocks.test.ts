@@ -7,10 +7,10 @@ function stock(code: string, name: string, over: { yield?: number | null; nocut?
     code, name, sector: null, policy: "", updated: "2026-01-01",
     metrics: {
       price: 1000, yield: over.yield === undefined ? 3 : over.yield, ttm_dividend: 30, yield_avg5: 3,
-      yield_percentile: 50, increase_years: 0, nocut_years: over.nocut ?? 0, ma200_dev: 0, per: null, pbr: null,
+      yield_percentile: 50, increase_years: 0, nocut_years: over.nocut ?? 0, ma200_dev: 0, dividend_cagr: null, annual_years: 8, earnings_stable: null, latest_loss: null, per: null, pbr: null,
       roe: null, payout: null, eps: null, op_margin: null, revenue_growth: null, earnings_growth: null, market_cap: null,
     },
-    signal: { score: over.score ?? 50, label: over.label ?? "検討", reasons: [] },
+    signal: { score: over.score ?? 50, label: over.label ?? "検討", raw_score: over.score ?? 50, reasons: [], categories: [], warnings: [] },
     annual_dividends: [], yield_history: [], price_history: [], financials: [],
   };
 }
