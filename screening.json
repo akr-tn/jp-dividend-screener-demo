@@ -1,5 +1,6 @@
 {
   "enabled": true,
+  "use_mock": true,
   "min_yield": 3.0,
   "max_yield": 10.0,
   "max_stocks": 500,

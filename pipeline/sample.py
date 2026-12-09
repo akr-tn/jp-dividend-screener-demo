@@ -5,7 +5,7 @@ import math
 import random
 from datetime import date, timedelta
 
-from .config import load_tickers, write_dataset
+from .config import load_screening, load_tickers, write_dataset
 from .metrics import build
 from .relative import annotate
 
@@ -61,12 +61,14 @@ def gen(code, policy, today, name=None):
             "avg_turnover": rnd.uniform(5e6, 5e9), "financials": fin}
 
 
-def main():
+def main(mock=False):
+    """合成データを出力する。mock=True は更新ジョブの動作確認用(画面に「モック」の帯を出す)。"""
     today = date.today()
     tickers = load_tickers()
-    stocks = [build(gen(t["code"], t.get("policy", ""), today, t.get("name")), today) for t in tickers]
+    quality = load_screening().get("quality")
+    stocks = [build(gen(t["code"], t.get("policy", ""), today, t.get("name")), today, quality=quality) for t in tickers]
     annotate(stocks)
-    write_dataset(stocks, today, sample=True, failed=[])
+    write_dataset(stocks, today, sample=True, failed=[], quality=quality, mock=mock)
     for s in stocks:
         m = s["metrics"]
         print(s["code"], s["name"], m["yield"], m["increase_years"], m["nocut_years"], s["signal"]["score"], s["signal"]["label"])
