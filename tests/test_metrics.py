@@ -337,3 +337,23 @@ def test_equity_ratio_and_eps_growth():
     assert eps_growth(fin[:2]) == (None, None)                                 # 3期未満は出さない
     assert eps_growth([{"year": 2021, "eps": -5.0}, {"year": 2022, "eps": 3.0}, {"year": 2023, "eps": 9.0}])[0] is None   # 最初が赤字なら、出さない
     assert eps_growth([{"year": 2021, "eps": 5.0}, {"year": 2022, "eps": 3.0}, {"year": 2023, "eps": -9.0}])[0] is None
+
+
+def test_with_eps_fills_missing_eps_from_net_income_and_shares():
+    from pipeline.metrics import eps_growth, per_history, with_eps
+    fin = [{"year": 2022, "period_end": "2022-03-31", "net_income": 1000.0, "eps": None},
+           {"year": 2023, "period_end": "2023-03-31", "net_income": 1100.0, "eps": None},
+           {"year": 2024, "period_end": "2024-03-31", "net_income": 1210.0, "eps": 12.5},      # 取れている期は、そのまま
+           {"year": 2025, "period_end": "2025-03-31", "net_income": None, "eps": None}]          # 純利益がなければ、補えない
+    bal = [{"period_end": "2022-03-31", "shares": 100.0}, {"period_end": "2023-03-31", "shares": 100.0},
+           {"period_end": "2024-03-31", "shares": 100.0}, {"period_end": "2025-03-31", "shares": 100.0}]
+    out = with_eps(fin, bal)
+    assert [r["eps"] for r in out] == [10.0, 11.0, 12.5, None]
+    assert fin[0]["eps"] is None                                                               # 元のデータは、変えない
+    assert eps_growth(out[:3])[0] is not None                                                  # 補ったEPSで、成長率が出る
+    far = with_eps([{"year": 2022, "period_end": "2022-03-31", "net_income": 100.0, "eps": None}],
+                   [{"period_end": "2022-09-30", "shares": 10.0}])
+    assert far[0]["eps"] is None                                                               # 決算期末が離れた株式数は、使わない
+    assert with_eps(fin, [])[0]["eps"] is None and with_eps(None, None) == []                  # 株式数がなければ、補えない
+    prices = [("2022-03-31", 200.0), ("2023-03-31", 220.0), ("2024-03-31", 250.0)]
+    assert len(per_history(prices, out[:3])) == 3                                              # PERの自己履歴も、動く

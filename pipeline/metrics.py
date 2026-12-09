@@ -255,6 +255,25 @@ def price_on(prices, day):
     return prices[i][1] if i >= 0 else None
 
 
+def with_eps(financials, balance, max_gap_days=60):
+    """EPS が取れない期は、純利益 ÷ 発行済み株式数(決算期末が近い貸借対照表の値)で補う。
+
+    yfinance の「希薄化後EPS」は、日本株では、ほぼ取れない。EPSを使う PERの自己履歴比・EPSの成長率が、動かなくなるため。
+    株式数は、その時点の値(分割で調整されていない)なので、分割をまたぐ期のEPSは、ずれることがある。概算。
+    """
+    bs = [(b["period_end"], b["shares"]) for b in (balance or []) if b.get("shares")]
+    out = []
+    for f in financials or []:
+        eps, ni, end = f.get("eps"), f.get("net_income"), f.get("period_end")
+        if eps is None and ni is not None and end and bs:
+            d = _d(end)
+            gap, sh = min(((abs((_d(e) - d).days), s) for e, s in bs), key=lambda x: x[0])
+            if gap <= max_gap_days:
+                eps = ni / sh
+        out.append({**f, "eps": eps})
+    return out
+
+
 def per_history(prices, financials):
     """決算期末時点の PER(期末株価 ÷ その期のEPS)のリスト。EPSが正の期だけ。yfinanceで取れる直近4〜5期が上限。"""
     out = []
@@ -388,7 +407,8 @@ def build(raw, today=None, quality=None):
     }
     m["buy_yield"], m["buy_price"], m["to_buy_pct"] = buy_line(yv, ttm, px)
     # PER・PBR を、その銘柄自身の過去(決算期末)と比べる。取れる決算が4〜5期のため概算
-    ph, bh = per_history(prices, raw.get("financials", [])), pbr_history(prices, raw.get("balance", []))
+    fin_eps = with_eps(raw.get("financials", []), raw.get("balance", []))
+    ph, bh = per_history(prices, fin_eps), pbr_history(prices, raw.get("balance", []))
     m["per_vs_self"], m["per_median"], m["per_hist_n"] = vs_history(m["per"], ph)
     m["pbr_vs_self"], m["pbr_median"], m["pbr_hist_n"] = vs_history(m["pbr"], bh)
     m["price_pos"] = price_position(prices)
@@ -405,7 +425,7 @@ def build(raw, today=None, quality=None):
             m["pos52"] = round((px - m["low52"]) / (m["high52"] - m["low52"]) * 100, 1)
     m["earnings_stable"], m["latest_loss"] = earnings_flags(raw.get("financials", []))
     m["equity_ratio"] = equity_ratio(raw.get("balance"), raw.get("sector"))
-    m["eps_cagr"], m["eps_years"] = eps_growth(raw.get("financials", []))
+    m["eps_cagr"], m["eps_years"] = eps_growth(fin_eps)
     m["price_chg_1y"] = price_change_1y(prices, today)
     m["div_chg_fy"] = dividend_change_fy(annual)
     m["yield_cause"] = yield_cause(m["div_chg_fy"], m["price_chg_1y"], m["drawdown_3y"])
