@@ -8,7 +8,8 @@ import requests
 import yfinance as yf
 
 from .classify import size_from_jpx
-from .metrics import best_streaks
+from .metrics import best_streaks, build
+from .scoring import buy_signal
 
 JPX_PAGE = "https://www.jpx.co.jp/markets/statistics-equities/misc/01.html"
 JPX_URLS = [
@@ -108,6 +109,7 @@ def stats_from_frame(d, today):
         return None
     inc, nocut = best_streaks(divs, today)   # 決算月は未取得なので、12通りで数えた最大(最終判定は、取得後に決算月で行う)
     out = {"price": price, "ttm": ttm, "yield": ttm / price * 100, "increase_years": inc, "nocut_years": nocut}
+    out["score"] = proxy_score(close, divs, d, today, inc, nocut)
     # 直近60営業日の平均売買代金(円)。詳細取得(yahoo.fetch)と同じ定義。優良の基準(流動性)を、候補の段階で先に当てはめるのに使う
     if "Volume" in d.columns:
         recent = d[["Close", "Volume"]].dropna().tail(60)
@@ -116,32 +118,63 @@ def stats_from_frame(d, today):
     return out
 
 
-def pick(stats, universe, cfg, watch_codes=()):
-    """候補を選ぶ。ウォッチ銘柄は別枠(常に表示)なので除く。
+def proxy_score(close, divs, d, today, inc, nocut):
+    """簡易の買い時スコア(0〜100)。一括取得のデータ(株価・配当・売買代金)だけで計算できる範囲で、本来のルールをそのまま使う。
 
-    - 高利回り枠: 利回りが min_yield〜max_yield で、min_nocut_years 年以上減配のない銘柄を、利回りの高い順に上位 max_stocks
-      (減配を繰り返す銘柄は、利回りが高く出るだけなので、上位を占めて、実績のある銘柄を押し出さないようにする)
-    - 優良枠(cfg["quality"]): 利回りが低めでも、非減配(設定すれば連続増配も)の実績が長い銘柄
-      (利回り条件だけだと、増配を続けてきた優良銘柄が漏れるため)
-    両枠に当てはまる銘柄は高利回り枠として扱い、重複しない。
+    使えるのは、割安度の一部(利回りの過去比・株価位置)、配当の安定性の一部(非減配・連続増配)、成長性の一部(配当の伸び)、
+    タイミング(200日線・RSI・52週レンジ)、株価の安定性・流動性で、満点の約4割。取れない指標は、満点から外して、割合で出す。
+    PER・PBR・財務・キャッシュ・収益性は、1銘柄ずつの詳細取得が必要なので、含まれない(取得後の本来のスコアとは、ずれる)。
+    非減配・連続増配は、決算月が不明なので、12通りで数えた最大(最終判定は、取得後に決算月で行う)。取れなければ None。
+    """
+    try:
+        prices = [(ts.strftime("%Y-%m-%d"), float(v)) for ts, v in close.items()]
+        recent = d[["Close", "Volume"]].dropna().tail(60) if "Volume" in d.columns else None
+        turnover = float((recent["Close"] * recent["Volume"]).mean()) if recent is not None and len(recent) else None
+        raw = {"code": "", "name": "", "prices": prices, "dividends": divs, "avg_turnover": turnover,
+               "fundamentals": {}, "financials": [], "balance": []}
+        m = build(raw, today)["metrics"]
+        return buy_signal({**m, "increase_years": inc, "nocut_years": nocut})["raw_score"]
+    except Exception:
+        return None
+
+
+def pick(stats, universe, cfg, watch_codes=()):
+    """候補を選ぶ。簡易の買い時スコア(proxy_score)の高い順に、合計 max_stocks 銘柄まで。ウォッチ銘柄は別枠(常に表示)なので、数に入れず、除く。
+
+    対象にする銘柄(次のどちらか):
+    - 高利回り: 利回りが min_yield〜max_yield で、min_nocut_years 年以上減配のない銘柄(利回りだけが高い、不安定な銘柄を避ける)
+    - 優良の候補(cfg["quality"]): 利回りが低めでも、非減配(設定すれば連続増配も)の実績が長い銘柄
+    優良の候補は、スコアが低くても、最低 quality.min_stocks 銘柄は入れる(割高な優良銘柄が、一覧から消えきらないように)。
+    その分は、スコアの低い、優良でない銘柄から外す。優良の候補は、優良として扱う。
     """
     meta = universe_meta(universe)
     lo, hi = cfg["min_yield"], cfg["max_yield"]
-    min_nocut = cfg.get("min_nocut_years", 0)
-    high = sorted((c for c, st in stats.items() if lo <= st["yield"] <= hi and st["nocut_years"] >= min_nocut),
-                  key=lambda c: -stats[c]["yield"])
-    chosen = [(c, "高利回り") for c in high[: cfg["max_stocks"]]]
+    total = cfg["max_stocks"]
+    cand = {c: st for c, st in stats.items() if c not in watch_codes and c in meta}
 
     q = cfg.get("quality") or {}
+    quality = set()
     if q.get("enabled"):
-        taken = {c for c, _ in chosen}
         min_turnover = q.get("min_turnover_man", 0) * 1e4   # 流動性が足りない銘柄は、どのみち優良になれないので、枠を使わない
-        pool = [c for c, st in stats.items()
-                if c not in taken and q["min_yield"] <= st["yield"] <= hi
-                and st["nocut_years"] >= q["min_nocut_years"] and st["increase_years"] >= q.get("min_increase_years", 0)
-                and (st.get("turnover") is None or st["turnover"] >= min_turnover)]
-        pool.sort(key=lambda c: (-stats[c]["nocut_years"], -stats[c]["increase_years"], -stats[c]["yield"]))
-        chosen += [(c, "優良") for c in pool[: q["max_stocks"]]]
+        quality = {c for c, st in cand.items()
+                   if q["min_yield"] <= st["yield"] <= hi
+                   and st["nocut_years"] >= q["min_nocut_years"] and st["increase_years"] >= q.get("min_increase_years", 0)
+                   and (st.get("turnover") is None or st["turnover"] >= min_turnover)}
+    min_nocut = cfg.get("min_nocut_years", 0)
+    high = {c for c, st in cand.items() if lo <= st["yield"] <= hi and st["nocut_years"] >= min_nocut}
 
-    return [{"code": c, "name": meta[c]["name"], "sector": meta[c]["sector"], "size": meta[c]["size"], "reason": why}
-            for c, why in chosen if c not in watch_codes and c in meta]
+    def key(c):   # スコアの高い順。同点は利回りの高い順。スコアが取れなかった銘柄は、最後
+        sc = cand[c].get("score")
+        return (-(sc if sc is not None else -1), -cand[c]["yield"], c)
+
+    chosen = sorted(quality | high, key=key)[:total]
+    need = q.get("min_stocks", 0) - sum(c in quality for c in chosen)
+    if need > 0:
+        extra = sorted((c for c in quality if c not in set(chosen)), key=key)
+        others = [c for c in chosen if c not in quality]   # スコアの高い順
+        k = min(need, len(extra), len(others))
+        if k:
+            chosen = sorted([c for c in chosen if c not in set(others[len(others) - k:])] + extra[:k], key=key)
+
+    return [{"code": c, "name": meta[c]["name"], "sector": meta[c]["sector"], "size": meta[c]["size"],
+             "reason": "優良" if c in quality else "スコア上位"} for c in chosen]

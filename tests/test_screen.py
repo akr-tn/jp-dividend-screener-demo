@@ -8,13 +8,13 @@ from pipeline import screen
 TODAY = date(2026, 12, 9)
 UNI = [(c, c * 2, "業種", "中型") for c in ("1111", "2222", "3333", "4444", "5555", "6666")]
 CFG = {
-    "min_yield": 3.5, "max_yield": 12, "max_stocks": 2,
-    "quality": {"enabled": True, "min_yield": 1.5, "min_nocut_years": 10, "min_increase_years": 3, "max_stocks": 5},
+    "min_yield": 3.5, "max_yield": 12, "max_stocks": 3,   # 合計
+    "quality": {"enabled": True, "min_yield": 1.5, "min_nocut_years": 10, "min_increase_years": 3, "min_stocks": 1},
 }
 
 
-def st(y, inc=0, nocut=0):
-    return {"price": 1000, "ttm": y * 10, "yield": y, "increase_years": inc, "nocut_years": nocut}
+def st(y, inc=0, nocut=0, score=None):
+    return {"price": 1000, "ttm": y * 10, "yield": y, "increase_years": inc, "nocut_years": nocut, "score": score}
 
 
 STATS = {
@@ -29,46 +29,68 @@ def codes(rows):
     return [r["code"] for r in rows]
 
 
-def test_high_yield_slot_filters_sorts_and_limits():
-    rows = [r for r in screen.pick(STATS, UNI, CFG) if r["reason"] == "高利回り"]
-    assert codes(rows) == ["2222", "1111"]  # 20%は除外。利回りの高い順
+def test_pick_targets_high_yield_or_quality_and_excludes_the_rest():
+    rows = screen.pick(STATS, UNI, {**CFG, "max_stocks": 10})
+    # 3333(利回り20%)は除外。5555(非減配12年でも、利回り2%・増配1年で優良の条件を満たすのは、増配の条件が3年のため)も、6666(利回り1%)も除外
+    assert sorted(codes(rows)) == ["1111", "2222", "4444"]
+    assert {r["code"]: r["reason"] for r in rows} == {"1111": "スコア上位", "2222": "スコア上位", "4444": "優良"}
 
 
-def test_quality_slot_picks_low_yield_but_long_streak():
-    rows = screen.pick(STATS, UNI, CFG)
-    quality = [r for r in rows if r["reason"] == "優良"]
-    assert codes(quality) == ["4444"]  # 5555は増配が少ない、6666は利回り1.0%で下限未満
+def test_pick_ranks_by_score_then_yield_and_limits_total():
+    stats = {"1111": st(4.0, score=50), "2222": st(9.0, score=40), "3333": st(5.0, score=80), "4444": st(6.0)}   # 4444は、スコアが取れなかった
+    cfg = {**CFG, "quality": {**CFG["quality"], "enabled": False}}
+    assert codes(screen.pick(stats, UNI, {**cfg, "max_stocks": 10})) == ["3333", "1111", "2222", "4444"]   # スコアの高い順。取れなかった銘柄は最後
+    assert codes(screen.pick(stats, UNI, {**cfg, "max_stocks": 2})) == ["3333", "1111"]
+    same = {"1111": st(4.0, score=70), "2222": st(9.0, score=70)}
+    assert codes(screen.pick(same, UNI, {**cfg, "max_stocks": 10})) == ["2222", "1111"]   # 同点は、利回りの高い順
 
 
-def test_high_yield_slot_requires_min_nocut_years():
+def test_quality_candidates_are_guaranteed_even_with_low_scores():
+    stats = {"1111": st(8.0, nocut=6, score=90), "2222": st(7.0, nocut=6, score=80), "3333": st(6.0, nocut=6, score=70),
+             "4444": st(2.0, inc=12, nocut=12, score=10), "5555": st(2.0, inc=12, nocut=12, score=20)}   # 優良は、割高でスコアが低い
+    cfg = {**CFG, "max_stocks": 3, "quality": {**CFG["quality"], "min_stocks": 0}}
+    assert codes(screen.pick(stats, UNI, cfg)) == ["1111", "2222", "3333"]            # 保証なし: スコア順
+    rows = screen.pick(stats, UNI, {**cfg, "quality": {**cfg["quality"], "min_stocks": 2}})
+    assert [(r["code"], r["reason"]) for r in rows] == [("1111", "スコア上位"), ("5555", "優良"), ("4444", "優良")]   # 優良を2銘柄入れて、スコアの低い優良でない銘柄(2222, 3333)から外す
+    assert len(screen.pick(stats, UNI, {**cfg, "quality": {**cfg["quality"], "min_stocks": 9}})) == 3   # 合計は超えない
+
+
+def test_quality_candidates_need_nocut_and_ignore_increase_when_zero():
+    cfg = {**CFG, "max_stocks": 10, "quality": {**CFG["quality"], "min_increase_years": 0, "min_stocks": 0}}
+    stats = {"4444": st(2.0, inc=2, nocut=10), "5555": st(2.0, inc=1, nocut=12), "6666": st(2.0, inc=0, nocut=12),
+             "1111": st(2.0, inc=9, nocut=9)}   # 1111は非減配が足りない
+    assert sorted(codes(screen.pick(stats, UNI, cfg))) == ["4444", "5555", "6666"]    # 増配を問わない
+
+
+def test_quality_slot_skips_illiquid_stocks():
+    cfg = {**CFG, "max_stocks": 10, "quality": {**CFG["quality"], "min_increase_years": 0, "min_turnover_man": 5000}}
+    a, b, c = st(2.0, nocut=12), st(2.0, nocut=12), st(2.0, nocut=12)
+    a["turnover"], b["turnover"] = 6000e4, 3000e4   # bは、売買代金が足りない。cは、取れていないので除かない
+    assert sorted(codes(screen.pick({"4444": a, "5555": b, "6666": c}, UNI, cfg))) == ["4444", "6666"]
+
+
+def test_high_yield_needs_min_nocut_years():
     stats = {"1111": st(8.0, nocut=2), "2222": st(5.0, nocut=5), "3333": st(4.0, nocut=9)}   # 1111は、減配が多くて利回りだけ高い
     cfg = {**CFG, "min_nocut_years": 5, "max_stocks": 5, "quality": {**CFG["quality"], "enabled": False}}
     assert codes(screen.pick(stats, UNI, cfg)) == ["2222", "3333"]
     assert codes(screen.pick(stats, UNI, {**cfg, "min_nocut_years": 0})) == ["1111", "2222", "3333"]
 
 
-def test_quality_slot_without_increase_requirement_sorts_by_nocut_then_increase():
-    cfg = {**CFG, "quality": {**CFG["quality"], "min_increase_years": 0}}
-    stats = {"4444": st(2.0, inc=2, nocut=10), "5555": st(2.0, inc=1, nocut=12), "6666": st(2.0, inc=0, nocut=12),
-             "1111": st(2.0, inc=9, nocut=9)}   # 1111は非減配が足りない
-    quality = [r for r in screen.pick(stats, UNI, cfg) if r["reason"] == "優良"]
-    assert codes(quality) == ["5555", "6666", "4444"]   # 増配を問わない。非減配の長い順→同じなら増配の長い順
+def test_quality_can_be_disabled():
+    cfg = {**CFG, "max_stocks": 10, "quality": {**CFG["quality"], "enabled": False}}
+    rows = screen.pick(STATS, UNI, cfg)
+    assert all(r["reason"] == "スコア上位" for r in rows) and "4444" not in codes(rows)
 
 
-def test_quality_slot_can_be_disabled():
-    cfg = {**CFG, "quality": {**CFG["quality"], "enabled": False}}
-    assert all(r["reason"] == "高利回り" for r in screen.pick(STATS, UNI, cfg))
-
-
-def test_stock_in_both_slots_is_not_duplicated():
+def test_stock_in_both_is_not_duplicated_and_counts_as_quality():
     stats = {"1111": st(4.0, inc=12, nocut=12)}
     rows = screen.pick(stats, UNI, CFG)
-    assert codes(rows) == ["1111"] and rows[0]["reason"] == "高利回り"
+    assert codes(rows) == ["1111"] and rows[0]["reason"] == "優良"
 
 
 def test_pick_skips_watchlist_codes_and_adds_meta():
     rows = screen.pick(STATS, UNI, CFG, {"2222", "4444"})
-    assert codes(rows) == ["1111"]
+    assert codes(rows) == ["1111"]   # ウォッチ銘柄は、枠の数に入れない(外した分を、次の候補が埋める)
     assert rows[0]["name"] == "11111111" and rows[0]["sector"] == "業種" and rows[0]["size"] == "中型"
 
 
@@ -134,3 +156,12 @@ def test_stats_from_frame_adds_turnover():
     d = _frame(1000.0, {2026: 10.0})
     d["Volume"] = 20000.0
     assert screen.stats_from_frame(d, TODAY)["turnover"] == 1000.0 * 20000.0
+
+
+def test_stats_from_frame_adds_simple_buy_score():
+    d = _frame(1000.0, {y: 10.0 + (y - 2016) for y in range(2016, 2027)})
+    d["Volume"] = 20000.0
+    st_ = screen.stats_from_frame(d, TODAY)
+    assert isinstance(st_["score"], int) and 0 <= st_["score"] <= 100
+    d2 = d.drop(columns=["Volume"])
+    assert 0 <= screen.stats_from_frame(d2, TODAY)["score"] <= 100   # 売買代金が取れなくても、計算できる

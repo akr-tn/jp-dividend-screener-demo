@@ -8,9 +8,11 @@ const STYLES: Style[] = ["ディフェンシブ", "中間", "景気敏感"];
 interface Props {
   filters: Filters;
   onChange: (next: Filters) => void;
+  /** 優良銘柄の数(「優良のみ」の横に出す) */
+  qualityCount?: number;
 }
 
-export default function FilterBar({ filters: f, onChange }: Props) {
+export default function FilterBar({ filters: f, onChange, qualityCount }: Props) {
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => onChange({ ...f, [k]: v });
   // 狭い画面では、よく使う条件だけを出し、残りは「もっと絞り込む」にたたむ(表を、すぐ見えるようにするため)
   const [open, setOpen] = useState(() => typeof window === "undefined" || !window.matchMedia("(max-width: 700px)").matches);
@@ -21,6 +23,7 @@ export default function FilterBar({ filters: f, onChange }: Props) {
       <label>最低利回り <input type="number" step="0.5" min="0" value={f.minYield}
         onChange={(e) => set("minYield", Number(e.target.value) || 0)} />%</label>
       <label><input type="checkbox" checked={f.onlyBuy} onChange={(e) => set("onlyBuy", e.target.checked)} /> 買い時のみ</label>
+      <label><input type="checkbox" checked={f.onlyQuality} onChange={(e) => set("onlyQuality", e.target.checked)} /> 優良のみ{qualityCount !== undefined && <span className="cnt">({qualityCount})</span>}</label>
       <label><input type="checkbox" checked={f.onlyFav} onChange={(e) => set("onlyFav", e.target.checked)} /> ★お気に入りのみ</label>
       <button type="button" className="more-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "▲ 閉じる" : `▼ もっと絞り込む${active > 0 ? `(${active})` : ""}`}

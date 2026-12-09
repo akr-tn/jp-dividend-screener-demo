@@ -4,7 +4,6 @@ import { inBuyZone, isHighDev, isStalePrice, type SortKey } from "../../lib/stoc
 import { fmt, md, price, yen } from "../../lib/format";
 
 /** 一覧の表示切り替え。all=すべての銘柄、quality=優良銘柄(配当の実績を重視した列構成) */
-export type View = "all" | "quality";
 
 export interface Ctx {
   priceDate: string | null;
@@ -156,6 +155,5 @@ export const VIEW_COLUMNS: Record<Layout, SortKey[]> = {
 };
 
 /** 切り替えたときの初期の並び順(どちらのタブも、買い時スコア) */
-export const VIEW_SORT: Record<View, SortKey> = { all: "score", quality: "score" };
 
 export const columnFor = (key: SortKey): Column => COLUMNS[key];
