@@ -34,6 +34,9 @@ def judge(st, cfg):
             why.append(f"利回り {y:.2f}% (条件 {q['min_yield']}〜{hi}%)")
         if st["nocut_years"] < q["min_nocut_years"]:
             why.append(f"非減配 {st['nocut_years']}年 (条件 {q['min_nocut_years']}年以上)")
+        tv = st.get("turnover")
+        if tv is not None and tv < q.get("min_turnover_man", 0) * 1e4:
+            why.append(f"売買代金 {tv / 1e4:,.0f}万円 (条件 {q['min_turnover_man']:,.0f}万円以上)")
         if st["increase_years"] < q.get("min_increase_years", 0):
             why.append(f"連続増配 {st['increase_years']}年 (条件 {q['min_increase_years']}年以上)")
         out.append(("優良枠", not why, "すべて満たす" if not why else " / ".join(why)))
@@ -116,7 +119,8 @@ def full_check(codes, cfg, today):
     q = cfg.get("quality") or {}
     taken = set(pool[:cap])
     qpool = [c for c, st in stats.items() if c not in taken and q["min_yield"] <= st["yield"] <= hi
-             and st["nocut_years"] >= q["min_nocut_years"] and st["increase_years"] >= q.get("min_increase_years", 0)]
+             and st["nocut_years"] >= q["min_nocut_years"] and st["increase_years"] >= q.get("min_increase_years", 0)
+             and (st.get("turnover") is None or st["turnover"] >= q.get("min_turnover_man", 0) * 1e4)]
     print(f"優良枠の候補: {len(qpool)}銘柄 → 上限 {q['max_stocks']} で足切り")
     picked = screen.pick(stats, uni, cfg)
     by = {c["code"]: c["reason"] for c in picked}

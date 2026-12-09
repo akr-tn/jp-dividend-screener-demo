@@ -120,3 +120,17 @@ def test_load_universe_reads_size_and_universe_meta(monkeypatch):
     uni = screen.load_universe(["プライム"])
     assert uni == [("1301", "A", "水産・農林業", "小型"), ("7203", "B", "輸送用機器", "大型"), ("9999", "C", None, None)]
     assert screen.universe_meta(uni)["7203"] == {"name": "B", "sector": "輸送用機器", "size": "大型"}
+
+
+def test_quality_slot_skips_illiquid_stocks():
+    cfg = {**CFG, "quality": {**CFG["quality"], "min_increase_years": 0, "min_turnover_man": 5000}}
+    a, b, c = st(2.0, nocut=12), st(2.0, nocut=12), st(2.0, nocut=12)
+    a["turnover"], b["turnover"] = 6000e4, 3000e4   # bは、売買代金が足りない。cは、取れていないので除かない
+    quality = [r for r in screen.pick({"4444": a, "5555": b, "6666": c}, UNI, cfg) if r["reason"] == "優良"]
+    assert codes(quality) == ["4444", "6666"]
+
+
+def test_stats_from_frame_adds_turnover():
+    d = _frame(1000.0, {2026: 10.0})
+    d["Volume"] = 20000.0
+    assert screen.stats_from_frame(d, TODAY)["turnover"] == 1000.0 * 20000.0
