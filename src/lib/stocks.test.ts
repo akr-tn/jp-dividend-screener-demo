@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Stock } from "../types";
-import { defaultDir, defaultFilters, filterStocks, inBuyZone, isStalePrice, latestPriceDate, sortStocks } from "./stocks";
+import { defaultDir, defaultFilters, filterStocks, inBuyZone, isHighDev, isStalePrice, latestPriceDate, sortStocks } from "./stocks";
 
 function stock(code: string, name: string, over: { yield?: number | null; nocut?: number; score?: number; label?: Stock["signal"]["label"]; size?: Stock["size"]; style?: Stock["style"] } = {}): Stock {
   return {
@@ -11,7 +11,7 @@ function stock(code: string, name: string, over: { yield?: number | null; nocut?
       yield_percentile: 50, increase_years: 0, nocut_years: over.nocut ?? 0, ma200_dev: 0, dividend_cagr: null, annual_years: 8, earnings_stable: null, latest_loss: null,
       debt_to_equity: null, current_ratio: null, fcf: null, fcf_coverage: null, volatility: null, avg_turnover: null,
       per_vs_sector: null, pbr_vs_sector: null,
-      yield_pct_3y: null, yield_pct_5y: null, per_vs_self: null, per_median: null, per_hist_n: 0, pbr_vs_self: null, pbr_median: null, pbr_hist_n: 0,
+      yield_dev: null, yield_pct_3y: null, yield_pct_5y: null, per_vs_self: null, per_median: null, per_hist_n: 0, pbr_vs_self: null, pbr_median: null, pbr_hist_n: 0,
       price_pos: null, drawdown_3y: null, rsi14: null, buy_yield: null, buy_price: null, to_buy_pct: null, per: null, pbr: null,
       roe: null, payout: null, eps: null, op_margin: null, revenue_growth: null, earnings_growth: null, market_cap: null,
     },
@@ -108,5 +108,22 @@ describe("株価の時点", () => {
     expect(isStalePrice(at("a", "2026-12-05"), "2026-12-08")).toBe(true);
     expect(isStalePrice(at("b", "2026-12-08"), "2026-12-08")).toBe(false);
     expect(isStalePrice(at("c", null), "2026-12-08")).toBe(false);
+  });
+});
+
+describe("利回り偏差値", () => {
+  const withDev = (code: string, dev: number | null) => {
+    const s = stock(code, code);
+    s.metrics.yield_dev = dev;
+    return s;
+  };
+  it("60以上を割安寄りとして強調する", () => {
+    expect(isHighDev(withDev("a", 60))).toBe(true);
+    expect(isHighDev(withDev("b", 59.9))).toBe(false);
+    expect(isHighDev(withDev("c", null))).toBe(false);
+  });
+  it("高い順が初期の並び。値なしは末尾", () => {
+    const [a, b, c] = [withDev("a", 45), withDev("b", 72), withDev("c", null)];
+    expect(sortStocks([a, c, b], "yieldDev", defaultDir("yieldDev"), none)).toEqual([b, a, c]);
   });
 });

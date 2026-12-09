@@ -1,6 +1,6 @@
 from datetime import date
 
-from pipeline.metrics import (annual_dividends, build, drawdown_from_high, pbr_history, per_history, price_on,
+from pipeline.metrics import (annual_dividends, build, deviation_score, drawdown_from_high, pbr_history, per_history, price_on,
                               price_position, rsi, streaks, ttm_at, vs_history, window_percentile, yield_history)
 
 TODAY = date(2026, 6, 15)
@@ -184,3 +184,19 @@ def test_price_position_and_drawdown():
 def test_rsi_extremes():
     assert rsi(_px(30, 100, 1)) == 100.0 and rsi(_px(30, 200, -1)) == 0.0
     assert rsi(_px(10)) is None
+
+
+def test_deviation_score():
+    vals = [2.0, 3.0, 4.0, 5.0, 6.0] * 6                      # 30点。平均4、標準偏差√2
+    assert deviation_score(vals, 4.0) == 50.0                   # 平均ちょうどが50
+    assert deviation_score(vals, 4.0 + 2 ** 0.5) == 60.0        # 標準偏差1つ分高いと60
+    assert deviation_score(vals, 4.0 - 2 * 2 ** 0.5) == 30.0    # 2つ分低いと30
+    assert deviation_score(vals[:10], 4.0) is None              # 点数不足(24点未満)
+    assert deviation_score([3.0] * 30, 3.5) is None             # ばらつきなし
+    assert deviation_score(vals, None) is None
+
+
+def test_build_reports_yield_deviation():
+    from pipeline import sample
+    stock = build(sample.gen("8058", "", TODAY), TODAY)
+    assert stock["metrics"]["yield_dev"] is not None and 0 <= stock["metrics"]["yield_dev"] <= 100

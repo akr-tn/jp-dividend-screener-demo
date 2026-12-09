@@ -10,7 +10,7 @@ const METRIC_KEYS = [
   "dividend_cagr", "annual_years", "earnings_stable", "latest_loss",
   "debt_to_equity", "current_ratio", "fcf", "fcf_coverage", "volatility", "avg_turnover", "per_vs_sector", "pbr_vs_sector",
   "buy_yield", "buy_price", "to_buy_pct",
-  "yield_pct_3y", "yield_pct_5y", "per_vs_self", "per_median", "per_hist_n", "pbr_vs_self", "pbr_median", "pbr_hist_n",
+  "yield_dev", "yield_pct_3y", "yield_pct_5y", "per_vs_self", "per_median", "per_hist_n", "pbr_vs_self", "pbr_median", "pbr_hist_n",
   "price_pos", "drawdown_3y", "rsi14",
 ];
 
