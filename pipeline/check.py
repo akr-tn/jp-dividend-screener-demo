@@ -94,6 +94,27 @@ def batch_check(codes, cfg, today):
                       f"取れた 利回り{st['yield']:.2f}% 増配{st['increase_years']} 非減配{st['nocut_years']} → {'選ばれる' if c in pset else '選ばれない'}"))
 
 
+def full_check(codes, cfg, today):
+    """本番と同じ全銘柄のスクリーニング(約20分)を行い、上限(max_stocks)の足切りと、指定した銘柄の扱いを出す。"""
+    uni = screen.load_universe(cfg["markets"])
+    stats = screen.screen_stats([c for c, *_ in uni], today=today)
+    lo, hi = cfg["min_yield"], cfg["max_yield"]
+    pool = sorted((c for c, st in stats.items() if lo <= st["yield"] <= hi), key=lambda c: -stats[c]["yield"])
+    cap = cfg["max_stocks"]
+    print(f"\n取れた銘柄 {len(stats)} / 全 {len(uni)}")
+    print(f"高利回り枠の候補(利回り {lo}〜{hi}%): {len(pool)}銘柄 → 上限 {cap} で足切り")
+    if len(pool) > cap:
+        print(f"  足切りの利回り: {stats[pool[cap - 1]]['yield']:.2f}%(これ未満は、上限で外れる。{len(pool) - cap}銘柄が外れる)")
+    picked = screen.pick(stats, uni, cfg)
+    by = {c["code"]: c["reason"] for c in picked}
+    print(f"選ばれた {len(picked)}銘柄 (高利回り {sum(v == '高利回り' for v in by.values())} / 優良 {sum(v == '優良' for v in by.values())})")
+    for c in codes:
+        st = stats.get(c)
+        print(f"  {c}: " + ("取れず" if st is None else
+              f"利回り{st['yield']:.2f}% 増配{st['increase_years']} 非減配{st['nocut_years']} → {by.get(c, '選ばれない')}"
+              + (f" (高利回り枠の順位 {pool.index(c) + 1}位 / {len(pool)})" if c in pool else "")))
+
+
 def main(codes):
     cfg = load_screening()
     today = date.today()
@@ -115,5 +136,7 @@ if __name__ == "__main__":
     args = [c for c in sys.argv[1:] if c]
     if args and args[0] == "--batch":
         batch_check(args[1:], load_screening(), date.today())
+    elif args and args[0] == "--full":
+        full_check(args[1:], load_screening(), date.today())
     else:
         main(args or ["1835"])

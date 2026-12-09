@@ -1,6 +1,6 @@
 name: screen-check
 # 調査用。指定した銘柄が、スクリーニング(高利回り枠・優良枠)で選ばれるか、選ばれない理由を、ログに出す。
-# 1つ目の手順は、銘柄ごとの条件の照合。2つ目の手順は、本番と同じ150銘柄ずつの一括取得で、取りこぼしがないかの確認。
+# 1つ目の手順は、銘柄ごとの条件の照合。2つ目の手順は、本番と同じ全銘柄のスクリーニング(約20分)で、上限の足切りの確認。
 # Yahoo から取得するだけで、データの変更や公開はしない。
 # 使い方: Actions → screen-check → Run workflow → codes に銘柄コードを空白区切りで入力(例: 1835 4063)
 on:
@@ -16,6 +16,7 @@ permissions: {contents: read}
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -23,5 +24,5 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m pipeline.check ${{ inputs.codes || '1835 2001 2002 3176 4063 5214' }}
         env: {PYTHONIOENCODING: utf-8}
-      - run: python -m pipeline.check --batch ${{ inputs.codes || '1835 2001 2002 3176 4063 5214' }}
+      - run: python -m pipeline.check --full ${{ inputs.codes || '1835 2001 2002 3176 4063 5214' }}
         env: {PYTHONIOENCODING: utf-8}
