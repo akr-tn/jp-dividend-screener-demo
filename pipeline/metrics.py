@@ -116,6 +116,38 @@ def fcf_coverage(fcf, ttm_dividend, shares):
     return round(fcf / total, 2) if total > 0 else None
 
 
+MIN_BUY_LINE_POINTS = 24   # 買い時ラインの算出に必要な月数(2年分)
+BUY_LINE_QUANTILE = 0.70   # 過去の利回りの上位30%(=70パーセンタイル)
+
+
+def quantile(values, q):
+    """線形補間の分位点。values が空なら None。"""
+    if not values:
+        return None
+    v = sorted(values)
+    pos = q * (len(v) - 1)
+    lo = int(pos)
+    hi = min(lo + 1, len(v) - 1)
+    return v[lo] + (v[hi] - v[lo]) * (pos - lo)
+
+
+def buy_line(yield_values, ttm_dividend, price):
+    """買い時の目安: (買い時利回り%, 買い時株価, 買い時まで下がる必要のある率%)。
+
+    買い時利回り = その銘柄の過去5年の月末利回りの上位30%ライン(70パーセンタイル)。
+    買い時株価   = 直近12ヶ月の配当 ÷ 買い時利回り(配当が変わらない前提)。
+    買い時まで   = (現在株価 ÷ 買い時株価 − 1)を「下がる必要がある率」にしたもの。0以下なら既に買い時圏。
+    履歴が短い(24ヶ月未満)場合や配当がない場合は (None, None, None)。
+    """
+    if len(yield_values) < MIN_BUY_LINE_POINTS or not ttm_dividend or not price:
+        return None, None, None
+    y = quantile(yield_values, BUY_LINE_QUANTILE)
+    if not y or y <= 0:
+        return None, None, None
+    target = ttm_dividend / (y / 100)
+    return round(y, 3), round(target, 1), round((1 - target / price) * 100, 1)
+
+
 def sma(prices, n):
     if len(prices) < n:
         return None
@@ -152,6 +184,7 @@ def build(raw, today=None):
         "per_vs_sector": None,
         "pbr_vs_sector": None,
     }
+    m["buy_yield"], m["buy_price"], m["to_buy_pct"] = buy_line(yv, ttm, px)
     m["fcf_coverage"] = fcf_coverage(m["fcf"], ttm, raw["fundamentals"].get("shares"))
     ma = sma(prices, 200)
     if ma and px:

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Stock } from "../../types";
 import { fmt, oku, price } from "../../lib/format";
+import type { RefLine } from "../../components/charts/LineChart";
 import BarChart from "../../components/charts/BarChart";
 import LineChart from "../../components/charts/LineChart";
 import FinancialsTable from "./FinancialsTable";
@@ -16,6 +17,9 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 
 export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack: () => void }) {
   const m = s.metrics, g = s.signal;
+  const yieldLines: RefLine[] = [];
+  if (m.yield_avg5 != null) yieldLines.push({ value: m.yield_avg5, label: "平均" });
+  if (m.buy_yield != null) yieldLines.push({ value: m.buy_yield, label: "買い時ライン", color: "var(--good)", left: true });
   return (
     <section>
       <button className="back" onClick={onBack}>← 一覧へ</button>
@@ -27,6 +31,8 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
       <div className="grid" style={{ margin: "12px 0" }}>
         <Kpi label="株価">{price(m.price)}</Kpi>
         <Kpi label="配当利回り">{fmt(m.yield, 2, "%")}</Kpi>
+        <Kpi label="買い時利回り">{fmt(m.buy_yield, 2, "%")}</Kpi>
+        <Kpi label="買い時株価">{m.buy_price == null ? "-" : price(m.buy_price)}</Kpi>
         <Kpi label="年間配当(直近12ヶ月)">{fmt(m.ttm_dividend, 1, "円")}</Kpi>
         <Kpi label="連続増配">{m.increase_years}年</Kpi>
         <Kpi label="非減配">{m.nocut_years}年</Kpi>
@@ -56,7 +62,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
       </div>
 
       <div className="two">
-        <Card title="配当利回りの推移(5年・月末)"><LineChart points={s.yield_history} avg={m.yield_avg5} unit="%" /></Card>
+        <Card title="配当利回りの推移(5年・月末)"><LineChart points={s.yield_history} lines={yieldLines} unit="%" /></Card>
         <Card title="1株当たり年間配当"><BarChart rows={s.annual_dividends} /></Card>
       </div>
 

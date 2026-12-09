@@ -2,7 +2,7 @@ import type { Stock } from "../types";
 
 export type SortKey =
   | "fav" | "code" | "name" | "sector" | "price" | "yield" | "avg"
-  | "inc" | "nocut" | "payout" | "per" | "pbr" | "score";
+  | "buyYield" | "toBuy" | "inc" | "nocut" | "payout" | "per" | "pbr" | "score";
 export type SortDir = 1 | -1;
 
 export interface Filters {
@@ -24,6 +24,8 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
   price: (s) => s.metrics.price,
   yield: (s) => s.metrics.yield,
   avg: (s) => s.metrics.yield_avg5,
+  buyYield: (s) => s.metrics.buy_yield,
+  toBuy: (s) => s.metrics.to_buy_pct,
   inc: (s) => s.metrics.increase_years,
   nocut: (s) => s.metrics.nocut_years,
   payout: (s) => s.metrics.payout,
@@ -32,8 +34,12 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
   score: (s) => s.signal.score,
 };
 
-/** 文字列の列は昇順、数値の列は降順を初期の並び順にする */
-export const defaultDir = (key: SortKey): SortDir => (key === "code" || key === "name" || key === "sector" ? 1 : -1);
+/** 文字列の列と「買い時まで」(小さい=買い時に近い)は昇順、それ以外の数値の列は降順を初期の並び順にする */
+export const defaultDir = (key: SortKey): SortDir =>
+  key === "code" || key === "name" || key === "sector" || key === "toBuy" ? 1 : -1;
+
+/** 現在の利回りが買い時利回り以上(=買い時圏)か */
+export const inBuyZone = (s: Stock): boolean => (s.metrics.to_buy_pct ?? 1) <= 0;
 
 export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<string>): Stock[] {
   const needle = f.query.trim().toLowerCase();

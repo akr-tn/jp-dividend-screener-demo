@@ -41,6 +41,12 @@ export interface Metrics {
   /** 同業(取得銘柄内)の中央値に対する倍率。1未満は同業より割安 */
   per_vs_sector: number | null;
   pbr_vs_sector: number | null;
+  /** 買い時利回り(%): 過去5年の月末利回りの上位30%ライン。履歴が24ヶ月未満ならnull */
+  buy_yield: number | null;
+  /** 買い時株価(円) = 直近12ヶ月の配当 ÷ 買い時利回り */
+  buy_price: number | null;
+  /** 買い時株価まで下がる必要のある率(%)。0以下なら既に買い時圏 */
+  to_buy_pct: number | null;
 }
 
 export type CategoryKey =

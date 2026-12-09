@@ -1,5 +1,5 @@
 import type { Stock } from "../../types";
-import type { SortKey } from "../../lib/stocks";
+import { inBuyZone, type SortKey } from "../../lib/stocks";
 import { fmt, price } from "../../lib/format";
 
 const columns: { key: SortKey; label: string; numeric?: boolean }[] = [
@@ -10,6 +10,8 @@ const columns: { key: SortKey; label: string; numeric?: boolean }[] = [
   { key: "price", label: "株価", numeric: true },
   { key: "yield", label: "利回り", numeric: true },
   { key: "avg", label: "5年平均", numeric: true },
+  { key: "buyYield", label: "買い時利回り", numeric: true },
+  { key: "toBuy", label: "買い時株価", numeric: true },
   { key: "inc", label: "連続増配", numeric: true },
   { key: "nocut", label: "非減配", numeric: true },
   { key: "payout", label: "配当性向", numeric: true },
@@ -51,8 +53,17 @@ export default function StockTable({ rows, favs, onSort, onToggleFav, onOpen }: 
                 <td>{s.name}</td>
                 <td>{s.sector ?? "-"}</td>
                 <td className="n">{price(m.price)}</td>
-                <td className="n"><b>{fmt(m.yield, 2, "%")}</b></td>
+                <td className={"n" + (inBuyZone(s) ? " in-zone" : "")}><b>{fmt(m.yield, 2, "%")}</b></td>
                 <td className="n">{fmt(m.yield_avg5, 2, "%")}</td>
+                <td className="n">{fmt(m.buy_yield, 2, "%")}</td>
+                <td className="n">
+                  {m.buy_price == null ? "-" : price(m.buy_price)}
+                  {m.to_buy_pct != null && (
+                    <div className={"sub" + (inBuyZone(s) ? " in-zone" : "")}>
+                      {inBuyZone(s) ? "買い時圏" : `あと▲${m.to_buy_pct.toFixed(1)}%`}
+                    </div>
+                  )}
+                </td>
                 <td className="n">{m.increase_years}年</td>
                 <td className="n">{m.nocut_years}年</td>
                 <td className="n">{fmt(m.payout, 0, "%")}</td>

@@ -83,3 +83,29 @@ def test_fcf_coverage():
     assert fcf_coverage(-1e9, 20, 1e8) == -0.5
     assert fcf_coverage(None, 20, 1e8) is None
     assert fcf_coverage(1e9, 0, 1e8) is None
+
+
+def test_quantile():
+    from pipeline.metrics import quantile
+    assert quantile([], 0.7) is None
+    assert quantile([5], 0.7) == 5
+    assert quantile([1, 2, 3, 4, 5], 0.5) == 3
+    assert abs(quantile([1, 2, 3, 4, 5], 0.7) - 3.8) < 1e-9   # 位置 0.7*(5-1)=2.8 → 3 と 4 の間
+
+
+def test_buy_line():
+    from pipeline.metrics import buy_line
+    ys = [2.0 + i * 0.1 for i in range(60)]   # 2.0〜7.9%。上位30%ラインは約 6.1%
+    y, target, to_buy = buy_line(ys, ttm_dividend=60.0, price=1000.0)
+    assert abs(y - 6.13) < 0.01
+    assert target == round(60.0 / (y / 100), 1)
+    assert to_buy == round((1 - target / 1000.0) * 100, 1) and to_buy > 0   # 株価が目標より高い=まだ下がる必要あり
+    # 株価が目標を下回っていれば 0 以下(買い時圏)
+    assert buy_line(ys, 60.0, 800.0)[2] <= 0
+
+
+def test_buy_line_needs_enough_history_and_dividend():
+    from pipeline.metrics import buy_line
+    assert buy_line([3.0] * 23, 30.0, 1000.0) == (None, None, None)   # 24ヶ月未満
+    assert buy_line([3.0] * 60, 0, 1000.0) == (None, None, None)      # 配当なし
+    assert buy_line([3.0] * 60, 30.0, None) == (None, None, None)

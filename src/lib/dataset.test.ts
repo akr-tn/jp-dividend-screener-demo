@@ -9,6 +9,7 @@ const METRIC_KEYS = [
   "ma200_dev", "per", "pbr", "roe", "payout", "eps", "op_margin", "revenue_growth", "earnings_growth", "market_cap",
   "dividend_cagr", "annual_years", "earnings_stable", "latest_loss",
   "debt_to_equity", "current_ratio", "fcf", "fcf_coverage", "volatility", "avg_turnover", "per_vs_sector", "pbr_vs_sector",
+  "buy_yield", "buy_price", "to_buy_pct",
 ];
 
 describe("public/data/stocks.json", () => {
