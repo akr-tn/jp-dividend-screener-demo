@@ -81,3 +81,24 @@ def test_report_without_score_still_works():
     panel = bt.build_panel(frames(40), bt.rebalance_dates("2005-01-01", END), with_score=False)
     md = bt.report(panel, {"stocks": 40})
     assert "## 2. 指標ごとの比較" in md and "簡易スコア上位20%" not in md
+
+
+def test_ic_is_computed_with_enough_stocks(tmp_path):
+    """1時点に30銘柄以上あるとき、順位相関(IC)が計算できる(scipy がなくても)。実データ(約3,000銘柄)と同じ経路。"""
+    panel = bt.build_panel(frames(150, seed=3), bt.rebalance_dates("2005-01-01", END), with_score=False)
+    u = bt.universe(panel)
+    assert u.groupby("date").size().max() >= 30
+    q = bt.quintiles(u, "yield", 1)
+    assert q and not np.isnan(q["ic"]) and len(q["q"]) == 5
+    md = bt.report(panel, {"stocks": 150})
+    assert "nan" not in md.lower()
+
+
+def test_report_from_saved_panel(tmp_path):
+    """保存した panel.csv.gz から、レポートだけ作り直せる(取得し直さずに済む)。"""
+    panel = bt.build_panel(frames(40), bt.rebalance_dates("2005-01-01", END), with_score=False)
+    f = tmp_path / "panel.csv.gz"
+    panel.to_csv(f, index=False)
+    out = tmp_path / "out"
+    bt.main(["--from-panel", str(f), "--out", str(out)])
+    assert "## 1. ルールごとの成績" in (out / "backtest-report.md").read_text(encoding="utf-8")
