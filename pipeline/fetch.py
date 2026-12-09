@@ -32,8 +32,8 @@ def candidates():
     try:
         stats = screen.screen_stats([c for c, *_ in uni])
         picked = screen.pick(stats, uni, cfg, {t["code"] for t in watch})
-        by = {w: sum(p["reason"] == w for p in picked) for w in ("スコア上位", "優良")}
-        print(f"screened in: {len(picked)} (スコア上位 {by['スコア上位']} / 優良 {by['優良']}; yield {cfg['min_yield']}-{cfg['max_yield']}%)")
+        by = {w: sum(p["reason"] == w for p in picked) for w in ("高利回り", "優良")}
+        print(f"screened in: {len(picked)} (高利回り {by['高利回り']} / 優良 {by['優良']}; yield {cfg['min_yield']}-{cfg['max_yield']}%)")
         out += picked
     except Exception as e:
         print(f"SCREENING FAILED, watchlist only: {e}")

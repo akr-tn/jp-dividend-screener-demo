@@ -1,4 +1,4 @@
-from pipeline.scoring import BUY_MIN_MARKET_CAP, WARNING_CAP, buy_signal, label_for, size_limit, valuation_gate, warnings_for
+from pipeline.scoring import _yield_level, BUY_MIN_MARKET_CAP, WARNING_CAP, buy_signal, label_for, size_limit, valuation_gate, warnings_for
 
 GOOD = {
     "yield_percentile": 90, "yield_avg": 3.0, "yield_years": 10.0, "per": 10, "pbr": 0.9, "nocut_years": 12, "payout": 40,
@@ -104,9 +104,9 @@ def test_yield_reason_states_actual_span():
 def test_valuation_has_largest_weight_and_past_comparison_rules():
     sig = buy_signal(GOOD)
     val = next(c for c in sig["categories"] if c["key"] == "valuation")
-    assert val["max"] == 40
+    assert val["max"] == 45
     texts = " ".join(r["text"] for r in sig["reasons"] if r["category"] == "valuation")
-    for needle in ("利回りの位置", "PERは自身の過去", "PBRは自身の過去", "株価位置"):
+    for needle in ("利回りの水準", "利回りの位置", "PERは自身の過去", "PBRは自身の過去", "株価位置"):
         assert needle in texts
 
 
@@ -156,3 +156,28 @@ def test_market_cap_at_the_limit_or_unknown_is_not_limited():
     assert not size_limit({})["limited"]                                       # 取れないときは、除かない
     assert buy_signal({**GOOD, "market_cap": BUY_MIN_MARKET_CAP})["label"] == "買い時"
     assert buy_signal(GOOD)["label"] == "買い時"
+
+
+def _level(y):
+    r = _yield_level({"yield": y})
+    return {"pts": r.pts, "ok": r.ok}
+
+
+def test_yield_level_rewards_3_to_5_and_gives_nothing_above_6():
+    # バックテストで、3〜5%が最も良く、6%以上は悪かった。範囲の端は、下限を含み、上限を含まない
+    assert _level(3.0)["pts"] == 13 and _level(4.99)["pts"] == 13
+    assert _level(5.0)["pts"] == 9 and _level(5.99)["pts"] == 9
+    assert _level(2.5)["pts"] == 6 and _level(2.0)["pts"] == 2 and _level(1.9)["pts"] == 0
+    assert _level(6.0)["pts"] == 4 and _level(7.9)["pts"] == 4 and _level(8.0)["pts"] == 0
+    assert _level(4.0)["ok"] and not _level(6.5)["ok"] and not _level(2.9)["ok"]
+    assert _yield_level({"nocut_years": 1}) is None          # 利回りが無ければ、この規則は対象外
+
+
+def test_streak_weights_are_small_and_do_not_reward_long_streaks_more():
+    # 非減配・連続増配は、下振れを小さくするだけで、平均リターンを上げなかったので、配点を薄くした
+    long = buy_signal({"nocut_years": 30, "increase_years": 20})
+    mid = buy_signal({"nocut_years": 10, "increase_years": 3})
+    assert long["raw_score"] == mid["raw_score"] == 100     # 10年・3年で、満点に届く
+    assert buy_signal({"nocut_years": 5, "increase_years": 1})["raw_score"] == round(100 * 2 / 4)
+    stab = next(c for c in buy_signal(GOOD)["categories"] if c["key"] == "stability")
+    assert stab["max"] == 13

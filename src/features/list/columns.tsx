@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Stock } from "../../types";
 import { inBuyZone, isHighDev, isStalePrice, type SortKey } from "../../lib/stocks";
 import { fmt, md, price, yen } from "../../lib/format";
+import { labelText } from "../../lib/wording";
 
 export interface Ctx {
   priceDate: string | null;
@@ -69,7 +70,7 @@ const COLUMNS: Record<SortKey, Column> = {
     render: (s, { priceDate }) => (
       <>
         {price(s.metrics.price)}
-        {s.metrics.buy_price != null && <div className="sub" title="この株価まで下がると、利回りが買い時利回りになります">買い時 {price(s.metrics.buy_price)}</div>}
+        {s.metrics.buy_price != null && <div className="sub" title="この株価まで下がると、利回りが目安利回りになります">目安 {price(s.metrics.buy_price)}</div>}
         {isStalePrice(s, priceDate) && <div className="sub stale" title="他の銘柄より古い株価です(取引停止・取得の遅れなど)">{md(s.metrics.price_date)}時点</div>}
       </>
     ),
@@ -79,7 +80,7 @@ const COLUMNS: Record<SortKey, Column> = {
     render: (s) => (
       <>
         <b>{fmt(s.metrics.yield, 2, "%")}</b>
-        {s.metrics.buy_yield != null && <div className="sub" title="過去5年の月末利回りの上位30%ライン。いまの利回りがこれ以上なら、緑で表示します">買い時 {fmt(s.metrics.buy_yield, 2, "%")}</div>}
+        {s.metrics.buy_yield != null && <div className="sub" title="過去5年の月末利回りの上位30%ライン。いまの利回りがこれ以上なら、緑で表示します">目安 {fmt(s.metrics.buy_yield, 2, "%")}</div>}
       </>
     ),
   },
@@ -89,9 +90,9 @@ const COLUMNS: Record<SortKey, Column> = {
     title: "過去の月末利回りの平均を50とした偏差値(60以上は平均より1標準偏差以上高い)",
     render: (s) => fmt(s.metrics.yield_dev, 0),
   },
-  buyYield: { label: "買い時利回り", numeric: true, render: (s) => fmt(s.metrics.buy_yield, 2, "%") },
+  buyYield: { label: "目安利回り", numeric: true, render: (s) => fmt(s.metrics.buy_yield, 2, "%") },
   toBuy: {
-    label: "買い時株価", numeric: true,
+    label: "目安株価", numeric: true,
     render: (s) => {
       const m = s.metrics;
       return (
@@ -111,14 +112,14 @@ const COLUMNS: Record<SortKey, Column> = {
   pbr: { label: "PBR", numeric: true, render: (s) => fmt(s.metrics.pbr, 2) },
   cap: { label: "時価総額", numeric: true, title: "株価 × 発行済み株式数(Yahoo Finance)", render: (s) => yen(s.metrics.market_cap) },
   buy: {
-    label: "買い時", numeric: true,
-    title: "買い時スコアと判定。下の行は、買い時の利回りになる株価まであと何%下がればよいか",
+    label: "割安度", numeric: true,
+    title: "割安度スコアと判定。下の行は、目安利回りになる株価まであと何%下がればよいか(過去の統計で、値上がりを示すものではありません)",
     render: (s) => (
       <>
         {s.signal.warnings.length > 0 && <span className="warn-mark" title={s.signal.warnings.join("\n")}>⚠</span>}
-        <span className={`badge b-${s.signal.label}`}>{s.signal.label}</span> <b>{s.signal.score}</b>
+        <span className={`badge b-${s.signal.label}`}>{labelText(s.signal.label)}</span> <b>{s.signal.score}</b>
         {s.metrics.to_buy_pct != null && !inBuyZone(s) && (
-          <div className="sub" title={s.metrics.buy_price == null ? undefined : `買い時株価 ${price(s.metrics.buy_price)}`}>
+          <div className="sub" title={s.metrics.buy_price == null ? undefined : `目安株価 ${price(s.metrics.buy_price)}`}>
             あと▲{s.metrics.to_buy_pct.toFixed(1)}%
           </div>
         )}
@@ -126,11 +127,11 @@ const COLUMNS: Record<SortKey, Column> = {
     ),
   },
   score: {
-    label: "買い時スコア", numeric: true,
+    label: "割安度スコア", numeric: true,
     render: (s) => (
       <>
         {s.signal.warnings.length > 0 && <span className="warn-mark" title={s.signal.warnings.join("\n")}>⚠</span>}
-        {s.signal.score} <span className={`badge b-${s.signal.label}`}>{s.signal.label}</span>
+        {s.signal.score} <span className={`badge b-${s.signal.label}`}>{labelText(s.signal.label)}</span>
       </>
     ),
   },

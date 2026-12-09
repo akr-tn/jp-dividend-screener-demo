@@ -138,7 +138,7 @@ export interface Stock {
 }
 
 export interface QualityCriteria {
-  min_nocut_years: number; min_increase_years: number; max_payout: number; min_roe: number;
+  min_nocut_years: number; min_increase_years: number; min_yield: number; max_payout: number; min_roe: number;
   /** 時価総額の下限(億円) */
   min_market_cap_oku: number;
   /** 1日の平均売買代金の下限(万円) */

@@ -268,12 +268,13 @@ def sma(prices, n):
     return sum(p[1] for p in prices[-n:]) / n
 
 
-def is_quality(nocut, inc, warnings, cfg=None, payout=None, roe=None, market_cap=None, turnover=None):
+def is_quality(nocut, inc, warnings, cfg=None, payout=None, roe=None, market_cap=None, turnover=None, yield_pct=None):
     """優良銘柄か。非減配と連続増配が基準以上で、買い時スコアの警告(赤字・100%超の配当性向など)がなく、
-    配当性向が上限以下、ROEが下限以上、時価総額と1日の平均売買代金(円)が下限以上であること。
-    配当性向・ROE・時価総額・売買代金が取れない銘柄は、その条件では除かない。"""
+    利回りが下限(%)以上、配当性向が上限以下、ROEが下限以上、時価総額と1日の平均売買代金(円)が下限以上であること。
+    利回り・配当性向・ROE・時価総額・売買代金が取れない銘柄は、その条件では除かない。"""
     c = quality_criteria(cfg)
     return (nocut >= c["min_nocut_years"] and inc >= c["min_increase_years"] and not warnings
+            and (yield_pct is None or yield_pct >= c["min_yield"])
             and (payout is None or payout <= c["max_payout"])
             and (roe is None or roe >= c["min_roe"])
             and (market_cap is None or market_cap >= c["min_market_cap_oku"] * 1e8)
@@ -348,7 +349,7 @@ def build(raw, today=None, quality=None):
         "size": size, "size_basis": size_basis,                       # 大型/中型/小型 とその根拠(TOPIX or 時価総額)
         "style": style_for(raw.get("sector"), raw.get("style")),      # ディフェンシブ/景気敏感/中間(業種+個別上書き)
         "quality": is_quality(nocut, inc, signal["warnings"], quality, m.get("payout"), m.get("roe"),
-                              m.get("market_cap"), raw.get("avg_turnover")),
+                              m.get("market_cap"), raw.get("avg_turnover"), m.get("yield")),
         "policy": raw.get("policy", ""), "metrics": m,
         "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],

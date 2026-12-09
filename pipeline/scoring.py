@@ -1,12 +1,19 @@
 """買い時スコア(0〜100の目安)。8つの観点で採点し、危険信号があれば上限をかける。
 
 観点と配点(満点):
-  割安度 40 / 配当の安定性 18 / 財務健全性 8 / 配当のキャッシュ裏付け 8 /
+  割安度 45 / 配当の安定性 13 / 財務健全性 8 / 配当のキャッシュ裏付け 8 /
   成長性 8 / 収益性 6 / タイミング 8 / 株価の安定性・流動性 4
 
-割安度は「その銘柄自身の過去と比べて安いか」を軸にする:
+割安度は「利回りの水準」と「その銘柄自身の過去と比べて安いか」を見る:
+  利回りの水準(3〜5%を最も高く評価。6%以上は加点しない) /
   利回りの位置(3年・5年・10年) / PER・PBRの自己履歴比 / 株価位置(10年レンジ・高値からの下落率)
   に加えて、一律基準(PER・PBR)と同業比も補助的に見る。
+
+配点の根拠(過去10年のバックテスト。株価と配当だけで検証できた範囲。生存者バイアスあり):
+  - 利回り3〜5%の銘柄は、全体より、1年で+1.8%、3年で+4.9%だった。6%以上は、悪かった。
+  - 利回りの過去比(パーセンタイル)は、その後のリターンと、ほぼ無関係だった(IC +0.001)。
+  - 非減配年数・連続増配年数は、平均リターンを上げず、下振れを小さくする働きだった。
+  このため、利回りの水準を厚く、利回りの過去比と、非減配・連続増配の配点を薄くした。
 
 - ルール1つ=関数1つ。閾値は各関数の中の定数で調整する。
 - 取得できなかった指標のルールは対象外とし、満点の合計で正規化する(欠損で不利にしない)。
@@ -47,7 +54,7 @@ def _tier(value, tiers, default=0, reverse=False):
     return default
 
 
-# --- 割安度(40) ---
+# --- 割安度(45) ---
 # 過去比較の物差しで「割安」と数える基準(valuation_gate でも使う)
 FAV_YIELD_POS = 70      # 利回りが、過去の上位30%に入る
 FAV_VS_SELF = 0.85      # PER・PBRが、自身の過去中央値の85%以下
@@ -60,16 +67,29 @@ def _yield_blend(m) -> Optional[float]:
     return sum(vals) / len(vals) if vals else None
 
 
+# 利回りの水準(バックテストで、3〜5%が最も良かった。6%以上は加点しない)
+YIELD_LEVEL_TIERS = [(3.0, 5.0, 13), (5.0, 6.0, 9), (2.5, 3.0, 6), (6.0, 8.0, 4), (2.0, 2.5, 2)]
+
+
+def _yield_level(m) -> Optional[Rule]:
+    y = m.get("yield")
+    if y is None:
+        return None
+    pts = next((p for lo, hi, p in YIELD_LEVEL_TIERS if lo <= y < hi), 0)
+    return Rule(VALUATION, 13, pts, 3.0 <= y < 6.0,
+                f"利回りの水準: {y:.2f}%(3〜5%が最も高評価。6%以上は、減配リスクの面から加点しない)")
+
+
 def _yield_position(m) -> Optional[Rule]:
     blend = _yield_blend(m)
     if blend is None:
         return None
-    pts = _tier(blend, [(80, 12), (70, 10), (60, 7), (50, 5), (30, 2)])
+    pts = _tier(blend, [(80, 4), (70, 3), (60, 2), (50, 1)])
     parts = " / ".join(f"{n} 上位{100 - v:.0f}%" for n, v in
                        (("3年", m.get("yield_pct_3y")), ("5年", m.get("yield_pct_5y")),
                         (f"{m['yield_years']:g}年" if m.get("yield_years") else "10年", m.get("yield_percentile")))
                        if v is not None)
-    return Rule(VALUATION, 12, pts, blend >= FAV_YIELD_POS, f"利回りの位置: {parts}(平均 {m['yield_avg']:.2f}%)")
+    return Rule(VALUATION, 4, pts, blend >= FAV_YIELD_POS, f"利回りの位置: {parts}(平均 {m['yield_avg']:.2f}%)")
 
 
 def _per_vs_self(m) -> Optional[Rule]:
@@ -131,10 +151,10 @@ def _sector_relative(m) -> Optional[Rule]:
                 f"同業中央値比 {parts}(1倍未満は同業より割安)")
 
 
-# --- 配当の安定性(18) ---
+# --- 配当の安定性(13) ---
 def _nocut(m) -> Rule:
     ns = m.get("nocut_years", 0)
-    return Rule(STABILITY, 6, _tier(ns, [(10, 6), (5, 4), (3, 2)]), ns >= 5, f"非減配 {ns}年")
+    return Rule(STABILITY, 3, _tier(ns, [(10, 3), (5, 2), (3, 1)]), ns >= 5, f"非減配 {ns}年")
 
 
 def _payout(m) -> Optional[Rule]:
@@ -154,7 +174,7 @@ def _earnings_stable(m) -> Optional[Rule]:
 
 def _increase(m) -> Rule:
     n = m.get("increase_years", 0)
-    return Rule(STABILITY, 3, _tier(n, [(5, 3), (3, 2), (1, 1)]), n >= 3, f"連続増配 {n}年")
+    return Rule(STABILITY, 1, _tier(n, [(3, 1)]), n >= 3, f"連続増配 {n}年")
 
 
 # --- 財務健全性(8) ---
@@ -257,7 +277,7 @@ def _liquidity(m) -> Optional[Rule]:
 
 
 RULES: list[Callable[[dict], Optional[Rule]]] = [
-    _yield_position, _per_vs_self, _pbr_vs_self, _price_position, _per, _pbr, _sector_relative,
+    _yield_level, _yield_position, _per_vs_self, _pbr_vs_self, _price_position, _per, _pbr, _sector_relative,
     _nocut, _payout, _earnings_stable, _increase,
     _debt_to_equity, _current_ratio,
     _fcf_coverage,

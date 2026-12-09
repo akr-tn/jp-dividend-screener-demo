@@ -16,6 +16,7 @@ JPX_URLS = [
     "https://www.jpx.co.jp/markets/statistics-equities/misc/tvdivq0000001vg2-att/data_j.xlsx",
     "https://www.jpx.co.jp/markets/statistics-equities/misc/tvdivq0000001vg2-att/data_j.xls",
 ]
+SWEET_YIELD = (3.0, 5.0)   # 過去の検証(バックテスト)で、その後のリターンが良かった利回りの範囲(%)
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; jp-dividend-screener-demo)"}
 
 
@@ -109,7 +110,6 @@ def stats_from_frame(d, today):
         return None
     inc, nocut = best_streaks(divs, today)   # 決算月は未取得なので、12通りで数えた最大(最終判定は、取得後に決算月で行う)
     out = {"price": price, "ttm": ttm, "yield": ttm / price * 100, "increase_years": inc, "nocut_years": nocut}
-    out["score"] = proxy_score(close, divs, d, today, inc, nocut)
     # 直近60営業日の平均売買代金(円)。詳細取得(yahoo.fetch)と同じ定義。優良の基準(流動性)を、候補の段階で先に当てはめるのに使う
     if "Volume" in d.columns:
         recent = d[["Close", "Volume"]].dropna().tail(60)
@@ -139,13 +139,13 @@ def proxy_score(close, divs, d, today, inc, nocut):
 
 
 def pick(stats, universe, cfg, watch_codes=()):
-    """候補を選ぶ。簡易の買い時スコア(proxy_score)の高い順に、合計 max_stocks 銘柄まで。ウォッチ銘柄は別枠(常に表示)なので、数に入れず、除く。
+    """候補を選ぶ。合計 max_stocks 銘柄まで。ウォッチ銘柄は別枠(常に表示)なので、数に入れず、除く。
 
     対象にする銘柄(次のどちらか):
     - 高利回り: 利回りが min_yield〜max_yield で、min_nocut_years 年以上減配のない銘柄(利回りだけが高い、不安定な銘柄を避ける)
-    - 優良の候補(cfg["quality"]): 利回りが低めでも、非減配(設定すれば連続増配も)の実績が長い銘柄
-    優良の候補は、スコアが低くても、最低 quality.min_stocks 銘柄は入れる(割高な優良銘柄が、一覧から消えきらないように)。
-    その分は、スコアの低い、優良でない銘柄から外す。優良の候補は、優良として扱う。
+    - 優良の候補(cfg["quality"]): 非減配(設定すれば連続増配も)の実績が長く、利回りが quality.min_yield 以上の銘柄
+    条件を満たす銘柄が max_stocks を超えるときだけ、並べて絞る。順番は、優良の候補 → 利回りが3〜5%の銘柄(過去の検証で、その後が良かった水準)
+    → 残り(利回りの低い順。高利回りほど、減配の罠が増えるため)。簡易の買い時スコアは、検証で、その後のリターンと逆の関係だったため、使わない。
     """
     meta = universe_meta(universe)
     lo, hi = cfg["min_yield"], cfg["max_yield"]
@@ -163,18 +163,10 @@ def pick(stats, universe, cfg, watch_codes=()):
     min_nocut = cfg.get("min_nocut_years", 0)
     high = {c for c, st in cand.items() if lo <= st["yield"] <= hi and st["nocut_years"] >= min_nocut}
 
-    def key(c):   # スコアの高い順。同点は利回りの高い順。スコアが取れなかった銘柄は、最後
-        sc = cand[c].get("score")
-        return (-(sc if sc is not None else -1), -cand[c]["yield"], c)
+    def key(c):   # 優良の候補 → 利回り3〜5% → 残り(利回りの低い順)。同じなら、非減配の長い順
+        y = cand[c]["yield"]
+        return (c not in quality, not (SWEET_YIELD[0] <= y < SWEET_YIELD[1]), y, -cand[c]["nocut_years"], c)
 
     chosen = sorted(quality | high, key=key)[:total]
-    need = q.get("min_stocks", 0) - sum(c in quality for c in chosen)
-    if need > 0:
-        extra = sorted((c for c in quality if c not in set(chosen)), key=key)
-        others = [c for c in chosen if c not in quality]   # スコアの高い順
-        k = min(need, len(extra), len(others))
-        if k:
-            chosen = sorted([c for c in chosen if c not in set(others[len(others) - k:])] + extra[:k], key=key)
-
     return [{"code": c, "name": meta[c]["name"], "sector": meta[c]["sector"], "size": meta[c]["size"],
-             "reason": "優良" if c in quality else "スコア上位"} for c in chosen]
+             "reason": "優良" if c in quality else "高利回り"} for c in chosen]
