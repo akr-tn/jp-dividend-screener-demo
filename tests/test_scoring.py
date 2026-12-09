@@ -25,11 +25,11 @@ def test_labels():
     assert label_for(50) == "検討" and label_for(49) == "様子見"
 
 
-def test_best_case_is_100_with_all_eight_categories():
+def test_best_case_is_100_with_all_six_categories():
     sig = buy_signal(GOOD)
     assert (sig["score"], sig["label"], sig["warnings"]) == (100, "買い時", [])
     assert [c["key"] for c in sig["categories"]] == [
-        "valuation", "stability", "health", "cashflow", "growth", "quality", "timing", "market"]
+        "yield", "valuation", "stability", "health", "growth", "quality"]
     assert sum(c["max"] for c in sig["categories"]) == 100
     assert all(c["score"] == c["max"] for c in sig["categories"])
 
@@ -74,10 +74,12 @@ def test_financial_company_without_cashflow_data_is_not_penalised():
 
 
 def test_health_and_cashflow_rules():
-    weak = {**GOOD, "debt_to_equity": 400, "current_ratio": 0.5, "equity_ratio": 5, "fcf_coverage": -0.5}
+    weak = {**GOOD, "debt_to_equity": 400, "current_ratio": 0.5, "equity_ratio": 5, "fcf_coverage": -0.5,
+            "volatility": 60, "avg_turnover": 1e6}
     sig = buy_signal(weak)
     cats = {c["key"]: c for c in sig["categories"]}
-    assert cats["health"]["score"] == 0 and cats["cashflow"]["score"] == 0
+    assert cats["health"]["score"] == 0                     # 負債・流動比率・自己資本比率・株価の変動・売買代金が、すべて最低
+    assert cats["stability"]["score"] == cats["stability"]["max"] - 5   # フリーCFのカバーだけが、0点になる(配当の安定性の、5点分)
     assert sig["score"] < buy_signal(GOOD)["score"]
 
 
@@ -104,8 +106,9 @@ def test_yield_reason_states_actual_span():
 def test_valuation_has_largest_weight_and_past_comparison_rules():
     sig = buy_signal(GOOD)
     val = next(c for c in sig["categories"] if c["key"] == "valuation")
-    assert val["max"] == 32
-    texts = " ".join(r["text"] for r in sig["reasons"] if r["category"] == "valuation")
+    yld = next(c for c in sig["categories"] if c["key"] == "yield")
+    assert val["max"] == 20 and yld["max"] == 20          # 割安度40 = 利回り20 + 株価の割安度20
+    texts = " ".join(r["text"] for r in sig["reasons"] if r["category"] in ("yield", "valuation"))
     for needle in ("利回りの水準", "利回りの位置", "PERは自身の過去", "PBRは自身の過去", "株価位置"):
         assert needle in texts
 
@@ -180,18 +183,21 @@ def test_streak_weights_are_small_and_do_not_reward_long_streaks_more():
     assert long["raw_score"] == mid["raw_score"] == 100     # 10年・3年で、満点に届く
     assert buy_signal({"nocut_years": 5, "increase_years": 1})["raw_score"] == round(100 * (2 / 3 * 4) / (4 + 3))   # 非減配5年は2/3点。連続増配1年は0点
     stab = next(c for c in buy_signal(GOOD)["categories"] if c["key"] == "stability")
-    assert stab["max"] == 13   # 連続増配は、安定性ではなく、成長性に入る
+    assert stab["max"] == 18   # 連続増配は、安定性ではなく、成長性に入る
 
 
 def test_weights_add_up_to_100_by_group():
-    from pipeline.scoring import GROUP_NOMINAL, GROUPS, RULES, WEIGHTS, CATEGORY_OF
+    from pipeline.scoring import GROUP_NOMINAL, GROUPS, RULES, WEIGHTS
     assert set(WEIGHTS) == {f.__name__ for f in RULES}          # すべてのルールに配点がある
     assert sum(WEIGHTS.values()) == 100 and sum(GROUP_NOMINAL.values()) == 100
     sig = buy_signal(GOOD)
     cat = {c["key"]: c["max"] for c in sig["categories"]}
     for key, _, cats in GROUPS:
         assert sum(cat[c] for c in cats) == GROUP_NOMINAL[key]   # 観点の合計が、3つの点数の満点に一致する
-    assert CATEGORY_OF["_increase"] == "growth"
+    assert next(c for c in sig["categories"] if c["key"] == "growth")["max"] == 12
+    assert next(c for c in sig["categories"] if c["key"] == "quality")["max"] == 18   # 収益性 = ROE 6 + 営業利益率 4 + EPS成長 5 + 売上成長 3
+    for g in sig["groups"]:
+        assert g["categories"]                                # 3つの点数ごとに、含む観点を持つ
 
 
 def test_three_scores_are_separate_and_normalized():

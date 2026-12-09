@@ -1,9 +1,15 @@
-"""買い時スコア(0〜100の目安)。8つの観点で採点し、危険信号があれば上限をかける。
+"""買い時スコア(0〜100の目安)。6つの観点で採点し、危険信号があれば上限をかける。
 
-3つの点数(各0〜100)と、その配点(合計100):
-  割安度 40 = 割安度の観点 32 + タイミング 8
-  安定性 30 = 配当の安定性 13 + 財務健全性 8 + 配当のキャッシュ裏付け 5 + 株価の安定性・流動性 4
-  成長性 30 = 成長性(配当・売上・利益・EPS) 20 + 収益性(ROE・営業利益率) 10
+6つの観点と、その配点(合計100)。一覧には、3つの点数(各0〜100)だけを出し、6つの観点は、詳細画面で見せる:
+  割安度 40 = 利回り 20 + 株価の割安度 20
+  安定性 30 = 配当の安定性 18 + 財務・流動性 12
+  成長性 30 = 成長(配当・利益) 12 + 収益性 18
+  - 利回り 20: 利回りの水準 15 + 利回りの位置(過去比) 5
+  - 株価の割安度 20: PER・PBRの自己履歴比、株価位置、PER・PBR、同業比、タイミング(200日線・RSI・52週)
+  - 配当の安定性 18: 非減配 4 + 配当性向 5 + 黒字の継続 4 + フリーCFによる配当カバー 5
+  - 財務・流動性 12: 有利子負債 3 + 流動比率 2 + 自己資本比率 3 + 株価の変動 2 + 売買代金 2
+  - 成長(配当・利益) 12: 配当の年平均成長率 5 + 連続増配 3 + 利益成長 4
+  - 収益性 18: ROE 6 + 営業利益率 4 + EPS(1株利益)の成長 5 + 売上成長 3
 総合スコアは、3つを合わせた点数。割安度だけでなく、安定性と成長性も見る(下の「安定性・成長性の条件」)。
 
 割安度は「利回りの水準」と「その銘柄自身の過去と比べて安いか」を見る:
@@ -36,11 +42,12 @@ BUY_MIN_MARKET_CAP = 300e8   # 買い時にする時価総額の下限(円)=300�
 STABILITY_MIN, GROWTH_MIN = 50, 40   # 「買い時」にするための、安定性・成長性の点数(0〜100)の下限(経験則。検証できていない)
 GATE_MIN_AVAILABLE = 0.4   # 安定性・成長性の判定は、使える指標の配点が、満点の40%以上あるときだけ行う
 
-VALUATION, STABILITY, HEALTH, CASHFLOW, GROWTH, QUALITY, TIMING, MARKET = (
-    "valuation", "stability", "health", "cashflow", "growth", "quality", "timing", "market")
+YIELD, VALUATION, STABILITY, HEALTH, GROWTH, QUALITY = (
+    "yield", "valuation", "stability", "health", "growth", "quality")
 CATEGORY_LABELS = {
-    VALUATION: "割安(利回り・PER・PBRなど)", STABILITY: "配当の安定性", HEALTH: "財務健全性", CASHFLOW: "配当のキャッシュ裏付け",
-    GROWTH: "成長(配当・利益・EPS)", QUALITY: "収益性(ROE・営業利益率)", TIMING: "タイミング", MARKET: "株価の安定性・流動性",
+    YIELD: "利回り(水準と過去比)", VALUATION: "株価の割安度(PER・PBR・株価位置・タイミング)",
+    STABILITY: "配当の安定性(非減配・配当性向・黒字・CF)", HEALTH: "財務・流動性(負債・自己資本・売買代金)",
+    GROWTH: "成長(配当・利益)", QUALITY: "収益性(ROE・利益率・EPS・売上成長)",
 }
 
 
@@ -82,7 +89,7 @@ def _yield_level(m) -> Optional[Rule]:
     if y is None:
         return None
     pts = next((p for lo, hi, p in YIELD_LEVEL_TIERS if lo <= y < hi), 0)
-    return Rule(VALUATION, 13, pts, 3.0 <= y < 6.0,
+    return Rule(YIELD, 13, pts, 3.0 <= y < 6.0,
                 f"利回りの水準: {y:.2f}%(3〜5%が最も高評価。6%以上は、減配リスクの面から加点しない)")
 
 
@@ -95,7 +102,7 @@ def _yield_position(m) -> Optional[Rule]:
                        (("3年", m.get("yield_pct_3y")), ("5年", m.get("yield_pct_5y")),
                         (f"{m['yield_years']:g}年" if m.get("yield_years") else "10年", m.get("yield_percentile")))
                        if v is not None)
-    return Rule(VALUATION, 4, pts, blend >= FAV_YIELD_POS, f"利回りの位置: {parts}(平均 {m['yield_avg']:.2f}%)")
+    return Rule(YIELD, 4, pts, blend >= FAV_YIELD_POS, f"利回りの位置: {parts}(平均 {m['yield_avg']:.2f}%)")
 
 
 def _per_vs_self(m) -> Optional[Rule]:
@@ -180,7 +187,7 @@ def _earnings_stable(m) -> Optional[Rule]:
 
 def _increase(m) -> Rule:
     n = m.get("increase_years", 0)
-    return Rule(STABILITY, 1, _tier(n, [(3, 1)]), n >= 3, f"連続増配 {n}年")
+    return Rule(GROWTH, 1, _tier(n, [(3, 1)]), n >= 3, f"連続増配 {n}年")
 
 
 # --- 財務健全性(8) ---
@@ -212,7 +219,7 @@ def _fcf_coverage(m) -> Optional[Rule]:
     if v is None:
         return None
     pts = 8 if v >= 2 else 6 if v >= 1.2 else 3 if v >= 1 else 0
-    return Rule(CASHFLOW, 8, pts, v >= 1, f"フリーCFによる配当カバー {v:.1f}倍(1倍以上で配当を賄えている)")
+    return Rule(STABILITY, 8, pts, v >= 1, f"フリーCFによる配当カバー {v:.1f}倍(1倍以上で配当を賄えている)")
 
 
 # --- 成長性(8) ---
@@ -227,7 +234,7 @@ def _revenue_growth(m) -> Optional[Rule]:
     g = m.get("revenue_growth")
     if g is None:
         return None
-    return Rule(GROWTH, 2, _tier(g, [(5, 2), (0, 1)]), g >= 0, f"売上成長 {g:+.1f}%")
+    return Rule(QUALITY, 2, _tier(g, [(5, 2), (0, 1)]), g >= 0, f"売上成長 {g:+.1f}%")
 
 
 def _earnings_growth(m) -> Optional[Rule]:
@@ -242,7 +249,7 @@ def _eps_cagr(m) -> Optional[Rule]:
     if g is None:
         return None
     n = m.get("eps_years")
-    return Rule(GROWTH, 5, _tier(g, [(10, 5), (5, 4), (2, 3), (0, 1)]), g >= 3,
+    return Rule(QUALITY, 5, _tier(g, [(10, 5), (5, 4), (2, 3), (0, 1)]), g >= 3,
                 f"EPS(1株利益)の年平均成長率 {g:+.1f}%" + (f"(直近{n}期の概算)" if n else ""))
 
 
@@ -266,21 +273,21 @@ def _ma200(m) -> Optional[Rule]:
     dev = m.get("ma200_dev")
     if dev is None:
         return None
-    return Rule(TIMING, 3, _tier(dev, [(-5, 3), (0, 2), (10, 1)], reverse=True), dev <= 0, f"株価は200日移動平均比 {dev:+.1f}%")
+    return Rule(VALUATION, 3, _tier(dev, [(-5, 3), (0, 2), (10, 1)], reverse=True), dev <= 0, f"株価は200日移動平均比 {dev:+.1f}%")
 
 
 def _rsi(m) -> Optional[Rule]:
     v = m.get("rsi14")
     if v is None:
         return None
-    return Rule(TIMING, 3, _tier(v, [(30, 3), (40, 2), (50, 1)], reverse=True), v <= 40, f"RSI(14日) {v:.0f}(30以下は売られすぎの目安)")
+    return Rule(VALUATION, 3, _tier(v, [(30, 3), (40, 2), (50, 1)], reverse=True), v <= 40, f"RSI(14日) {v:.0f}(30以下は売られすぎの目安)")
 
 
 def _pos52(m) -> Optional[Rule]:
     pos = m.get("pos52")
     if pos is None:
         return None
-    return Rule(TIMING, 2, _tier(pos, [(30, 2), (60, 1)], reverse=True), pos <= 60, f"52週レンジの下から {pos:.0f}%の位置")
+    return Rule(VALUATION, 2, _tier(pos, [(30, 2), (60, 1)], reverse=True), pos <= 60, f"52週レンジの下から {pos:.0f}%の位置")
 
 
 # --- 株価の安定性・流動性(4) ---
@@ -288,7 +295,7 @@ def _volatility(m) -> Optional[Rule]:
     v = m.get("volatility")
     if v is None:
         return None
-    return Rule(MARKET, 2, _tier(v, [(20, 2), (30, 1)], reverse=True), v <= 30, f"株価の年率変動 {v:.0f}%(30%以下で安定)")
+    return Rule(HEALTH, 2, _tier(v, [(20, 2), (30, 1)], reverse=True), v <= 30, f"株価の年率変動 {v:.0f}%(30%以下で安定)")
 
 
 def _liquidity(m) -> Optional[Rule]:
@@ -296,7 +303,7 @@ def _liquidity(m) -> Optional[Rule]:
     if t is None:
         return None
     pts = 2 if t >= 1e8 else 1 if t >= 3e7 else 0
-    return Rule(MARKET, 2, pts, t >= 3e7, f"1日平均売買代金 {t / 1e8:.2f}億円(3,000万円以上で売買しやすい)")
+    return Rule(HEALTH, 2, pts, t >= 3e7, f"1日平均売買代金 {t / 1e8:.2f}億円(3,000万円以上で売買しやすい)")
 
 
 RULES: list[Callable[[dict], Optional[Rule]]] = [
@@ -313,25 +320,23 @@ RULES: list[Callable[[dict], Optional[Rule]]] = [
 
 # 各ルールの配点(満点)。ルール関数の中の点は、この満点に合わせて、比例して換算する。合計100。
 WEIGHTS = {
-    # 割安度 40
-    "_yield_level": 12, "_yield_position": 3, "_per_vs_self": 4, "_pbr_vs_self": 3, "_price_position": 3,
-    "_per": 2, "_pbr": 2, "_sector_relative": 3,
-    "_ma200": 3, "_rsi": 3, "_pos52": 2,
-    # 安定性 30
-    "_nocut": 4, "_payout": 5, "_earnings_stable": 4,
-    "_debt_to_equity": 3, "_current_ratio": 2, "_equity_ratio": 3,
-    "_fcf_coverage": 5,
-    "_volatility": 2, "_liquidity": 2,
-    # 成長性 30
-    "_dividend_cagr": 5, "_increase": 3, "_revenue_growth": 3, "_earnings_growth": 4, "_eps_cagr": 5,
-    "_roe": 6, "_op_margin": 4,
+    # 割安度 40 = 利回り 20 + 株価の割安度 20
+    "_yield_level": 15, "_yield_position": 5,
+    "_per_vs_self": 3, "_pbr_vs_self": 2, "_price_position": 2, "_per": 2, "_pbr": 2, "_sector_relative": 2,
+    "_ma200": 3, "_rsi": 2, "_pos52": 2,
+    # 安定性 30 = 配当の安定性 18 + 財務・流動性 12
+    "_nocut": 4, "_payout": 5, "_earnings_stable": 4, "_fcf_coverage": 5,
+    "_debt_to_equity": 3, "_current_ratio": 2, "_equity_ratio": 3, "_volatility": 2, "_liquidity": 2,
+    # 成長性 30 = 成長(配当・利益) 12 + 収益性 18
+    "_dividend_cagr": 5, "_increase": 3, "_earnings_growth": 4,
+    "_roe": 6, "_op_margin": 4, "_eps_cagr": 5, "_revenue_growth": 3,
 }
-# 観点(カテゴリ)の付け替え: 連続増配は、「配当の成長」として、成長性に入れる
-CATEGORY_OF = {"_increase": GROWTH}
-# 3つの点数。(キー, 表示名, 含む観点, 満点)
+# 観点(カテゴリ)の付け替えが必要なときは、ここに書く(ルールの観点は、各関数の Rule(...) の第1引数)
+CATEGORY_OF: dict = {}
+# 3つの点数。(キー, 表示名, 含む観点)
 GROUPS = [
-    ("value", "割安度", (VALUATION, TIMING)),
-    ("stability", "安定性", (STABILITY, HEALTH, CASHFLOW, MARKET)),
+    ("value", "割安度", (YIELD, VALUATION)),
+    ("stability", "安定性", (STABILITY, HEALTH)),
     ("growth", "成長性", (GROWTH, QUALITY)),
 ]
 GROUP_NOMINAL = {"value": 40, "stability": 30, "growth": 30}   # 各点数の満点(WEIGHTS の合計)
@@ -405,7 +410,7 @@ def group_scores(rules: list) -> list:
         rs = [r for r in rules if r.category in cats]
         avail = sum(r.max_pts for r in rs)
         out.append({"key": key, "label": label, "score": round(sum(r.pts for r in rs) / avail * 100) if avail else None,
-                    "available": round(avail / GROUP_NOMINAL[key], 2)})
+                    "available": round(avail / GROUP_NOMINAL[key], 2), "categories": list(cats)})
     return out
 
 
@@ -432,7 +437,9 @@ def buy_signal(m: dict) -> dict:
     for key, label in CATEGORY_LABELS.items():
         rs = [r for r in rules if r.category == key]
         if rs:
-            categories.append({"key": key, "label": label, "score": round(sum(r.pts for r in rs)), "max": round(sum(r.max_pts for r in rs))})
+            mx = sum(r.max_pts for r in rs)
+            categories.append({"key": key, "label": label, "score": round(sum(r.pts for r in rs)), "max": round(mx),
+                               "pct": round(sum(r.pts for r in rs) / mx * 100) if mx else None})
     return {
         "score": score, "label": label_for(score), "raw_score": raw,
         "reasons": [{"ok": r.ok, "text": r.text, "category": r.category} for r in rules],

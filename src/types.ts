@@ -88,11 +88,15 @@ export interface Metrics {
 }
 
 export type CategoryKey =
-  | "valuation" | "stability" | "health" | "cashflow" | "growth" | "quality" | "timing" | "market";
+  | "yield" | "valuation" | "stability" | "health" | "growth" | "quality";
 export interface Reason { ok: boolean; text: string; category: CategoryKey }
 export interface CategoryScore { key: CategoryKey; label: string; score: number; max: number }
 /** 3つの点数(割安度・安定性・成長性)。score は0〜100。使える指標がなければnull。available は、使えた指標の配点の割合(0〜1) */
-export interface SignalGroup { key: "value" | "stability" | "growth"; label: string; score: number | null; available: number }
+export interface SignalGroup {
+  key: "value" | "stability" | "growth"; label: string; score: number | null; available: number;
+  /** この点数に含まれる観点(6つの観点のうち2つずつ)。古いデータには、ない */
+  categories?: CategoryKey[];
+}
 /** 安定性・成長性が、「買い時」にするための下限に届いているか(使える指標が少ない項目は、判定しない) */
 export interface BalanceGate { passed: boolean; failed: string[]; need: { stability: number; growth: number } }
 export interface Signal {
