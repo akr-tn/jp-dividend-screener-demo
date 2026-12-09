@@ -13,8 +13,11 @@ from .relative import annotate
 NAMES = {"8058": "三菱商事", "8031": "三井物産", "8001": "伊藤忠商事", "9433": "KDDI", "9434": "ソフトバンク",
          "9432": "日本電信電話", "2914": "日本たばこ産業", "8316": "三井住友FG", "8766": "東京海上HD",
          "5020": "ENEOSホールディングス"}
-SECTORS = {"8058": "商社", "8031": "商社", "8001": "商社", "9433": "通信", "9434": "通信", "9432": "通信",
-           "2914": "食品・たばこ", "8316": "銀行", "8766": "保険", "5020": "エネルギー"}
+SECTORS = {"8058": "卸売業", "8031": "卸売業", "8001": "卸売業", "9433": "情報・通信業", "9434": "情報・通信業",
+           "9432": "情報・通信業", "2914": "食料品", "8316": "銀行業", "8766": "保険業", "5020": "石油・石炭製品"}
+SIZES = {"8058": "大型", "8031": "大型", "8001": "大型", "9433": "大型", "9434": "大型", "9432": "大型",
+         "2914": "大型", "8316": "大型", "8766": "大型", "5020": "中型"}
+STYLES = {"9433": "ディフェンシブ", "9434": "ディフェンシブ", "9432": "ディフェンシブ"}   # 通信大手は個別に上書き
 
 
 def gen(code, policy, today, name=None):
@@ -50,7 +53,8 @@ def gen(code, policy, today, name=None):
         rev *= rnd.uniform(0.95, 1.1)
         fin.append({"year": y, "revenue": rev, "op_income": rev * f["op_margin"] / 100,
                     "net_income": rev * f["op_margin"] / 100 * 0.7, "eps": round(rnd.uniform(150, 400), 1)})
-    return {"code": code, "name": name or NAMES.get(code, code), "sector": SECTORS.get(code), "policy": policy,
+    return {"code": code, "name": name or NAMES.get(code, code), "sector": SECTORS.get(code), "size": SIZES.get(code),
+            "style": STYLES.get(code), "policy": policy,
             "prices": prices, "dividends": divs, "fundamentals": f,
             "avg_turnover": rnd.uniform(5e6, 5e9), "financials": fin}
 

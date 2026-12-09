@@ -25,6 +25,10 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
       <button className="back" onClick={onBack}>← 一覧へ</button>
       <div className="head">
         <h2>{s.name} <span className="sub">{s.code} {s.sector ?? ""}</span></h2>
+        <div className="tags">
+          {s.size && <span className="tag" title={s.size_basis === "時価総額" ? "JPXの規模区分がないため、時価総額からの目安" : "JPXの規模区分(TOPIX)"}>{s.size}株{s.size_basis === "時価総額" ? "*" : ""}</span>}
+          {s.style && <span className={`tag style-${s.style}`}>{s.style}</span>}
+        </div>
         <div><span className="score">{g.score}</span> <span className={`badge b-${g.label}`}>{g.label}</span></div>
       </div>
 

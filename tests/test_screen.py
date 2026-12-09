@@ -1,3 +1,4 @@
+import io
 from datetime import date
 
 import pandas as pd
@@ -5,7 +6,7 @@ import pandas as pd
 from pipeline import screen
 
 TODAY = date(2026, 12, 9)
-UNI = [(c, c * 2, "業種") for c in ("1111", "2222", "3333", "4444", "5555", "6666")]
+UNI = [(c, c * 2, "業種", "中型") for c in ("1111", "2222", "3333", "4444", "5555", "6666")]
 CFG = {
     "min_yield": 3.5, "max_yield": 12, "max_stocks": 2,
     "quality": {"enabled": True, "min_yield": 1.5, "min_nocut_years": 10, "min_increase_years": 3, "max_stocks": 5},
@@ -53,7 +54,7 @@ def test_stock_in_both_slots_is_not_duplicated():
 def test_pick_skips_watchlist_codes_and_adds_meta():
     rows = screen.pick(STATS, UNI, CFG, {"2222", "4444"})
     assert codes(rows) == ["1111"]
-    assert rows[0]["name"] == "11111111" and rows[0]["sector"] == "業種"
+    assert rows[0]["name"] == "11111111" and rows[0]["sector"] == "業種" and rows[0]["size"] == "中型"
 
 
 def _frame(price, dividends_by_year, today=TODAY):
@@ -88,3 +89,17 @@ def test_stats_from_frame_without_dividend_is_none():
 def test_find_links():
     html = '<a href="/a/data_j.xlsx">x</a><a href="/b/other.pdf">y</a>'
     assert screen.find_links(html) == ["https://www.jpx.co.jp/a/data_j.xlsx"]
+
+
+def test_load_universe_reads_size_and_universe_meta(monkeypatch):
+    df = pd.DataFrame({
+        "コード": [1301, 7203, 9999], "銘柄名": ["A", "B", "C"], "市場・商品区分": ["プライム（内国株式）"] * 3,
+        "33業種区分": ["水産・農林業", "輸送用機器", "-"],
+        "規模区分": ["TOPIX Small 1", "TOPIX Core30", "-"],
+    })
+    buf = io.BytesIO()
+    df.to_excel(buf, index=False)
+    monkeypatch.setattr(screen, "download_list", lambda: buf.getvalue())
+    uni = screen.load_universe(["プライム"])
+    assert uni == [("1301", "A", "水産・農林業", "小型"), ("7203", "B", "輸送用機器", "大型"), ("9999", "C", None, None)]
+    assert screen.universe_meta(uni)["7203"] == {"name": "B", "sector": "輸送用機器", "size": "大型"}

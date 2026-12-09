@@ -80,10 +80,18 @@ export interface Financial {
 /** [日付(YYYY-MM-DD), 値] */
 export type Point = [string, number];
 
+export type Size = "大型" | "中型" | "小型";
+export type Style = "ディフェンシブ" | "景気敏感" | "中間";
+
 export interface Stock {
   code: string;
   name: string;
   sector: string | null;
+  /** 規模。JPX の規模区分(TOPIX)から。ない銘柄は時価総額からの目安(size_basis で区別) */
+  size: Size | null;
+  size_basis: "TOPIX" | "時価総額" | null;
+  /** 景気感応。33業種の対応表+個別の上書き */
+  style: Style | null;
   policy: string;
   metrics: Metrics;
   signal: Signal;

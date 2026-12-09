@@ -44,3 +44,8 @@ footer{max-width:1100px;margin:0 auto;padding:8px 16px 32px;color:var(--mut);fon
 .in-zone{color:var(--good)}
 .th-sub{font-size:11px;font-weight:400;color:var(--mut)}
 .stale{color:var(--warn)}
+.tags{display:flex;gap:6px;margin-top:4px}
+.tag,.style{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#eef1f5;color:#445}
+.style-ディフェンシブ{background:#e3f3e8;color:#1f6b3a}
+.style-景気敏感{background:#fdeaea;color:#a33}
+.style-中間{background:#eef1f5;color:#556}

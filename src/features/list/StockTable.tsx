@@ -7,6 +7,8 @@ const columns: { key: SortKey; label: string; numeric?: boolean }[] = [
   { key: "code", label: "コード" },
   { key: "name", label: "銘柄" },
   { key: "sector", label: "業種" },
+  { key: "size", label: "規模" },
+  { key: "style", label: "景気区分" },
   { key: "price", label: "株価", numeric: true },
   { key: "yield", label: "利回り", numeric: true },
   { key: "avg", label: "平均利回り", numeric: true },
@@ -56,6 +58,11 @@ export default function StockTable({ rows, priceDate, favs, onSort, onToggleFav,
                 <td>{s.code}</td>
                 <td>{s.name}</td>
                 <td>{s.sector ?? "-"}</td>
+                <td>
+                  {s.size ?? "-"}
+                  {s.size && s.size_basis === "時価総額" && <span className="sub" title="JPXの規模区分がないため、時価総額からの目安です"> *</span>}
+                </td>
+                <td>{s.style ? <span className={`style style-${s.style}`}>{s.style}</span> : "-"}</td>
                 <td className="n">
                   {price(m.price)}
                   {isStalePrice(s, priceDate) && <div className="sub stale" title="他の銘柄より古い株価です(取引停止・取得の遅れなど)">{md(m.price_date)}時点</div>}
