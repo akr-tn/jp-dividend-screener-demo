@@ -13,12 +13,15 @@
 - 警告(配当性向100%超など)が1つでもあれば、スコアは WARNING_CAP を超えない(=「買い時」にならない)。
 - 「買い時」には、過去比較の物差し(利回り・PER・PBR・株価位置)のうち2つ以上が割安を示すことが必要
   (valuation_gate)。1つしか割安を示さない銘柄は「検討」止まり。買い時を絞るための条件。
+- 時価総額が BUY_MIN_MARKET_CAP(300億円)未満の銘柄も、「買い時」にしない(size_limit)。小型の低流動株が、
+  高利回りだけで買い時に偏るのを避けるため。時価総額が取れない銘柄は、この条件の対象外(除かない)。
 """
 from typing import Callable, NamedTuple, Optional
 
 LABEL_BUY, LABEL_CONSIDER, LABEL_WAIT = "買い時", "検討", "様子見"
 THRESHOLD_BUY, THRESHOLD_CONSIDER = 70, 50
 WARNING_CAP = THRESHOLD_BUY - 1
+BUY_MIN_MARKET_CAP = 300e8   # 買い時にする時価総額の下限(円)=300億円
 
 VALUATION, STABILITY, HEALTH, CASHFLOW, GROWTH, QUALITY, TIMING, MARKET = (
     "valuation", "stability", "health", "cashflow", "growth", "quality", "timing", "market")
@@ -306,6 +309,12 @@ def valuation_gate(m: dict) -> dict:
     return {"passed": passed, "favorable": favorable, "available": [n for n, _ in avail], "need": need}
 
 
+def size_limit(m: dict) -> dict:
+    """時価総額が下限未満なら limited=True(買い時にしない)。取れない(None)ときは、除かない。"""
+    cap = m.get("market_cap")
+    return {"limited": cap is not None and cap < BUY_MIN_MARKET_CAP, "market_cap": cap, "min": BUY_MIN_MARKET_CAP}
+
+
 def label_for(score: int) -> str:
     return LABEL_BUY if score >= THRESHOLD_BUY else LABEL_CONSIDER if score >= THRESHOLD_CONSIDER else LABEL_WAIT
 
@@ -317,7 +326,8 @@ def buy_signal(m: dict) -> dict:
     raw = round(sum(r.pts for r in rules) / total * 100) if total else 0
     warnings = warnings_for(m)
     gate = valuation_gate(m)
-    score = min(raw, WARNING_CAP) if (warnings or not gate["passed"]) else raw
+    size = size_limit(m)
+    score = min(raw, WARNING_CAP) if (warnings or not gate["passed"] or size["limited"]) else raw
     categories = []
     for key, label in CATEGORY_LABELS.items():
         rs = [r for r in rules if r.category == key]
@@ -326,5 +336,5 @@ def buy_signal(m: dict) -> dict:
     return {
         "score": score, "label": label_for(score), "raw_score": raw,
         "reasons": [{"ok": r.ok, "text": r.text, "category": r.category} for r in rules],
-        "categories": categories, "warnings": warnings, "gate": gate,
+        "categories": categories, "warnings": warnings, "gate": gate, "size_limit": size,
     }

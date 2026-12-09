@@ -1,4 +1,4 @@
-from pipeline.scoring import WARNING_CAP, buy_signal, label_for, valuation_gate, warnings_for
+from pipeline.scoring import BUY_MIN_MARKET_CAP, WARNING_CAP, buy_signal, label_for, size_limit, valuation_gate, warnings_for
 
 GOOD = {
     "yield_percentile": 90, "yield_avg": 3.0, "yield_years": 10.0, "per": 10, "pbr": 0.9, "nocut_years": 12, "payout": 40,
@@ -142,3 +142,17 @@ def test_gate_caps_score_below_buy_even_without_warnings():
     sig = buy_signal(only_yield)
     assert sig["warnings"] == [] and not sig["gate"]["passed"]
     assert sig["raw_score"] >= 70 and sig["score"] == WARNING_CAP and sig["label"] == "検討"
+
+
+def test_small_cap_is_never_buy_even_with_a_perfect_score():
+    sig = buy_signal({**GOOD, "market_cap": BUY_MIN_MARKET_CAP - 1})
+    assert sig["warnings"] == [] and sig["gate"]["passed"]
+    assert sig["size_limit"]["limited"] and sig["raw_score"] > WARNING_CAP
+    assert sig["score"] == WARNING_CAP and sig["label"] == "検討"
+
+
+def test_market_cap_at_the_limit_or_unknown_is_not_limited():
+    assert not size_limit({"market_cap": BUY_MIN_MARKET_CAP})["limited"]      # ちょうど下限は、除かない
+    assert not size_limit({})["limited"]                                       # 取れないときは、除かない
+    assert buy_signal({**GOOD, "market_cap": BUY_MIN_MARKET_CAP})["label"] == "買い時"
+    assert buy_signal(GOOD)["label"] == "買い時"

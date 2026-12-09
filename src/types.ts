@@ -90,6 +90,8 @@ export interface Signal {
   warnings: string[];
   /** 過去比較の物差し(利回り・PER・PBR・株価位置)のうち、割安を示すものが足りているか。足りないと「買い時」にならない */
   gate: Gate;
+  /** 時価総額が下限未満なら limited=true。「買い時」にならない(古いデータには、ない) */
+  size_limit?: { limited: boolean; market_cap: number | null; min: number };
 }
 export interface Gate {
   passed: boolean;
