@@ -146,7 +146,7 @@ def _earnings_stable(m) -> Optional[Rule]:
     st = m.get("earnings_stable")
     if st is None:
         return None
-    return Rule(STABILITY, 4, 4 if st else 0, st, "直近の純利益は黒字を維持" if st else "直近の純利益に赤字の年がある")
+    return Rule(STABILITY, 4, 4 if st else 0, st, "直近4〜5期の純利益は、すべてプラス(黒字)" if st else "直近4〜5期の純利益に、マイナス(赤字)の期がある")
 
 
 def _increase(m) -> Rule:
@@ -275,7 +275,7 @@ def warnings_for(m: dict) -> list[str]:
     if y is not None and y > 8:
         w.append(f"利回りが{y:.1f}%と高水準: 減配リスクや一時的な要因の可能性があります")
     if m.get("latest_loss"):
-        w.append("直近の純利益が赤字です")
+        w.append("直近の決算期の純利益がマイナス(赤字)です")
     if m.get("nocut_years", 0) < 3 and m.get("annual_years", 0) >= 4:
         w.append("直近3年以内に減配があります")
     t = m.get("avg_turnover")
