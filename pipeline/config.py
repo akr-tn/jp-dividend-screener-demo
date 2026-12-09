@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_PATH = ROOT / "public" / "data" / "stocks.json"
 TICKERS_PATH = ROOT / "tickers.json"
 SCREENING_PATH = ROOT / "screening.json"
+RAW_PATH = ROOT / "cache" / "raw.json.gz"   # 取得した生データ(Gitには含めず、Actionsのキャッシュで引き継ぐ)
 
 
 # 優良銘柄の基準。screening.json の quality(優良枠)と同じ値を、全銘柄に当てはめて「優良」の印にする

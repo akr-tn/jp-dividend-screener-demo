@@ -8,6 +8,10 @@ on:
         type: choice
         options: [config, "true", "false"]
         default: config
+      refresh:
+        description: "最新のデータを取得し直す(30分以上)。オフ=保存済みの生データから計算し直して公開するだけ(1〜2分)"
+        type: boolean
+        default: true
   push: {branches: [main]}
 permissions: {contents: read, pages: write, id-token: write}
 # 取得に30分以上かかるため、実行中のものは取り消さずに最後まで走らせる(後から来た実行は待ち行列に入り、最新の1つだけが残る)
@@ -15,7 +19,7 @@ concurrency: {group: pages, cancel-in-progress: false}
 jobs:
   ci:   # テスト・型チェック・ビルドが通らなければデプロイしない
     uses: ./.github/workflows/ci.yml
-  build:   # データ取得 → ビルド → 成果物のアップロード(約30〜60分)
+  build:   # 取得(定期実行・手動の再取得のみ。30分以上)または保存済みの生データから再計算(1〜2分) → ビルド → アップロード
     needs: ci
     runs-on: ubuntu-latest
     steps:
@@ -25,9 +29,26 @@ jobs:
       - uses: actions/setup-node@v7
         with: {node-version: "22", cache: npm}
       - run: pip install -r requirements.txt
-      - run: python -m pipeline.fetch   # 失敗時は同梱のサンプルデータのまま
+      # 取得済みの生データ(直近のキャッシュ)を復元。完全一致しないキーで、restore-keys の前方一致により最新のものを取る
+      - id: raw
+        uses: actions/cache/restore@v6
+        with:
+          path: cache/raw.json.gz
+          key: raw-data-${{ github.run_id }}
+          restore-keys: raw-data-
+      - id: fetch   # 失敗時は同梱のサンプルデータのまま。キャッシュがなければ自動で全取得する
+        run: python -m pipeline.fetch
         continue-on-error: true
-        env: {USE_MOCK: "${{ inputs.mock }}"}
+        env:
+          USE_MOCK: "${{ inputs.mock }}"
+          # 定期実行と、手動の「再取得」だけ最新を取る。main への反映は、保存済みの生データから計算し直すだけ
+          FETCH_MODE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh)) && 'refresh' || 'reuse' }}
+      # 取得したときだけ保存する(以降の main への反映で使い回す)。ビルドの失敗に巻き込まれないよう、ビルドの前に保存
+      - if: steps.fetch.outputs.save_cache == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: cache/raw.json.gz
+          key: raw-data-${{ github.run_id }}
       - run: npm ci
       - run: npm run build   # 型チェック + Vite ビルド(dist/ に出力)
       - uses: actions/upload-pages-artifact@v5
