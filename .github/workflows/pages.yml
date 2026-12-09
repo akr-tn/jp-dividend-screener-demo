@@ -19,10 +19,10 @@ jobs:
     needs: ci
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: {node-version: "22", cache: npm}
       - run: pip install -r requirements.txt
       - run: python -m pipeline.fetch   # 失敗時は同梱のサンプルデータのまま
@@ -30,7 +30,7 @@ jobs:
         env: {USE_MOCK: "${{ inputs.mock }}"}
       - run: npm ci
       - run: npm run build   # 型チェック + Vite ビルド(dist/ に出力)
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with: {path: dist}
   deploy:  # 公開だけ失敗した場合は、このジョブだけ再実行すればよい(取得のやり直しは不要)
     needs: build
@@ -38,4 +38,4 @@ jobs:
     environment: {name: github-pages, url: "${{ steps.d.outputs.page_url }}"}
     steps:
       - id: d
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
