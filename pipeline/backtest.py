@@ -211,6 +211,15 @@ def rule_table(u, horizon=1, sub=None):
     return out
 
 
+def _rank_ic(s, feature, target):
+    """各時点の順位相関(スピアマン)。順位にしてから、ふつうの相関を取る(scipy なしで計算できる)。"""
+    out = {}
+    for d, g in s.groupby("date"):
+        if len(g) >= 30:
+            out[d] = g[feature].rank().corr(g[target].rank())
+    return pd.Series(out, dtype=float).dropna()
+
+
 def quintiles(u, feature, horizon=1):
     """指標を、各時点で5分位に分け(Q1=最も低い〜Q5=最も高い)、その後の超過リターンを比べる。"""
     c = f"fwd{horizon}_ex"
@@ -223,7 +232,7 @@ def quintiles(u, feature, horizon=1):
     per = s.groupby(["date", "q"])[c].mean().unstack("q")
     if per.shape[1] < 5:
         return None
-    ic = s.groupby("date").apply(lambda g: g[feature].corr(g[f"fwd{horizon}"], method="spearman") if len(g) >= 30 else np.nan).dropna()
+    ic = _rank_ic(s, feature, f"fwd{horizon}")
     spread = (per[4] - per[0]).dropna()
     return {"q": [float(per[k].mean()) for k in range(5)], "spread": float(spread.mean()), "spread_win": float((spread > 0).mean()),
             "ic": float(ic.mean()) if len(ic) else float("nan"), "ic_pos": float((ic > 0).mean()) if len(ic) else float("nan"), "dates": int(len(spread))}
@@ -281,7 +290,11 @@ def report(panel, meta):
     for h in HORIZONS:
         rows = []
         for key, label in FEATURES:
-            q = quintiles(u, key, h)
+            try:
+                q = quintiles(u, key, h)
+            except Exception as e:
+                print(f"  quintiles {key} {h}y failed: {e}")
+                q = None
             if q:
                 rows.append((label, q))
         if not rows:
@@ -297,7 +310,11 @@ def report(panel, meta):
     for h in HORIZONS:
         blocks = []
         for key, name, edges, labels in BUCKETS:
-            b = buckets(u, key, edges, labels, h)
+            try:
+                b = buckets(u, key, edges, labels, h)
+            except Exception as e:
+                print(f"  buckets {key} {h}y failed: {e}")
+                b = None
             if b:
                 blocks.append((name, b))
         if not blocks:
@@ -358,7 +375,16 @@ def main(argv=None):
     ap.add_argument("--limit", type=int, default=0, help="試し用: 先頭の N 銘柄だけ")
     ap.add_argument("--no-score", action="store_true", help="簡易スコアの検証を省く(速い)")
     ap.add_argument("--out", default="backtest-out")
+    ap.add_argument("--from-panel", default="", help="取得し直さず、保存済みの panel.csv.gz からレポートだけ作り直す")
     a = ap.parse_args(argv)
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    if a.from_panel:
+        panel = pd.read_csv(a.from_panel, parse_dates=["date"])
+        md = report(panel, {"stocks": panel["code"].nunique()})
+        (out / "backtest-report.md").write_text(md, encoding="utf-8")
+        print(md)
+        return
     cfg = json.loads(config.SCREENING_PATH.read_text(encoding="utf-8"))
     uni = screen.load_universe(cfg["markets"])
     codes = [c for c, *_ in uni][: a.limit or None]
@@ -367,11 +393,9 @@ def main(argv=None):
     dates = rebalance_dates(DATA_START, last)
     print(f"検証する時点: {len(dates)} ({dates[0]:%Y-%m} 〜 {dates[-1]:%Y-%m})")
     panel, got = fetch_and_build(codes, dates, with_score=not a.no_score)
-    out = Path(a.out)
-    out.mkdir(parents=True, exist_ok=True)
     if panel.empty:
         raise SystemExit("データを計算できませんでした")
-    panel.to_csv(out / "panel.csv.gz", index=False)
+    panel.to_csv(out / "panel.csv.gz", index=False)   # レポートの作成に失敗しても、元データは残す
     md = report(panel, {"stocks": got})
     (out / "backtest-report.md").write_text(md, encoding="utf-8")
     print(md)

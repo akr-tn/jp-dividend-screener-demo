@@ -7,6 +7,9 @@ on:
       limit:
         description: "試し用: 先頭のN銘柄だけ検証する(0なら、全銘柄)"
         default: "0"
+      from_run:
+        description: "前回の実行のID(任意)。入れると、取得し直さず、その実行の panel.csv.gz からレポートだけ作り直す(数分)"
+        default: ""
       score:
         description: "簡易の買い時スコアも検証する(時間がかかる)"
         type: boolean
@@ -21,14 +24,27 @@ jobs:
       - uses: actions/setup-python@v7
         with: {python-version: "3.12", cache: pip, cache-dependency-path: "requirements*.txt"}
       - run: pip install -r requirements.txt
+      - name: Download the previous panel
+        if: inputs.from_run != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: backtest
+          run-id: ${{ inputs.from_run }}
+          github-token: ${{ github.token }}
+          path: prev
       - name: Run backtest
         env:
           LIMIT: ${{ inputs.limit }}
           SCORE: ${{ inputs.score }}
+          FROM_RUN: ${{ inputs.from_run }}
         run: |
-          ARGS=""
-          [ "$SCORE" = "true" ] || ARGS="--no-score"
-          python -m pipeline.backtest --limit "${LIMIT:-0}" $ARGS --out backtest-out
+          if [ -n "$FROM_RUN" ]; then
+            python -m pipeline.backtest --from-panel prev/panel.csv.gz --out backtest-out
+          else
+            ARGS=""
+            [ "$SCORE" = "true" ] || ARGS="--no-score"
+            python -m pipeline.backtest --limit "${LIMIT:-0}" $ARGS --out backtest-out
+          fi
       - name: Summary
         if: always()
         run: |
