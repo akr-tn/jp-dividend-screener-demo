@@ -57,12 +57,12 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
         <p className="sub tab-note">
           優良銘柄: 非減配{criteria.min_nocut_years}年以上・連続増配{criteria.min_increase_years}年以上(決算期ごとに数えます)で、配当性向{criteria.max_payout}%以下・ROE{criteria.min_roe}%以上・時価総額{criteria.min_market_cap_oku}億円以上・1日の売買代金{criteria.min_turnover_man}万円以上(取れない場合は除きません)、
           かつ買い時スコアの警告(直近の決算期の純利益がマイナス〈赤字〉、直近3年以内の減配など)がない銘柄です。
-          配当の実績を重視した列で表示します。機械的な目安で、将来の増配を保証するものではありません。
+          機械的な目安で、将来の増配を保証するものではありません。
         </p>
       )}
       <FilterBar filters={effective} onChange={(f) => onPrefs({ ...prefs, filters: { ...f, onlyQuality: false } })} />
       {layout === "full" && <p className="sub scroll-hint">← 横にスクロールすると、続きの列が見えます(銘柄は左に固定)</p>}
-      <StockTable rows={rows} view={view} layout={layout} priceDate={priceDate} favs={favs} onSort={onSort} onToggleFav={onToggleFav} onOpen={onOpen} />
+      <StockTable rows={rows} layout={layout} priceDate={priceDate} favs={favs} onSort={onSort} onToggleFav={onToggleFav} onOpen={onOpen} />
     </section>
   );
 }

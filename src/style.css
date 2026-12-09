@@ -86,7 +86,6 @@ table.simple{white-space:normal}
 .wide-only{display:none}
 @media(min-width:1200px){
   .wide-only{display:table-cell}
-  .narrow-only{display:none}
   table.full .stock-cell{min-width:230px}   /* 銘柄名が、不自然に折り返さないように */
   th,td{padding:8px 12px}
 }
@@ -106,7 +105,6 @@ table.simple td.n,table.simple th.n{white-space:nowrap}
   .name-text{max-width:none;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}
   .sector-part{display:none}
   tbody td{height:86px}
-  table.simple.quality tbody td{height:118px}   /* 増配・非減配の行が増える分 */
   .tabs button{padding:8px 10px}
 }
 @media(max-width:420px){
