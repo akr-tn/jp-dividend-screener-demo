@@ -24,7 +24,7 @@ export default function SignalCard({ signal: g }: { signal: Signal }) {
       <ul className="reasons">
         {g.reasons.map((r, i) => <li key={i} className={r.ok ? "" : "ng"}>{r.text}</li>)}
       </ul>
-      <div className="sub" style={{ marginTop: 6 }}>スコア70以上=買い時 / 50以上=検討 / 未満=様子見(目安)。PER・PBRは業種を問わず一律の基準です。</div>
+      <div className="sub" style={{ marginTop: 6 }}>スコア70以上=買い時 / 50以上=検討 / 未満=様子見(目安)。PER・PBRは一律基準に加え、同業(取得銘柄内)の中央値とも比べています。金融業などは一部の指標が取得できず、その分は採点から外れます。</div>
     </div>
   );
 }

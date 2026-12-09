@@ -1,4 +1,5 @@
 """配当指標の計算(取得元に依存しない純粋ロジック)。買い時スコアは scoring.py。"""
+import math
 from datetime import date, timedelta
 from bisect import bisect_right
 
@@ -96,6 +97,25 @@ def earnings_flags(financials):
     return all(v > 0 for v in ni), ni[-1] < 0
 
 
+def volatility(prices, days=250):
+    """直近の日次リターンの標準偏差を年率換算(%)。データ不足なら None。"""
+    px = [p[1] for p in prices[-(days + 1):] if p[1] > 0]
+    if len(px) < 60:
+        return None
+    r = [math.log(b / a) for a, b in zip(px, px[1:])]
+    mean = sum(r) / len(r)
+    sd = math.sqrt(sum((x - mean) ** 2 for x in r) / (len(r) - 1))
+    return round(sd * math.sqrt(245) * 100, 1)  # 東証の年間営業日 ≒ 245
+
+
+def fcf_coverage(fcf, ttm_dividend, shares):
+    """フリーCF ÷ 配当総額。配当総額 = 1株配当 × 発行済株式数。算出できなければ None。"""
+    if fcf is None or not shares or not ttm_dividend:
+        return None
+    total = ttm_dividend * shares
+    return round(fcf / total, 2) if total > 0 else None
+
+
 def sma(prices, n):
     if len(prices) < n:
         return None
@@ -125,8 +145,14 @@ def build(raw, today=None):
         "dividend_cagr": dividend_cagr(annual),
         "annual_years": len(annual),
         **{k: raw["fundamentals"].get(k) for k in ("per", "pbr", "roe", "payout", "eps", "op_margin",
-                                                   "revenue_growth", "earnings_growth", "market_cap")},
+                                                   "revenue_growth", "earnings_growth", "market_cap",
+                                                   "debt_to_equity", "current_ratio", "fcf")},
+        "volatility": volatility(prices),
+        "avg_turnover": raw.get("avg_turnover"),
+        "per_vs_sector": None,
+        "pbr_vs_sector": None,
     }
+    m["fcf_coverage"] = fcf_coverage(m["fcf"], ttm, raw["fundamentals"].get("shares"))
     ma = sma(prices, 200)
     if ma and px:
         m["ma200_dev"] = round((px / ma - 1) * 100, 2)

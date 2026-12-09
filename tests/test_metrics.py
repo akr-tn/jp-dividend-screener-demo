@@ -66,3 +66,20 @@ def test_earnings_flags():
     assert earnings_flags(fin(1, -2, 3)) == (False, False)
     assert earnings_flags(fin(1, 2, -3)) == (False, True)
     assert earnings_flags(fin(1, 2)) == (None, None)
+
+
+def test_volatility():
+    from pipeline.metrics import volatility
+    flat = [(f"2026-01-{i % 28 + 1:02d}", 100.0) for i in range(120)]
+    assert volatility(flat) == 0.0
+    zig = [(f"d{i}", 100.0 if i % 2 else 102.0) for i in range(120)]
+    assert volatility(zig) > 20
+    assert volatility(flat[:30]) is None  # データ不足
+
+
+def test_fcf_coverage():
+    from pipeline.metrics import fcf_coverage
+    assert fcf_coverage(2e9, 20, 1e8) == 1.0   # 配当総額 20円 × 1億株 = 20億円
+    assert fcf_coverage(-1e9, 20, 1e8) == -0.5
+    assert fcf_coverage(None, 20, 1e8) is None
+    assert fcf_coverage(1e9, 0, 1e8) is None

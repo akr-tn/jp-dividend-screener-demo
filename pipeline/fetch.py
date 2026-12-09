@@ -8,6 +8,7 @@ from datetime import date
 from . import screen
 from .config import load_screening, load_tickers, write_dataset
 from .metrics import build
+from .relative import annotate
 from .yahoo import fetch_retry
 
 
@@ -43,6 +44,7 @@ def main():
         time.sleep(1.5)
     if not stocks:
         sys.exit("no data fetched; keeping previous file")
+    annotate(stocks)  # 業種内の相対評価(全銘柄が揃ってから)
     write_dataset(stocks, date.today(), sample=False, failed=failed)
     print(f"ok {len(stocks)} stocks, failed {failed}")
 

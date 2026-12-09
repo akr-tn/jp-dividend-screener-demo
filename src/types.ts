@@ -28,9 +28,23 @@ export interface Metrics {
   /** 純利益が全年黒字か。データ不足ならnull */
   earnings_stable: boolean | null;
   latest_loss: boolean | null;
+  /** 有利子負債/自己資本(%)。金融業などはnull */
+  debt_to_equity: number | null;
+  current_ratio: number | null;
+  fcf: number | null;
+  /** フリーCF ÷ 配当総額(倍) */
+  fcf_coverage: number | null;
+  /** 株価の年率変動(%) */
+  volatility: number | null;
+  /** 直近60営業日の平均売買代金(円) */
+  avg_turnover: number | null;
+  /** 同業(取得銘柄内)の中央値に対する倍率。1未満は同業より割安 */
+  per_vs_sector: number | null;
+  pbr_vs_sector: number | null;
 }
 
-export type CategoryKey = "valuation" | "stability" | "growth" | "quality" | "timing";
+export type CategoryKey =
+  | "valuation" | "stability" | "health" | "cashflow" | "growth" | "quality" | "timing" | "market";
 export interface Reason { ok: boolean; text: string; category: CategoryKey }
 export interface CategoryScore { key: CategoryKey; label: string; score: number; max: number }
 export interface Signal {

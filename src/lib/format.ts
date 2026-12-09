@@ -6,3 +6,5 @@ export const yen = (v: number | null | undefined): string =>
 
 export const price = (v: number | null | undefined): string =>
   v == null ? "-" : v.toLocaleString("ja-JP") + "円";
+
+export const oku = (v: number | null | undefined): string => (v == null ? "-" : (v / 1e8).toFixed(2) + "億円");

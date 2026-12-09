@@ -7,6 +7,7 @@ from datetime import date, timedelta
 
 from .config import load_tickers, write_dataset
 from .metrics import build
+from .relative import annotate
 
 
 NAMES = {"8058": "三菱商事", "8031": "三井物産", "8001": "伊藤忠商事", "9433": "KDDI", "9434": "ソフトバンク",
@@ -40,7 +41,9 @@ def gen(code, policy, today, name=None):
          "roe": round(rnd.uniform(6, 18), 1), "payout": round(rnd.uniform(30, 85), 1),
          "eps": round(prices[-1][1] / 12, 1), "op_margin": round(rnd.uniform(5, 25), 1),
          "revenue_growth": round(rnd.uniform(-5, 12), 1), "earnings_growth": round(rnd.uniform(-15, 20), 1),
-         "market_cap": int(rnd.uniform(2, 20) * 1e12)}
+         "market_cap": int(rnd.uniform(2, 20) * 1e12),
+         "debt_to_equity": round(rnd.uniform(10, 250), 1), "current_ratio": round(rnd.uniform(0.8, 2.5), 2),
+         "fcf": rnd.uniform(-0.1, 1.5) * 3e11, "shares": rnd.uniform(5e8, 4e9)}
     rev = rnd.uniform(3, 15) * 1e12
     fin = []
     for y in range(today.year - 4, today.year):
@@ -48,13 +51,15 @@ def gen(code, policy, today, name=None):
         fin.append({"year": y, "revenue": rev, "op_income": rev * f["op_margin"] / 100,
                     "net_income": rev * f["op_margin"] / 100 * 0.7, "eps": round(rnd.uniform(150, 400), 1)})
     return {"code": code, "name": name or NAMES.get(code, code), "sector": SECTORS.get(code), "policy": policy,
-            "prices": prices, "dividends": divs, "fundamentals": f, "financials": fin}
+            "prices": prices, "dividends": divs, "fundamentals": f,
+            "avg_turnover": rnd.uniform(5e6, 5e9), "financials": fin}
 
 
 def main():
     today = date.today()
     tickers = load_tickers()
     stocks = [build(gen(t["code"], t.get("policy", ""), today, t.get("name")), today) for t in tickers]
+    annotate(stocks)
     write_dataset(stocks, today, sample=True, failed=[])
     for s in stocks:
         m = s["metrics"]
