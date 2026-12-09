@@ -15,7 +15,7 @@ JPX_URLS = [
     "https://www.jpx.co.jp/markets/statistics-equities/misc/tvdivq0000001vg2-att/data_j.xlsx",
     "https://www.jpx.co.jp/markets/statistics-equities/misc/tvdivq0000001vg2-att/data_j.xls",
 ]
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; kabu-dividend-demo)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; jp-dividend-screener-demo)"}
 
 
 def find_links(html, base=JPX_PAGE):
