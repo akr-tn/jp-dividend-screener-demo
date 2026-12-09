@@ -48,7 +48,7 @@ const COLUMNS: Record<SortKey, Column> = {
           <div>
             <b>{s.name}</b>{s.quality && <span className="q-badge" title="優良銘柄(非減配・連続増配が基準以上で、警告なし)">優良</span>}
             <div className="sub">{s.code}{s.sector ? ` · ${s.sector}` : ""}</div>
-            {streakInName && <div className="sub"><span className="nw">増配{s.metrics.increase_years}年</span> · <span className="nw">非減配{s.metrics.nocut_years}年</span></div>}
+            {streakInName && <div className="sub narrow-only"><span className="nw">増配{s.metrics.increase_years}年</span> · <span className="nw">非減配{s.metrics.nocut_years}年</span></div>}
           </div>
         </div>
       );
@@ -144,14 +144,18 @@ export type Layout = "simple" | "full" | "legacy";
 
 /**
  * 表示ごとの列の並び。
- * simple: 銘柄・株価・利回り・買い時だけ(株価と利回りの下に、買い時の水準も出す)。スマホでも横にスクロールせず、買い時かどうかが一目で分かる
+ * simple: 銘柄・株価・利回り・買い時(株価と利回りの下に、買い時の水準も出す)。スマホでも横にスクロールせず、買い時かどうかが一目で分かる。
+ *         広い画面(1200px以上)では、規模・景気区分・連続増配・非減配の列も出す(WIDE_ONLY)
  * legacy: この変更の前の表(比較用)。fav・コード・銘柄名を別の列にし、固定もしない
  * full: すべての列(横に長いので、銘柄の列は左に固定する)。優良銘柄は、配当の実績(増配・非減配・増配率・配当性向)を前に出す
  */
+/** かんたん表示で、広い画面(1200px以上)のときだけ出す列。狭い画面では隠す(横にスクロールさせないため) */
+export const WIDE_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["size", "style", "inc", "nocut"]);
+
 export const VIEW_COLUMNS: Record<Layout, Record<View, SortKey[]>> = {
   simple: {
-    all: ["stock", "price", "yield", "buy"],
-    quality: ["stock", "price", "yield", "buy"],     // 連続増配・非減配は、銘柄の列の下に出す(Ctx.streakInName)
+    all: ["stock", "size", "style", "price", "yield", "inc", "nocut", "buy"],
+    quality: ["stock", "size", "style", "price", "yield", "inc", "nocut", "buy"],     // 狭い画面では、増配・非減配は銘柄の列の下に出す(Ctx.streakInName)
   },
   legacy: {
     all: ["fav", "code", "name", "sector", "size", "style", "price", "yield", "avg", "yieldDev", "buyYield", "toBuy", "inc", "nocut", "score"],

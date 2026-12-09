@@ -1,11 +1,14 @@
 :root{--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--mut:#6b7585;--line:#e3e6eb;--acc:#2563eb;--good:#15803d;--warn:#b45309;--bad:#b91c1c}
 @media(prefers-color-scheme:dark){:root{--bg:#12161d;--card:#1b212b;--fg:#e6e9ef;--mut:#9aa4b4;--line:#2b3340;--acc:#6ea0ff;--good:#4ade80;--warn:#fbbf24;--bad:#f87171}}
 *{box-sizing:border-box}
+.page{--page:1100px;--gutter:16px}.page.list{--page:1500px}   /* 一覧は、広い画面で列を増やすので、幅を広げる */
+/* 見出し・帯・本文・フッターの左端を、本文の幅にそろえる */
+.page>header,.page>#banner{padding-left:max(var(--gutter),calc((100% - var(--page))/2 + var(--gutter)));padding-right:max(var(--gutter),calc((100% - var(--page))/2 + var(--gutter)))}
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
 header{display:flex;align-items:baseline;gap:16px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--card)}
 h1{font-size:18px;margin:0}#meta{color:var(--mut);font-size:12px}
 #banner{background:#fef3c7;color:#78350f;padding:8px 20px;font-size:13px}
-main{max-width:1100px;margin:0 auto;padding:16px}
+main{max-width:var(--page);margin:0 auto;padding:16px}
 .toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
 .toolbar input[type=search]{flex:1;min-width:180px}
 input[type=search],input[type=number]{padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
@@ -15,7 +18,9 @@ table{border-collapse:collapse;width:100%;white-space:nowrap}
 th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left}
 th{font-size:12px;color:var(--mut);cursor:pointer;user-select:none}
 .n{text-align:right;font-variant-numeric:tabular-nums}
-tbody tr{cursor:pointer}tbody tr:hover{background:color-mix(in srgb,var(--acc) 7%,transparent)}
+tbody tr{cursor:pointer;background:var(--card)}
+tbody tr:nth-child(even){background:color-mix(in srgb,var(--fg) 3.5%,var(--card))}    /* 1行おきに薄く色を付けて、目で追いやすくする */
+tbody tr:hover{background:color-mix(in srgb,var(--acc) 11%,var(--card))}
 tr:last-child td{border-bottom:0}
 .star{color:var(--mut);font-size:16px}.star.on{color:#f59e0b}
 .badge{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid}
@@ -33,7 +38,7 @@ svg{width:100%;height:auto;display:block}svg text{fill:var(--mut);font-size:10px
 .reasons{list-style:none;margin:0;padding:0}.reasons li::before{content:"✓ ";color:var(--good)}.reasons li.ng::before{content:"△ ";color:var(--warn)}
 .score{font-size:28px;font-weight:700}
 table.fin td,table.fin th{padding:5px 10px;cursor:default}
-footer{max-width:1100px;margin:0 auto;padding:8px 16px 32px;color:var(--mut);font-size:12px}
+footer{max-width:var(--page);margin:0 auto;padding:8px 16px 32px;color:var(--mut);font-size:12px}
 .warnings{list-style:none;margin:0 0 10px;padding:8px 10px;border:1px solid var(--bad);border-radius:8px;color:var(--bad);font-size:13px}
 .warnings li::before{content:"⚠ "}.warnings .cap{color:var(--mut)}.warnings .cap::before{content:"→ "}
 .cats{display:grid;gap:4px;margin-bottom:10px}
@@ -60,15 +65,23 @@ footer{max-width:1100px;margin:0 auto;padding:8px 16px 32px;color:var(--mut);fon
 .nw{white-space:nowrap}
 .more-toggle{border:0;background:none;color:var(--acc);cursor:pointer;font-size:13px;padding:2px 4px}
 .stock-cell{white-space:normal;min-width:150px}
-table.full th.stock-cell,table.full td.stock-cell{position:sticky;left:0;z-index:1;background:var(--card);box-shadow:1px 0 0 var(--line)}
+table.full th.stock-cell,table.full td.stock-cell{position:sticky;left:0;z-index:1;background:inherit;box-shadow:1px 0 0 var(--line)}
 table.simple{white-space:normal}
+.wide-only{display:none}
+@media(min-width:1200px){
+  .wide-only{display:table-cell}
+  .narrow-only{display:none}
+  table.full .stock-cell{min-width:230px}   /* 銘柄名が、不自然に折り返さないように */
+  th,td{padding:8px 12px}
+}
 table.simple td.n,table.simple th.n{white-space:nowrap}
 .scroll-hint{display:none;margin:0 0 6px}
 @media(max-width:700px){
   main{padding:10px 8px}
   .scroll-hint{display:block}
   th,td{padding:8px 5px}
-  header{flex-wrap:wrap;gap:4px 12px;padding:10px 12px}h1{font-size:16px}
+  .page{--gutter:8px}
+  .page>header{flex-wrap:wrap;gap:4px 12px;padding-top:10px;padding-bottom:10px}h1{font-size:16px}
   .toolbar{gap:8px 10px}
   .toolbar input[type=search]{min-width:140px}
   table.simple{font-size:13px}
