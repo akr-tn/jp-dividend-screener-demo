@@ -42,3 +42,5 @@ footer{max-width:1100px;margin:0 auto;padding:8px 16px 32px;color:var(--mut);fon
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
 .warn-mark{color:var(--bad);margin-right:4px;cursor:help}
 .in-zone{color:var(--good)}
+.th-sub{font-size:11px;font-weight:400;color:var(--mut)}
+.stale{color:var(--warn)}

@@ -167,6 +167,7 @@ def build(raw, today=None):
     cur_yield = round(ttm / px * 100, 3) if px and ttm else None
     m = {
         "price": px,
+        "price_date": prices[-1][0] if prices else None,   # 株価の時点(最終取引日)
         "yield": cur_yield,
         "ttm_dividend": round(ttm, 2),
         "yield_avg5": round(sum(yv) / len(yv), 3) if yv else None,

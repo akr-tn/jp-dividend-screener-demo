@@ -2,6 +2,8 @@ export type Label = "買い時" | "検討" | "様子見";
 
 export interface Metrics {
   price: number | null;
+  /** 株価の時点(最終取引日 YYYY-MM-DD) */
+  price_date: string | null;
   yield: number | null;
   ttm_dividend: number;
   yield_avg5: number | null;

@@ -63,3 +63,17 @@ export function sortStocks(stocks: Stock[], key: SortKey, dir: SortDir, favs: Re
     return (x > y ? 1 : x < y ? -1 : 0) * dir;
   });
 }
+
+/** 全銘柄の中で最も新しい株価の日付(YYYY-MM-DD)。なければ null */
+export function latestPriceDate(stocks: Stock[]): string | null {
+  let latest: string | null = null;
+  for (const s of stocks) {
+    const d = s.metrics.price_date;
+    if (d && (latest === null || d > latest)) latest = d;
+  }
+  return latest;
+}
+
+/** 最新の日付より古い株価か(取引停止・取得の遅れなど)。表示で注意を促す */
+export const isStalePrice = (s: Stock, latest: string | null): boolean =>
+  latest !== null && s.metrics.price_date != null && s.metrics.price_date < latest;

@@ -6,12 +6,14 @@ import StockTable from "./StockTable";
 
 interface Props {
   stocks: Stock[];
+  /** 最新の株価の日付(テーブルの注記用) */
+  priceDate: string | null;
   favs: ReadonlySet<string>;
   onToggleFav: (code: string) => void;
   onOpen: (code: string) => void;
 }
 
-export default function StockList({ stocks, favs, onToggleFav, onOpen }: Props) {
+export default function StockList({ stocks, priceDate, favs, onToggleFav, onOpen }: Props) {
   const [filters, setFilters] = useState(defaultFilters);
   const [sortKey, setSortKey] = useState<SortKey>("score");
   const [sortDir, setSortDir] = useState<SortDir>(-1);
@@ -29,7 +31,7 @@ export default function StockList({ stocks, favs, onToggleFav, onOpen }: Props) 
   return (
     <section>
       <FilterBar filters={filters} onChange={setFilters} />
-      <StockTable rows={rows} favs={favs} onSort={onSort} onToggleFav={onToggleFav} onOpen={onOpen} />
+      <StockTable rows={rows} priceDate={priceDate} favs={favs} onSort={onSort} onToggleFav={onToggleFav} onOpen={onOpen} />
     </section>
   );
 }

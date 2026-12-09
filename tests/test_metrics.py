@@ -45,6 +45,7 @@ def test_build_end_to_end():
     raw = {"code": "0000", "name": "t", "prices": prices, "dividends": dv,
            "fundamentals": {"per": 10, "pbr": 1.0, "payout": 40}, "financials": []}
     s = build(raw, today=TODAY)
+    assert s["metrics"]["price_date"] == prices[-1][0] == "2026-06-25"   # 株価の時点=最後の価格の日付
     assert s["metrics"]["increase_years"] >= 4
     assert s["metrics"]["yield"] is not None and s["metrics"]["yield"] > 0
     assert 0 <= s["signal"]["score"] <= 100

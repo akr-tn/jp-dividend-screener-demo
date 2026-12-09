@@ -1,6 +1,6 @@
 import type { Stock } from "../../types";
-import { inBuyZone, type SortKey } from "../../lib/stocks";
-import { fmt, price } from "../../lib/format";
+import { inBuyZone, isStalePrice, type SortKey } from "../../lib/stocks";
+import { fmt, md, price } from "../../lib/format";
 
 const columns: { key: SortKey; label: string; numeric?: boolean }[] = [
   { key: "fav", label: "" },
@@ -22,20 +22,24 @@ const columns: { key: SortKey; label: string; numeric?: boolean }[] = [
 
 interface Props {
   rows: Stock[];
+  priceDate: string | null;
   favs: ReadonlySet<string>;
   onSort: (key: SortKey) => void;
   onToggleFav: (code: string) => void;
   onOpen: (code: string) => void;
 }
 
-export default function StockTable({ rows, favs, onSort, onToggleFav, onOpen }: Props) {
+export default function StockTable({ rows, priceDate, favs, onSort, onToggleFav, onOpen }: Props) {
   return (
     <div className="table-wrap">
       <table>
         <thead>
           <tr>
             {columns.map((c) => (
-              <th key={c.key} className={c.numeric ? "n" : undefined} onClick={() => onSort(c.key)}>{c.label}</th>
+              <th key={c.key} className={c.numeric ? "n" : undefined} onClick={() => onSort(c.key)}>
+                {c.label}
+                {c.key === "price" && priceDate && <div className="th-sub">{md(priceDate)}時点</div>}
+              </th>
             ))}
           </tr>
         </thead>
@@ -52,7 +56,10 @@ export default function StockTable({ rows, favs, onSort, onToggleFav, onOpen }: 
                 <td>{s.code}</td>
                 <td>{s.name}</td>
                 <td>{s.sector ?? "-"}</td>
-                <td className="n">{price(m.price)}</td>
+                <td className="n">
+                  {price(m.price)}
+                  {isStalePrice(s, priceDate) && <div className="sub stale" title="他の銘柄より古い株価です(取引停止・取得の遅れなど)">{md(m.price_date)}時点</div>}
+                </td>
                 <td className={"n" + (inBuyZone(s) ? " in-zone" : "")}><b>{fmt(m.yield, 2, "%")}</b></td>
                 <td className="n">{fmt(m.yield_avg5, 2, "%")}</td>
                 <td className="n">{fmt(m.buy_yield, 2, "%")}</td>
