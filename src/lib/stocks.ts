@@ -2,7 +2,8 @@ import type { Size, Stock, Style } from "../types";
 
 export type SortKey =
   | "fav" | "code" | "name" | "sector" | "size" | "style" | "price" | "yield" | "avg" | "yieldDev" | "cagr" | "roe"
-  | "buyYield" | "toBuy" | "inc" | "nocut" | "payout" | "per" | "pbr" | "cap" | "score";
+  | "buyYield" | "toBuy" | "inc" | "nocut" | "payout" | "per" | "pbr" | "cap" | "score"
+  | "stock" | "buy";   // 複数の情報をまとめた列(銘柄=銘柄名、買い時=スコアで並べ替え)
 export type SortDir = 1 | -1;
 
 export interface Filters {
@@ -49,11 +50,13 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
   pbr: (s) => s.metrics.pbr,
   cap: (s) => s.metrics.market_cap,
   score: (s) => s.signal.score,
+  stock: (s) => s.name,
+  buy: (s) => s.signal.score,
 };
 
 /** 文字列の列と「買い時まで」(小さい=買い時に近い)は昇順、それ以外の数値の列は降順を初期の並び順にする */
 export const defaultDir = (key: SortKey): SortDir =>
-  key === "code" || key === "name" || key === "sector" || key === "size" || key === "style" || key === "toBuy" ? 1 : -1;
+  key === "code" || key === "name" || key === "stock" || key === "sector" || key === "size" || key === "style" || key === "toBuy" ? 1 : -1;
 
 /** 利回り偏差値が60以上(過去平均より1標準偏差以上高い)なら割安寄りとして強調する */
 export const isHighDev = (s: Stock): boolean => (s.metrics.yield_dev ?? 0) >= 60;

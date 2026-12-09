@@ -53,6 +53,29 @@ footer{max-width:1100px;margin:0 auto;padding:8px 16px 32px;color:var(--mut);fon
 .tabs{display:flex;gap:4px;margin-bottom:10px;border-bottom:1px solid var(--line)}
 .tabs button{border:0;background:none;padding:8px 16px;font-size:14px;cursor:pointer;color:var(--mut);border-bottom:2px solid transparent;margin-bottom:-1px}
 .tabs button.on{color:var(--fg,#1b2430);font-weight:600;border-bottom-color:var(--good)}
+.layout-toggle{margin-left:auto;display:flex;align-self:center;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.tabs .layout-toggle button{padding:3px 12px;font-size:13px;margin:0;border:0;border-radius:0}
+.tabs .layout-toggle button.on{background:var(--acc);color:#fff;font-weight:600}
+.who{display:flex;align-items:flex-start;gap:6px}.who .star{line-height:1.5}
+.nw{white-space:nowrap}
+.more-toggle{border:0;background:none;color:var(--acc);cursor:pointer;font-size:13px;padding:2px 4px}
+.stock-cell{white-space:normal;min-width:150px}
+table.full th.stock-cell,table.full td.stock-cell{position:sticky;left:0;z-index:1;background:var(--card);box-shadow:1px 0 0 var(--line)}
+table.simple{white-space:normal}
+table.simple td.n,table.simple th.n{white-space:nowrap}
+.scroll-hint{display:none;margin:0 0 6px}
+@media(max-width:700px){
+  main{padding:10px 8px}
+  .scroll-hint{display:block}
+  th,td{padding:8px 5px}
+  header{flex-wrap:wrap;gap:4px 12px;padding:10px 12px}h1{font-size:16px}
+  .toolbar{gap:8px 10px}
+  .toolbar input[type=search]{min-width:140px}
+  table.simple{font-size:13px}
+  table.simple .stock-cell{min-width:0}
+  table.simple .q-badge{margin-left:4px}
+  .tabs button{padding:8px 10px}
+}
 .tabs .cnt{margin-left:6px;font-size:12px;font-weight:400;color:var(--mut)}
 .tab-note{margin:0 0 10px;line-height:1.6}
-.q-badge{margin-left:6px;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600;color:var(--card);background:var(--good);vertical-align:1px}
+.q-badge{white-space:nowrap;margin-left:6px;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600;color:var(--card);background:var(--good);vertical-align:1px}

@@ -10,6 +10,8 @@ export interface Ctx {
   priceDate: string | null;
   favs: ReadonlySet<string>;
   onToggleFav: (code: string) => void;
+  /** 銘柄の列に、連続増配・非減配も出す(かんたん表示の優良銘柄。列を増やさず、スマホでも横に流さないため) */
+  streakInName?: boolean;
 }
 
 interface Column {
@@ -30,6 +32,24 @@ const COLUMNS: Record<SortKey, Column> = {
       const fav = favs.has(s.code);
       return <span className={"star" + (fav ? " on" : "")}
         onClick={(e) => { e.stopPropagation(); onToggleFav(s.code); }}>{fav ? "★" : "☆"}</span>;
+    },
+  },
+  stock: {
+    label: "銘柄",
+    cls: () => "stock-cell",
+    render: (s, { favs, onToggleFav, streakInName }) => {
+      const fav = favs.has(s.code);
+      return (
+        <div className="who">
+          <span className={"star" + (fav ? " on" : "")} title="お気に入り"
+            onClick={(e) => { e.stopPropagation(); onToggleFav(s.code); }}>{fav ? "★" : "☆"}</span>
+          <div>
+            <b>{s.name}</b>{s.quality && <span className="q-badge" title="優良銘柄(非減配・連続増配が基準以上で、警告なし)">優良</span>}
+            <div className="sub">{s.code}{s.sector ? ` · ${s.sector}` : ""}</div>
+            {streakInName && <div className="sub"><span className="nw">増配{s.metrics.increase_years}年</span> · <span className="nw">非減配{s.metrics.nocut_years}年</span></div>}
+          </div>
+        </div>
+      );
     },
   },
   code: { label: "コード", render: (s) => s.code },
@@ -87,6 +107,21 @@ const COLUMNS: Record<SortKey, Column> = {
   per: { label: "PER", numeric: true, render: (s) => fmt(s.metrics.per, 1) },
   pbr: { label: "PBR", numeric: true, render: (s) => fmt(s.metrics.pbr, 2) },
   cap: { label: "時価総額", numeric: true, title: "株価 × 発行済み株式数(Yahoo Finance)", render: (s) => yen(s.metrics.market_cap) },
+  buy: {
+    label: "買い時", numeric: true,
+    title: "買い時スコアと判定。下の行は、買い時の利回りになる株価まであと何%下がればよいか",
+    render: (s) => (
+      <>
+        {s.signal.warnings.length > 0 && <span className="warn-mark" title={s.signal.warnings.join("\n")}>⚠</span>}
+        <span className={`badge b-${s.signal.label}`}>{s.signal.label}</span> <b>{s.signal.score}</b>
+        {s.metrics.to_buy_pct != null && (
+          <div className={"sub" + (inBuyZone(s) ? " in-zone" : "")} title={s.metrics.buy_price == null ? undefined : `買い時株価 ${price(s.metrics.buy_price)}`}>
+            {inBuyZone(s) ? "買い時圏" : `あと▲${s.metrics.to_buy_pct.toFixed(1)}%`}
+          </div>
+        )}
+      </>
+    ),
+  },
   score: {
     label: "買い時スコア", numeric: true,
     render: (s) => (
@@ -98,12 +133,22 @@ const COLUMNS: Record<SortKey, Column> = {
   },
 };
 
-/** 表示ごとの列の並び。優良銘柄は、配当の実績(増配・非減配・増配率・配当性向)を前に出す */
-export const VIEW_COLUMNS: Record<View, SortKey[]> = {
-  all: ["fav", "code", "name", "sector", "size", "style", "price", "yield", "avg", "yieldDev", "buyYield", "toBuy",
-    "inc", "nocut", "score"],     // PER・PBR・配当性向は詳細画面で見る(一覧は横に長くしない)
-  quality: ["fav", "code", "name", "sector", "size", "style", "price", "yield", "yieldDev", "inc", "nocut", "cagr",
-    "payout", "roe", "toBuy", "score"],
+export type Layout = "simple" | "full";
+
+/**
+ * 表示ごとの列の並び。
+ * simple: 銘柄・株価・利回り・買い時だけ。スマホでも横にスクロールせず、買い時かどうかが一目で分かる
+ * full: すべての列(横に長いので、銘柄の列は左に固定する)。優良銘柄は、配当の実績(増配・非減配・増配率・配当性向)を前に出す
+ */
+export const VIEW_COLUMNS: Record<Layout, Record<View, SortKey[]>> = {
+  simple: {
+    all: ["stock", "price", "yield", "buy"],
+    quality: ["stock", "price", "yield", "buy"],     // 連続増配・非減配は、銘柄の列の下に出す(Ctx.streakInName)
+  },
+  full: {
+    all: ["stock", "size", "style", "price", "yield", "avg", "yieldDev", "buyYield", "toBuy", "inc", "nocut", "score"],     // PER・PBR・配当性向は詳細画面で見る
+    quality: ["stock", "size", "style", "price", "yield", "yieldDev", "inc", "nocut", "cagr", "payout", "roe", "toBuy", "score"],
+  },
 };
 
 /** 切り替えたときの初期の並び順 */

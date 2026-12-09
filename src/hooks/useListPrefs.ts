@@ -3,7 +3,7 @@ import { columnFor, VIEW_SORT } from "../features/list/columns";
 import { normalizePrefs, PREFS_KEY, type ListPrefs } from "../lib/prefs";
 import { defaultDir, defaultFilters, type SortKey } from "../lib/stocks";
 
-const initial: ListPrefs = { view: "all", filters: defaultFilters, sortKey: VIEW_SORT.all, sortDir: defaultDir(VIEW_SORT.all) };
+const initial: ListPrefs = { view: "all", layout: "simple", filters: defaultFilters, sortKey: VIEW_SORT.all, sortDir: defaultDir(VIEW_SORT.all) };
 const isSortKey = (k: string): k is SortKey => columnFor(k as SortKey) !== undefined;
 
 function load(): ListPrefs {

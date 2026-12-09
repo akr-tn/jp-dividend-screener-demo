@@ -4,7 +4,7 @@ import type { ListPrefs } from "../../lib/prefs";
 import { defaultDir, filterStocks, sortStocks, type SortKey } from "../../lib/stocks";
 import FilterBar from "./FilterBar";
 import StockTable from "./StockTable";
-import { VIEW_SORT, type View } from "./columns";
+import { VIEW_SORT, type Layout, type View } from "./columns";
 
 interface Props {
   stocks: Stock[];
@@ -21,7 +21,7 @@ interface Props {
 }
 
 export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs, favs, onToggleFav, onOpen }: Props) {
-  const { view, filters, sortKey, sortDir } = prefs;
+  const { view, layout, filters, sortKey, sortDir } = prefs;
 
   const effective = useMemo(() => ({ ...filters, onlyQuality: view === "quality" }), [filters, view]);
   const rows = useMemo(
@@ -34,6 +34,7 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
     if (k === sortKey) onPrefs({ ...prefs, sortDir: sortDir === 1 ? -1 : 1 });
     else onPrefs({ ...prefs, sortKey: k, sortDir: defaultDir(k) });
   };
+  const switchLayout = (l: Layout) => onPrefs({ ...prefs, layout: l });
   const switchView = (v: View) => onPrefs({ ...prefs, view: v, sortKey: VIEW_SORT[v], sortDir: defaultDir(VIEW_SORT[v]) });
 
   return (
@@ -45,6 +46,10 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
         <button role="tab" aria-selected={view === "quality"} className={view === "quality" ? "on" : ""} onClick={() => switchView("quality")}>
           優良銘柄<span className="cnt">{qualityCount}</span>
         </button>
+        <div className="layout-toggle" role="group" aria-label="表示の切り替え">
+          <button className={layout === "simple" ? "on" : ""} aria-pressed={layout === "simple"} onClick={() => switchLayout("simple")}>かんたん</button>
+          <button className={layout === "full" ? "on" : ""} aria-pressed={layout === "full"} onClick={() => switchLayout("full")}>くわしく</button>
+        </div>
       </div>
       {view === "quality" && (
         <p className="sub tab-note">
@@ -54,7 +59,8 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
         </p>
       )}
       <FilterBar filters={effective} onChange={(f) => onPrefs({ ...prefs, filters: { ...f, onlyQuality: false } })} />
-      <StockTable rows={rows} view={view} priceDate={priceDate} favs={favs} onSort={onSort} onToggleFav={onToggleFav} onOpen={onOpen} />
+      {layout === "full" && <p className="sub scroll-hint">← 横にスクロールすると、続きの列が見えます(銘柄は左に固定)</p>}
+      <StockTable rows={rows} view={view} layout={layout} priceDate={priceDate} favs={favs} onSort={onSort} onToggleFav={onToggleFav} onOpen={onOpen} />
     </section>
   );
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { normalizePrefs, type ListPrefs } from "./prefs";
 import { defaultFilters, type SortKey } from "./stocks";
 
-const fallback: ListPrefs = { view: "all", filters: defaultFilters, sortKey: "score", sortDir: -1 };
+const fallback: ListPrefs = { view: "all", layout: "simple", filters: defaultFilters, sortKey: "score", sortDir: -1 };
 const isKey = (k: string): k is SortKey => ["score", "yield", "inc"].includes(k);
 
 describe("normalizePrefs", () => {
@@ -25,5 +25,11 @@ describe("normalizePrefs", () => {
       fallback, isKey,
     );
     expect(p).toEqual({ ...fallback, filters: { ...defaultFilters, onlyQuality: false } });
+  });
+
+  it("layout は full 以外なら simple(かんたん)にする", () => {
+    expect(normalizePrefs({ layout: "full" }, fallback, isKey).layout).toBe("full");
+    expect(normalizePrefs({ layout: "zzz" }, fallback, isKey).layout).toBe("simple");
+    expect(normalizePrefs({ view: "quality" }, fallback, isKey).layout).toBe("simple");   // 以前の保存データ(layout なし)
   });
 });

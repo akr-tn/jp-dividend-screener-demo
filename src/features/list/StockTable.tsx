@@ -1,26 +1,27 @@
 import type { Stock } from "../../types";
 import type { SortKey } from "../../lib/stocks";
-import { columnFor, VIEW_COLUMNS, type Ctx, type View } from "./columns";
+import { columnFor, VIEW_COLUMNS, type Ctx, type Layout, type View } from "./columns";
 
 interface Props extends Ctx {
   rows: Stock[];
   view: View;
+  layout: Layout;
   onSort: (key: SortKey) => void;
   onOpen: (code: string) => void;
 }
 
-export default function StockTable({ rows, view, priceDate, favs, onSort, onToggleFav, onOpen }: Props) {
-  const keys = VIEW_COLUMNS[view];
-  const ctx: Ctx = { priceDate, favs, onToggleFav };
+export default function StockTable({ rows, view, layout, priceDate, favs, onSort, onToggleFav, onOpen }: Props) {
+  const keys = VIEW_COLUMNS[layout][view];
+  const ctx: Ctx = { priceDate, favs, onToggleFav, streakInName: layout === "simple" && view === "quality" };
   return (
     <div className="table-wrap">
-      <table>
+      <table className={layout}>
         <thead>
           <tr>
             {keys.map((k) => {
               const c = columnFor(k);
               return (
-                <th key={k} className={c.numeric ? "n" : undefined} title={c.title} onClick={() => onSort(k)}>
+                <th key={k} className={[c.numeric ? "n" : "", k === "stock" ? "stock-cell" : ""].filter(Boolean).join(" ") || undefined} title={c.title} onClick={() => onSort(k)}>
                   {c.label}
                   {c.sub?.(ctx)}
                 </th>
