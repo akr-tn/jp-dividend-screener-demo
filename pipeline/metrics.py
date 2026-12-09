@@ -1,4 +1,5 @@
 """配当指標の計算(取得元に依存しない純粋ロジック)。買い時スコアは scoring.py。"""
+import math
 from datetime import date, timedelta
 from bisect import bisect_right
 
@@ -74,6 +75,47 @@ def percentile(values, x):
     return round(sum(v <= x for v in values) / len(values) * 100)
 
 
+def dividend_cagr(annual, min_span=3, max_span=5):
+    """直近の確定年を基準にした配当の年平均成長率(%)。期間が足りなければ None。"""
+    ys = sorted(annual)
+    if len(ys) < min_span + 1:
+        return None
+    last = ys[-1]
+    # 基準年: 3〜5年前のうち、最も古く配当が正の年(期間が長いほど安定した成長率になる)
+    base = min((y for y in ys if last - max_span <= y <= last - min_span and annual[y] > 0), default=None)
+    if base is None:
+        return None
+    n = last - base
+    return round(((annual[last] / annual[base]) ** (1 / n) - 1) * 100, 2)
+
+
+def earnings_flags(financials):
+    """(黒字安定, 直近赤字)。純利益が取れた年が3年未満なら (None, None)。"""
+    ni = [r["net_income"] for r in financials if r.get("net_income") is not None]
+    if len(ni) < 3:
+        return None, None
+    return all(v > 0 for v in ni), ni[-1] < 0
+
+
+def volatility(prices, days=250):
+    """直近の日次リターンの標準偏差を年率換算(%)。データ不足なら None。"""
+    px = [p[1] for p in prices[-(days + 1):] if p[1] > 0]
+    if len(px) < 60:
+        return None
+    r = [math.log(b / a) for a, b in zip(px, px[1:])]
+    mean = sum(r) / len(r)
+    sd = math.sqrt(sum((x - mean) ** 2 for x in r) / (len(r) - 1))
+    return round(sd * math.sqrt(245) * 100, 1)  # 東証の年間営業日 ≒ 245
+
+
+def fcf_coverage(fcf, ttm_dividend, shares):
+    """フリーCF ÷ 配当総額。配当総額 = 1株配当 × 発行済株式数。算出できなければ None。"""
+    if fcf is None or not shares or not ttm_dividend:
+        return None
+    total = ttm_dividend * shares
+    return round(fcf / total, 2) if total > 0 else None
+
+
 def sma(prices, n):
     if len(prices) < n:
         return None
@@ -100,22 +142,33 @@ def build(raw, today=None):
         "increase_years": inc,
         "nocut_years": nocut,
         "ma200_dev": None,
+        "dividend_cagr": dividend_cagr(annual),
+        "annual_years": len(annual),
         **{k: raw["fundamentals"].get(k) for k in ("per", "pbr", "roe", "payout", "eps", "op_margin",
-                                                   "revenue_growth", "earnings_growth", "market_cap")},
+                                                   "revenue_growth", "earnings_growth", "market_cap",
+                                                   "debt_to_equity", "current_ratio", "fcf")},
+        "volatility": volatility(prices),
+        "avg_turnover": raw.get("avg_turnover"),
+        "per_vs_sector": None,
+        "pbr_vs_sector": None,
     }
+    m["fcf_coverage"] = fcf_coverage(m["fcf"], ttm, raw["fundamentals"].get("shares"))
     ma = sma(prices, 200)
     if ma and px:
         m["ma200_dev"] = round((px / ma - 1) * 100, 2)
     if prices:
         yr = [p[1] for p in prices[-250:]]
         m["high52"], m["low52"] = max(yr), min(yr)
-    score, label, reasons = buy_signal(m)
+        if px and m["high52"] > m["low52"]:
+            m["pos52"] = round((px - m["low52"]) / (m["high52"] - m["low52"]) * 100, 1)
+    m["earnings_stable"], m["latest_loss"] = earnings_flags(raw.get("financials", []))
+    signal = buy_signal(m)
     # 価格推移は週次に間引いて軽量化
     weekly = prices[::5] + ([prices[-1]] if prices and (len(prices) - 1) % 5 else [])
     return {
         "code": raw["code"], "name": raw["name"], "sector": raw.get("sector"),
         "policy": raw.get("policy", ""), "metrics": m,
-        "signal": {"score": score, "label": label, "reasons": reasons},
+        "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],
         "yield_history": yh, "price_history": weekly,
         "financials": raw.get("financials", []),

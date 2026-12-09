@@ -49,3 +49,37 @@ def test_build_end_to_end():
     assert s["metrics"]["yield"] is not None and s["metrics"]["yield"] > 0
     assert 0 <= s["signal"]["score"] <= 100
     assert s["signal"]["label"] in ("買い時", "検討", "様子見")
+
+
+def test_dividend_cagr():
+    from pipeline.metrics import dividend_cagr
+    ann = {2020: 100, 2021: 110, 2022: 121, 2023: 133.1, 2024: 146.41, 2025: 161.051}
+    assert abs(dividend_cagr(ann) - 10.0) < 0.01
+    assert dividend_cagr({2024: 10, 2025: 12}) is None  # 期間不足
+    assert dividend_cagr({2019: 0, 2020: 5, 2021: 6, 2022: 7, 2023: 8, 2024: 9}) is not None
+
+
+def test_earnings_flags():
+    from pipeline.metrics import earnings_flags
+    fin = lambda *v: [{"net_income": x} for x in v]
+    assert earnings_flags(fin(1, 2, 3)) == (True, False)
+    assert earnings_flags(fin(1, -2, 3)) == (False, False)
+    assert earnings_flags(fin(1, 2, -3)) == (False, True)
+    assert earnings_flags(fin(1, 2)) == (None, None)
+
+
+def test_volatility():
+    from pipeline.metrics import volatility
+    flat = [(f"2026-01-{i % 28 + 1:02d}", 100.0) for i in range(120)]
+    assert volatility(flat) == 0.0
+    zig = [(f"d{i}", 100.0 if i % 2 else 102.0) for i in range(120)]
+    assert volatility(zig) > 20
+    assert volatility(flat[:30]) is None  # データ不足
+
+
+def test_fcf_coverage():
+    from pipeline.metrics import fcf_coverage
+    assert fcf_coverage(2e9, 20, 1e8) == 1.0   # 配当総額 20円 × 1億株 = 20億円
+    assert fcf_coverage(-1e9, 20, 1e8) == -0.5
+    assert fcf_coverage(None, 20, 1e8) is None
+    assert fcf_coverage(1e9, 0, 1e8) is None

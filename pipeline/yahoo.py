@@ -13,6 +13,9 @@ def fetch(code, policy, name=None, sector=None):
     hist = t.history(period="6y", auto_adjust=False)  # 配当調整なしの実株価
     prices = [(i.strftime("%Y-%m-%d"), round(float(c), 2)) for i, c in hist["Close"].dropna().items()]
     divs = [(i.strftime("%Y-%m-%d"), float(v)) for i, v in t.dividends.items() if v > 0]
+    # 直近60営業日の平均売買代金(円)=流動性の指標
+    recent = hist[["Close", "Volume"]].dropna().tail(60)
+    avg_turnover = float((recent["Close"] * recent["Volume"]).mean()) if len(recent) else None
     info = t.info or {}
     fin = []
     try:
@@ -28,12 +31,16 @@ def fetch(code, policy, name=None, sector=None):
     return {
         "code": code, "name": name or info.get("longName") or info.get("shortName") or code,
         "sector": sector or info.get("sector"), "policy": policy, "prices": prices, "dividends": divs,
+        "avg_turnover": avg_turnover,
         "fundamentals": {
             "per": info.get("trailingPE"), "pbr": info.get("priceToBook"),
             "roe": pct(info.get("returnOnEquity")), "payout": pct(info.get("payoutRatio")),
             "eps": info.get("trailingEps"), "op_margin": pct(info.get("operatingMargins")),
             "revenue_growth": pct(info.get("revenueGrowth")),
             "earnings_growth": pct(info.get("earningsGrowth")), "market_cap": info.get("marketCap"),
+            # 財務健全性・キャッシュの裏付け(金融業は None になりやすく、その場合は採点対象外)
+            "debt_to_equity": info.get("debtToEquity"), "current_ratio": info.get("currentRatio"),
+            "fcf": info.get("freeCashflow"), "shares": info.get("sharesOutstanding"),
         },
         "financials": fin,
     }

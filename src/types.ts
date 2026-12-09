@@ -20,10 +20,44 @@ export interface Metrics {
   market_cap: number | null;
   high52?: number;
   low52?: number;
+  /** 52週レンジ内の位置(0=安値, 100=高値) */
+  pos52?: number;
+  /** 配当の年平均成長率(%)。期間不足ならnull */
+  dividend_cagr: number | null;
+  annual_years: number;
+  /** 純利益が全年黒字か。データ不足ならnull */
+  earnings_stable: boolean | null;
+  latest_loss: boolean | null;
+  /** 有利子負債/自己資本(%)。金融業などはnull */
+  debt_to_equity: number | null;
+  current_ratio: number | null;
+  fcf: number | null;
+  /** フリーCF ÷ 配当総額(倍) */
+  fcf_coverage: number | null;
+  /** 株価の年率変動(%) */
+  volatility: number | null;
+  /** 直近60営業日の平均売買代金(円) */
+  avg_turnover: number | null;
+  /** 同業(取得銘柄内)の中央値に対する倍率。1未満は同業より割安 */
+  per_vs_sector: number | null;
+  pbr_vs_sector: number | null;
 }
 
-export interface Reason { ok: boolean; text: string }
-export interface Signal { score: number; label: Label; reasons: Reason[] }
+export type CategoryKey =
+  | "valuation" | "stability" | "health" | "cashflow" | "growth" | "quality" | "timing" | "market";
+export interface Reason { ok: boolean; text: string; category: CategoryKey }
+export interface CategoryScore { key: CategoryKey; label: string; score: number; max: number }
+export interface Signal {
+  /** 警告があれば上限(69)が掛かった後の値 */
+  score: number;
+  label: Label;
+  /** 上限を掛ける前の素点 */
+  raw_score: number;
+  reasons: Reason[];
+  categories: CategoryScore[];
+  /** 危険信号。1つでもあれば「買い時」にならない */
+  warnings: string[];
+}
 export interface AnnualDividend { year: number; dividend: number }
 export interface Financial {
   year: number;

@@ -58,7 +58,7 @@ export default function StockTable({ rows, favs, onSort, onToggleFav, onOpen }: 
                 <td className="n">{fmt(m.payout, 0, "%")}</td>
                 <td className="n">{fmt(m.per, 1)}</td>
                 <td className="n">{fmt(m.pbr, 2)}</td>
-                <td className="n">{s.signal.score} <span className={`badge b-${s.signal.label}`}>{s.signal.label}</span></td>
+                <td className="n">{s.signal.warnings.length > 0 && <span className="warn-mark" title={s.signal.warnings.join("\n")}>⚠</span>}{s.signal.score} <span className={`badge b-${s.signal.label}`}>{s.signal.label}</span></td>
               </tr>
             );
           })}
