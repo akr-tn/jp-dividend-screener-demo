@@ -85,7 +85,8 @@ def reuse_raw(cache, watch):
     - tickers.json から外されたウォッチ銘柄は除く。新しく足された銘柄は「取得が必要」として返す。
     - 自動選定の銘柄は、保存時のまま(次の定期取得で入れ替わる)。ウォッチ銘柄に加わった分は、ウォッチ側を優先する。
     """
-    by_code = {r["tk"]["code"]: r for r in cache["records"]}
+    # 株価が空の記録(旧版で保存されたもの)は使わない。ウォッチ銘柄なら「取得が必要」に戻し、取り直す
+    by_code = {r["tk"]["code"]: r for r in cache["records"] if r["raw"].get("prices")}
     watch_codes = {t["code"] for t in watch}
     records, missing = [], []
     for t in watch:
@@ -94,7 +95,7 @@ def reuse_raw(cache, watch):
             records.append({"tk": {**r["tk"], **t, "watch": True}, "raw": r["raw"]})
         else:
             missing.append({**t, "watch": True})
-    records += [r for r in cache["records"] if not r["tk"].get("watch") and r["tk"]["code"] not in watch_codes]
+    records += [r for r in by_code.values() if not r["tk"].get("watch") and r["tk"]["code"] not in watch_codes]
     return records, missing
 
 
