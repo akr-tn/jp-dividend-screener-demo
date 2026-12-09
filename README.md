@@ -8,6 +8,62 @@
 - ホスティング: GitHub Pages(公開リポジトリの場合は無料枠で利用可能)。GitHub Actions が平日夕方に自動更新
 - お気に入りはブラウザの localStorage に保存(サーバー不要)
 
+## アーキテクチャ
+サーバーを持たない静的サイトです。データ取得と計算は GitHub Actions 上で Python が行い、結果を1つの JSON にして、画面(React)がそれを読み込んで表示します。
+
+```mermaid
+flowchart LR
+  subgraph ext["外部データ(無料)"]
+    JPX["JPX 上場銘柄一覧<br/>(Excel)"]
+    YF["Yahoo Finance<br/>(yfinance)"]
+  end
+  subgraph gha["GitHub Actions(平日18:00 JST / main への push / 手動)"]
+    CI["ci: テスト・型チェック・ビルド"]
+    SCR["screen: 候補の絞り込み<br/>(高利回り枠 + 優良枠)"]
+    FET["fetch: 詳細取得<br/>(ウォッチ + 候補)"]
+    CAL["metrics / scoring / relative<br/>指標・買い時スコア・同業比"]
+    BLD["npm run build<br/>(Vite)"]
+    CI --> SCR --> FET --> CAL --> JSON[("public/data/stocks.json")]
+    JSON --> BLD
+  end
+  JPX --> SCR
+  YF --> SCR
+  YF --> FET
+  CFG["tickers.json<br/>screening.json"] --> SCR
+  CFG --> FET
+  BLD --> PAGES["GitHub Pages<br/>(静的ホスティング)"]
+  PAGES --> USER["ブラウザ<br/>React が stocks.json を読み込み表示<br/>(お気に入りは localStorage)"]
+```
+
+処理の流れ:
+1. **ci**: Python / フロントのテスト、型チェック、ビルドを実行。失敗したらデプロイしない
+2. **screen**: JPX の一覧から東証の国内株(約3,700銘柄)を取り、株価と配当履歴を一括取得して候補を絞る
+3. **fetch**: ウォッチ銘柄と候補について、詳細(株価履歴・配当・財務)を1銘柄ずつ取得(再試行つき)
+4. **計算**: 利回り・利回り推移・増配/非減配年数などを計算し、買い時スコアを採点。全銘柄が揃ってから同業中央値との比較で再採点
+5. **build / deploy**: `stocks.json` を含めて画面をビルドし、GitHub Pages に公開
+
+設計の方針:
+- **サーバー不要・追加費用なし**: 公開時点のデータをファイルとして配信し、画面側で絞り込み・並べ替えを行う
+- **取得と画面の分離**: Python が出力する `stocks.json` と、TypeScript の型(`src/types.ts`)の食い違いは、契約テスト(`src/lib/dataset.test.ts`)で検出する
+- **失敗しても止めない**: スクリーニングや一部銘柄の取得が失敗しても、取れた分で更新する(欠損の指標は採点から外れる)
+
+## 利用サービス
+| サービス | 用途 | 費用 | 備考 |
+|---|---|---|---|
+| GitHub Pages | 静的サイトの公開 | 公開リポジトリは無料枠で利用可 | 非公開リポジトリは有料プランが必要 |
+| GitHub Actions | 定期更新・CI・デプロイ | 公開リポジトリは無料枠で利用可 | 1ジョブの上限は6時間 |
+| Yahoo Finance(yfinance 経由) | 株価・配当・財務データ | 無料 | **非公式**のため、仕様変更・取得制限(429)・利用規約の制約に注意。データは遅延や誤りを含みうる |
+| JPX(日本取引所グループ) | 東証の上場銘柄一覧(銘柄名・業種) | 無料 | 公開されている Excel(`data_j.xlsx`)を取得。月次更新 |
+
+## 技術スタック
+| 領域 | 技術 |
+|---|---|
+| 画面 | React 19 / TypeScript / Vite(グラフは自前の SVG。外部のグラフライブラリは不使用) |
+| データ取得・計算 | Python 3.12 / yfinance / pandas / requests / xlrd・openpyxl(Excel 読み込み) |
+| テスト | pytest(指標計算・スコア・スクリーニング) / Vitest(絞り込み・並べ替え・整形・データ契約) |
+| CI/CD | GitHub Actions(`ci.yml` / `pages.yml`)。Node 22 |
+| データ保存 | リポジトリ内の JSON(`public/data/stocks.json`)。DB は使わない |
+
 ## 使い方
 1. `tickers.json` に銘柄コードと配当方針(手動メモ)を追加
 2. リポジトリの Settings → Pages → Source を「GitHub Actions」に設定
