@@ -71,6 +71,29 @@ def report(code, d11, dmax, cfg, today, meta):
         print(f"参考: 全期間({len(full)}回、最初 {full[0] if full else None})で数えると 連続増配 {i}年 / 非減配 {n}年")
 
 
+def batch_check(codes, cfg, today):
+    """本番と同じ「150銘柄ずつの一括取得」で、指定した銘柄が取れるかを確かめる。
+
+    一括取得では、取れなかった銘柄が、通知なしに外れる。指定した銘柄を含む150銘柄のかたまりを、
+    本番と同じ順序・同じ関数(screen_stats)で取り直して、指定した銘柄が残るか、かたまりの中で、いくつ外れるかを出す。
+    """
+    uni = screen.load_universe(cfg["markets"])
+    allc = [c for c, *_ in uni]
+    size = 150
+    idx = sorted({allc.index(c) // size for c in codes if c in allc})
+    for b in idx:
+        chunk = allc[b * size:(b + 1) * size]
+        stats = screen.screen_stats(chunk, batch=size, pause=0, today=today)
+        picked = screen.pick(stats, uni, cfg)
+        pset = {p["code"] for p in picked}
+        print(f"\n--- かたまり {b} ({b * size}〜{b * size + len(chunk) - 1}番目、{len(chunk)}銘柄): 取れた {len(stats)} / 選ばれた {len(pset)} ---")
+        for c in codes:
+            if c in chunk:
+                st = stats.get(c)
+                print(f"  {c}: " + ("取れず(通知なしに外れる)" if st is None else
+                      f"取れた 利回り{st['yield']:.2f}% 増配{st['increase_years']} 非減配{st['nocut_years']} → {'選ばれる' if c in pset else '選ばれない'}"))
+
+
 def main(codes):
     cfg = load_screening()
     today = date.today()
@@ -89,4 +112,8 @@ def main(codes):
 
 
 if __name__ == "__main__":
-    main([c for c in sys.argv[1:] if c] or ["1835"])
+    args = [c for c in sys.argv[1:] if c]
+    if args and args[0] == "--batch":
+        batch_check(args[1:], load_screening(), date.today())
+    else:
+        main(args or ["1835"])
