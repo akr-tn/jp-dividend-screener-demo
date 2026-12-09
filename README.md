@@ -4,15 +4,15 @@
 
 配当利回り・利回り推移・連続増配・非減配年数・配当方針・業績指標・買い時スコアを一覧/詳細で確認する静的Webアプリ(React + TypeScript + Vite)。
 
-- データ取得: `scripts/fetch_data.py`(yfinance)→ `public/data/stocks.json`
+- データ取得: `pipeline/`(`python -m pipeline.fetch`)(yfinance)→ `public/data/stocks.json`
 - ホスティング: GitHub Pages(公開リポジトリの場合は無料枠で利用可能)。GitHub Actions が平日夕方に自動更新
 - お気に入りはブラウザの localStorage に保存(サーバー不要)
 
 ## 使い方
 1. `tickers.json` に銘柄コードと配当方針(手動メモ)を追加
 2. リポジトリの Settings → Pages → Source を「GitHub Actions」に設定
-3. ローカル確認: `pip install yfinance xlrd openpyxl && python scripts/fetch_data.py && npm ci && npm run dev`
-   (ネット無しなら `python scripts/make_sample.py` で合成サンプル)
+3. ローカル確認: `pip install -r requirements.txt && python -m pipeline.fetch && npm ci && npm run dev`
+   (ネット無しなら `python -m pipeline.sample` で合成サンプル)
 
 ## 買い時スコア(0〜100の目安)
 利回りの過去5年内パーセンタイル(35)/PER(10)/PBR(10)/200日線乖離(15)/配当性向(15)/非減配年数(15)を、取得できた項目で正規化。
@@ -33,3 +33,32 @@
 
 自動で取得・計算するもの: 株価、配当利回り、利回り推移、連続増配・非減配年数、PER、PBR、配当性向、業績指標、買い時スコア、(自動選定銘柄の)銘柄名と業種。
 お気に入り(★)はブラウザの localStorage にのみ保存され、リポジトリには含まれません。
+
+## ディレクトリ構成
+```
+pipeline/            データ取得・計算(Python)。`python -m pipeline.fetch` / `python -m pipeline.sample`
+  config.py          パスと設定ファイルの読み書き(場所の定義はここだけ)
+  yahoo.py           yfinance から1銘柄分の生データを取得(再試行つき)
+  screen.py          JPX一覧 + 一括取得で利回り条件の候補を選ぶ
+  metrics.py         利回り・利回り推移・増配/非減配年数などの計算
+  scoring.py         買い時スコア(ルール1つ=関数1つ。閾値は定数)
+  sample.py          ネット不要の合成サンプル
+src/                 画面(React + TypeScript)
+  types.ts           stocks.json の型(pipeline の出力と対応)
+  lib/               画面に依存しない純粋関数(整形、絞り込み・並べ替え)
+  hooks/             データ読み込み、URLハッシュのルーティング、お気に入り
+  features/list/     一覧(FilterBar / StockTable / StockList)
+  features/detail/   詳細(StockDetail / FinancialsTable)
+  components/charts/ SVGグラフ(LineChart / BarChart)
+tests/               Python のテスト
+public/data/         出力データ(stocks.json)
+tickers.json         ウォッチ銘柄と配当方針(手動管理)
+screening.json       自動選定の条件
+```
+
+## 開発
+- `npm run check`: 型チェック + フロントのテスト + Pythonのテスト
+- `npm run dev`: 開発サーバー / `npm run build`: 本番ビルド
+- CI(`.github/workflows/ci.yml`)が PR ごとに同じチェックとビルドを実行します
+- 指標を追加する手順: ① `pipeline/metrics.py` で計算 → ② `src/types.ts` に型を追加 → ③ 画面に表示。`src/lib/dataset.test.ts` が出力JSONと型の食い違いを検出します
+- スコアの調整: `pipeline/scoring.py` の各ルールの閾値を変更し、`tests/test_scoring.py` を更新

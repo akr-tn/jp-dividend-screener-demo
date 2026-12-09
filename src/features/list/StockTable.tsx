@@ -1,0 +1,69 @@
+import type { Stock } from "../../types";
+import type { SortKey } from "../../lib/stocks";
+import { fmt, price } from "../../lib/format";
+
+const columns: { key: SortKey; label: string; numeric?: boolean }[] = [
+  { key: "fav", label: "" },
+  { key: "code", label: "コード" },
+  { key: "name", label: "銘柄" },
+  { key: "sector", label: "業種" },
+  { key: "price", label: "株価", numeric: true },
+  { key: "yield", label: "利回り", numeric: true },
+  { key: "avg", label: "5年平均", numeric: true },
+  { key: "inc", label: "連続増配", numeric: true },
+  { key: "nocut", label: "非減配", numeric: true },
+  { key: "payout", label: "配当性向", numeric: true },
+  { key: "per", label: "PER", numeric: true },
+  { key: "pbr", label: "PBR", numeric: true },
+  { key: "score", label: "買い時スコア", numeric: true },
+];
+
+interface Props {
+  rows: Stock[];
+  favs: ReadonlySet<string>;
+  onSort: (key: SortKey) => void;
+  onToggleFav: (code: string) => void;
+  onOpen: (code: string) => void;
+}
+
+export default function StockTable({ rows, favs, onSort, onToggleFav, onOpen }: Props) {
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            {columns.map((c) => (
+              <th key={c.key} className={c.numeric ? "n" : undefined} onClick={() => onSort(c.key)}>{c.label}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length === 0 && <tr><td colSpan={columns.length}>該当する銘柄がありません</td></tr>}
+          {rows.map((s) => {
+            const m = s.metrics, fav = favs.has(s.code);
+            return (
+              <tr key={s.code} onClick={() => onOpen(s.code)}>
+                <td>
+                  <span className={"star" + (fav ? " on" : "")}
+                    onClick={(e) => { e.stopPropagation(); onToggleFav(s.code); }}>{fav ? "★" : "☆"}</span>
+                </td>
+                <td>{s.code}</td>
+                <td>{s.name}</td>
+                <td>{s.sector ?? "-"}</td>
+                <td className="n">{price(m.price)}</td>
+                <td className="n"><b>{fmt(m.yield, 2, "%")}</b></td>
+                <td className="n">{fmt(m.yield_avg5, 2, "%")}</td>
+                <td className="n">{m.increase_years}年</td>
+                <td className="n">{m.nocut_years}年</td>
+                <td className="n">{fmt(m.payout, 0, "%")}</td>
+                <td className="n">{fmt(m.per, 1)}</td>
+                <td className="n">{fmt(m.pbr, 2)}</td>
+                <td className="n">{s.signal.score} <span className={`badge b-${s.signal.label}`}>{s.signal.label}</span></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -1,6 +1,8 @@
-import { useDataset, useFavorites, useHashRoute } from "./hooks";
-import StockList from "./components/StockList";
-import StockDetail from "./components/StockDetail";
+import { useDataset } from "./hooks/useDataset";
+import { useFavorites } from "./hooks/useFavorites";
+import { useHashRoute } from "./hooks/useHashRoute";
+import StockList from "./features/list/StockList";
+import StockDetail from "./features/detail/StockDetail";
 
 export default function App() {
   const { data, error } = useDataset();

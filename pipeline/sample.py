@@ -1,12 +1,14 @@
-"""ネットワーク不要の合成サンプルデータ(UI確認用)。実在企業の実績値ではない。"""
-import json, math, random, sys
+"""ネットワーク不要の合成サンプルデータ(UI確認用)。実在企業の実績値ではない。
+実行: python -m pipeline.sample
+"""
+import math
+import random
 from datetime import date, timedelta
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
-from metrics import build
+from .config import load_tickers, write_dataset
+from .metrics import build
 
-ROOT = Path(__file__).resolve().parent.parent
+
 NAMES = {"8058": "三菱商事", "8031": "三井物産", "8001": "伊藤忠商事", "9433": "KDDI", "9434": "ソフトバンク",
          "9432": "日本電信電話", "2914": "日本たばこ産業", "8316": "三井住友FG", "8766": "東京海上HD",
          "5020": "ENEOSホールディングス"}
@@ -51,13 +53,13 @@ def gen(code, policy, today, name=None):
 
 def main():
     today = date.today()
-    tickers = json.loads((ROOT / "tickers.json").read_text())
+    tickers = load_tickers()
     stocks = [build(gen(t["code"], t.get("policy", ""), today, t.get("name")), today) for t in tickers]
-    out = {"generated": today.isoformat(), "sample": True, "failed": [], "stocks": stocks}
-    (ROOT / "public/data/stocks.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+    write_dataset(stocks, today, sample=True, failed=[])
     for s in stocks:
         m = s["metrics"]
         print(s["code"], s["name"], m["yield"], m["increase_years"], m["nocut_years"], s["signal"]["score"], s["signal"]["label"])
 
 
-main()
+if __name__ == "__main__":
+    main()

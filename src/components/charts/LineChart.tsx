@@ -1,9 +1,14 @@
-import type { AnnualDividend, Point } from "../types";
+import type { Point } from "../../types";
+import { H, PAD as P, W } from "./layout";
 
-const W = 480, H = 200;
-const P = { l: 40, r: 8, t: 8, b: 20 };
+interface Props {
+  points: Point[];
+  /** 平均線(任意) */
+  avg?: number | null;
+  unit?: string;
+}
 
-export function LineChart({ points, avg, unit = "" }: { points: Point[]; avg?: number | null; unit?: string }) {
+export default function LineChart({ points, avg, unit = "" }: Props) {
   if (!points.length) return <span className="sub">データなし</span>;
   const ys = points.map((p) => p[1]);
   let lo = Math.min(...ys, avg ?? Infinity), hi = Math.max(...ys, avg ?? -Infinity);
@@ -15,6 +20,7 @@ export function LineChart({ points, avg, unit = "" }: { points: Point[]; avg?: n
   const Y = (v: number) => P.t + ((hi - v) / (hi - lo)) * (H - P.t - P.b);
   const path = points.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join("");
 
+  // 年ラベル(近すぎるものは間引く)
   const years: { x: number; y: string }[] = [];
   const seen = new Set<string>();
   let lastX = -99;
@@ -45,29 +51,6 @@ export function LineChart({ points, avg, unit = "" }: { points: Point[]; avg?: n
         </g>
       )}
       <path d={path} fill="none" stroke="var(--acc)" strokeWidth={1.8} />
-    </svg>
-  );
-}
-
-export function BarChart({ rows }: { rows: AnnualDividend[] }) {
-  if (!rows.length) return <span className="sub">データなし</span>;
-  const top = 14, hi = Math.max(...rows.map((r) => r.dividend)) * 1.1;
-  const bw = (W - P.l - P.r) / rows.length;
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img">
-      {rows.map((r, i) => {
-        const h = (r.dividend / hi) * (H - top - P.b), x = P.l + i * bw;
-        const prev = rows[i - 1]?.dividend;
-        const fill = prev == null || r.dividend >= prev ? "var(--acc)" : "var(--bad)";
-        return (
-          <g key={r.year}>
-            <rect x={x + 3} y={H - P.b - h} width={bw - 6} height={h} fill={fill} rx={2} />
-            <text x={x + bw / 2} y={H - P.b - h - 3} textAnchor="middle">{r.dividend.toFixed(1)}</text>
-            <text x={x + bw / 2} y={H - 5} textAnchor="middle">{r.year}</text>
-          </g>
-        );
-      })}
-      <line x1={P.l} x2={W - P.r} y1={H - P.b} y2={H - P.b} stroke="var(--line)" />
     </svg>
   );
 }

@@ -1,10 +1,16 @@
 import type { ReactNode } from "react";
-import type { Stock } from "../types";
-import { fmt, price, yen } from "../format";
-import { BarChart, LineChart } from "./Charts";
+import type { Stock } from "../../types";
+import { fmt, price } from "../../lib/format";
+import BarChart from "../../components/charts/BarChart";
+import LineChart from "../../components/charts/LineChart";
+import FinancialsTable from "./FinancialsTable";
 
 function Kpi({ label, children }: { label: string; children: ReactNode }) {
   return <div className="kpi"><div className="l">{label}</div><div className="v">{children}</div></div>;
+}
+
+function Card({ title, children }: { title: string; children: ReactNode }) {
+  return <div className="card"><h3>{title}</h3>{children}</div>;
 }
 
 export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack: () => void }) {
@@ -33,43 +39,26 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
       </div>
 
       <div className="two">
-        <div className="card">
-          <h3>買い時の根拠</h3>
+        <Card title="買い時の根拠">
           <ul className="reasons">
             {g.reasons.map((r, i) => <li key={i} className={r.ok ? "" : "ng"}>{r.text}</li>)}
           </ul>
           <div className="sub" style={{ marginTop: 6 }}>スコア70以上=買い時 / 50以上=検討 / 未満=様子見(目安)</div>
-        </div>
-        <div className="card">
-          <h3>配当方針</h3>
+        </Card>
+        <Card title="配当方針">
           <p style={{ margin: 0 }}>{s.policy || "未登録"}</p>
           <div className="sub" style={{ marginTop: 6 }}>tickers.json で手動管理。最新はIR資料で確認してください。</div>
-        </div>
+        </Card>
       </div>
 
       <div className="two">
-        <div className="card"><h3>配当利回りの推移(5年・月末)</h3><LineChart points={s.yield_history} avg={m.yield_avg5} unit="%" /></div>
-        <div className="card"><h3>1株当たり年間配当</h3><BarChart rows={s.annual_dividends} /></div>
+        <Card title="配当利回りの推移(5年・月末)"><LineChart points={s.yield_history} avg={m.yield_avg5} unit="%" /></Card>
+        <Card title="1株当たり年間配当"><BarChart rows={s.annual_dividends} /></Card>
       </div>
 
       <div className="two">
-        <div className="card"><h3>株価推移</h3><LineChart points={s.price_history} /></div>
-        <div className="card">
-          <h3>業績(年次)</h3>
-          {s.financials.length ? (
-            <table className="fin">
-              <thead><tr><th>年度</th><th className="n">売上高</th><th className="n">営業利益</th><th className="n">純利益</th><th className="n">EPS</th></tr></thead>
-              <tbody>
-                {s.financials.map((r) => (
-                  <tr key={r.year}>
-                    <td>{r.year}</td><td className="n">{yen(r.revenue)}</td><td className="n">{yen(r.op_income)}</td>
-                    <td className="n">{yen(r.net_income)}</td><td className="n">{fmt(r.eps, 1)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : <span className="sub">取得できませんでした</span>}
-        </div>
+        <Card title="株価推移"><LineChart points={s.price_history} /></Card>
+        <Card title="業績(年次)"><FinancialsTable rows={s.financials} /></Card>
       </div>
     </section>
   );
