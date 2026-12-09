@@ -79,6 +79,47 @@ def ttm_at(divs, at):
     return sum(a for ds, a in divs if lo < _d(ds) <= at)
 
 
+# 利回りが高く見える理由の見分け方。①増配で配当が増えた ②業績悪化・不祥事などで株価が大きく下がった
+CAUSE_RAISE_PCT = 10.0      # 直近の決算期の配当が、前の期より10%以上増えた → 増配
+CAUSE_DROP_1Y_PCT = -25.0   # 1年前より株価が25%以上下がった → 株価の大幅下落
+CAUSE_DROP_FROM_HIGH = -40.0   # 直近3年の高値から40%以上下がった → 株価の大幅下落
+CAUSE_EARNINGS_DROP = -20.0   # 利益成長がこれ以下なら、業績悪化の兆候
+
+
+def price_change_1y(prices, today):
+    """1年前の終値と比べた、今の株価の変化率(%)。1年分の履歴がなければ None。"""
+    if not prices:
+        return None
+    cutoff = (today - timedelta(days=365)).isoformat()
+    if prices[0][0] > (today - timedelta(days=365 - 14)).isoformat():
+        return None   # 1年(2週間の余裕あり)に満たない
+    past = [p for p in prices if p[0] <= cutoff]
+    base = past[-1][1] if past else prices[0][1]
+    return round((prices[-1][1] / base - 1) * 100, 1) if base else None
+
+
+def dividend_change_fy(annual):
+    """直近の決算期の年間配当が、前の期から何%変わったか。2期分なければ None。"""
+    ys = sorted(annual)
+    if len(ys) < 2 or ys[-1] - ys[-2] != 1 or not annual[ys[-2]]:
+        return None
+    return round((annual[ys[-1]] / annual[ys[-2]] - 1) * 100, 1)
+
+
+def yield_cause(div_chg, price_chg, drawdown):
+    """利回りの背景。"increase"(増配) / "drop"(株価の大幅下落) / "both"(両方) / None。"""
+    raised = div_chg is not None and div_chg >= CAUSE_RAISE_PCT
+    dropped = (price_chg is not None and price_chg <= CAUSE_DROP_1Y_PCT) or (drawdown is not None and drawdown <= CAUSE_DROP_FROM_HIGH)
+    return "both" if raised and dropped else "increase" if raised else "drop" if dropped else None
+
+
+def drop_has_weakness(m):
+    """株価の下落に、業績・配当の悪化の兆候が重なるか(赤字、大きな減益、直近の減配)。不祥事などは判定できない。"""
+    g = m.get("earnings_growth")
+    return bool(m.get("latest_loss") or (g is not None and g <= CAUSE_EARNINGS_DROP)
+                or (m.get("nocut_years", 0) < 3 and m.get("annual_years", 0) >= 4))
+
+
 YIELD_YEARS = 10   # 利回り推移・平均・買い時ライン・過去比較の対象期間(年)
 PRICE_CHART_YEARS = 6   # 画面の株価推移グラフに載せる期間(JSONの大きさを抑える)
 
@@ -338,6 +379,10 @@ def build(raw, today=None, quality=None):
         if px and m["high52"] > m["low52"]:
             m["pos52"] = round((px - m["low52"]) / (m["high52"] - m["low52"]) * 100, 1)
     m["earnings_stable"], m["latest_loss"] = earnings_flags(raw.get("financials", []))
+    m["price_chg_1y"] = price_change_1y(prices, today)
+    m["div_chg_fy"] = dividend_change_fy(annual)
+    m["yield_cause"] = yield_cause(m["div_chg_fy"], m["price_chg_1y"], m["drawdown_3y"])
+    m["drop_weak"] = drop_has_weakness(m) if m["yield_cause"] in ("drop", "both") else None
     signal = buy_signal(m)
     # 価格推移は週次に間引いて軽量化
     cutoff = (today - timedelta(days=365 * PRICE_CHART_YEARS)).isoformat()

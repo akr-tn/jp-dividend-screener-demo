@@ -32,6 +32,7 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
       onlyFav: bool(f.onlyFav, d.onlyFav),
       onlyQuality: bool(f.onlyQuality, false) || r.view === "quality",   // 以前は「優良銘柄」のタブ(view)だった。タブをなくして、絞り込みの「優良のみ」にした
       size: f.size === "大型" || f.size === "中型" || f.size === "小型" ? f.size : "",
+      cause: f.cause === "increase" || f.cause === "drop" ? f.cause : "",
       style: f.style === "ディフェンシブ" || f.style === "景気敏感" || f.style === "中間" ? f.style : "",
     },
     sortKey: typeof r.sortKey === "string" && isSortKey(r.sortKey) ? r.sortKey : fallback.sortKey,

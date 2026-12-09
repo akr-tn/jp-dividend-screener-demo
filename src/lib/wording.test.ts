@@ -12,3 +12,29 @@ describe("画面の言葉", () => {
     expect(DISCLAIMER).toContain("値上がり");
   });
 });
+
+import { causeBadges } from "./wording";
+
+const base = { yield_cause: null, price_chg_1y: null, div_chg_fy: null, drawdown_3y: null, drop_weak: null } as const;
+describe("利回りの背景のバッジ", () => {
+  it("どちらでもなければ、出さない", () => {
+    expect(causeBadges(base)).toEqual([]);
+    expect(causeBadges({ ...base, yield_cause: undefined })).toEqual([]);   // 古いデータ
+  });
+  it("増配: 配当の増加率を、説明に出す", () => {
+    const [b] = causeBadges({ ...base, yield_cause: "increase", div_chg_fy: 12.34 });
+    expect(b).toMatchObject({ key: "increase", text: "増配+12%", weak: false });
+    expect(b.title).toContain("12.3%");
+  });
+  it("株価の下落: 業績の悪化の兆候があれば、注意の印(⚠)を付ける", () => {
+    const ok = causeBadges({ ...base, yield_cause: "drop", price_chg_1y: -25, drawdown_3y: -40, drop_weak: false })[0];
+    expect(ok).toMatchObject({ key: "drop", text: "急落-40%", weak: false });   // 1年と3年の高値からの、悪いほうを出す
+    expect(ok.title).toContain("-25.0%");
+    expect(ok.title).toContain("不祥事");
+    const weak = causeBadges({ ...base, yield_cause: "drop", price_chg_1y: -25, drop_weak: true })[0];
+    expect(weak).toMatchObject({ text: "急落-25%⚠", weak: true });
+  });
+  it("増配しているのに、株価が大きく下がった銘柄は、両方のバッジを出す", () => {
+    expect(causeBadges({ ...base, yield_cause: "both", div_chg_fy: 12, price_chg_1y: -30 }).map((b) => b.key)).toEqual(["increase", "drop"]);
+  });
+});

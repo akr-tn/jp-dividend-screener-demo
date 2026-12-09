@@ -64,6 +64,14 @@ export interface Metrics {
   price_pos: number | null;
   /** 直近3年の高値からの下落率(%、0以下) */
   drawdown_3y: number | null;
+  /** 1年前の終値と比べた株価の変化率(%)。1年分の履歴がなければnull(古いデータには、ない) */
+  price_chg_1y?: number | null;
+  /** 直近の決算期の年間配当が、前の期から何%変わったか(古いデータには、ない) */
+  div_chg_fy?: number | null;
+  /** 利回りの背景。increase=増配(配当が10%以上増えた) / drop=株価の大幅下落(1年で-25%以下、または3年の高値から-40%以下) / both=両方 */
+  yield_cause?: "increase" | "drop" | "both" | null;
+  /** 株価が大きく下がった銘柄で、業績・配当の悪化の兆候(赤字・大幅減益・直近の減配)が重なるか */
+  drop_weak?: boolean | null;
   /** RSI(14日)。30以下は売られすぎの目安 */
   rsi14: number | null;
   /** 買い時利回り(%): 履歴期間(最大10年)の月末利回りの上位30%ライン。履歴が24ヶ月未満ならnull */

@@ -13,7 +13,7 @@ RAW_PATH = ROOT / "cache" / "raw.json.gz"   # 取得した生データ(Gitには
 QUALITY_DEFAULTS = {"min_nocut_years": 10, "min_increase_years": 3,
                     "min_yield": 3.0,     # 利回りの下限(%)。10年の検証で、利回り3%未満の優良は、その後のリターンが弱かった
                     "max_payout": 50.0,   # 配当性向の上限(%)。高すぎると、増配の余力がない
-                    "min_roe": 8.0,       # ROEの下限(%)。マイナス(赤字)も除く
+                    "min_roe": 10.0,       # ROEの下限(%)。マイナス(赤字)も除く
                     "min_market_cap_oku": 1000.0,   # 時価総額の下限(億円)
                     "min_turnover_man": 10000.0}    # 1日の平均売買代金の下限(万円)=流動性
 # 利回り・配当性向・ROE・時価総額・売買代金が取れない銘柄は、その条件では除かない

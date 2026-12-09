@@ -19,9 +19,11 @@ export interface Filters {
   /** "" = すべて */
   size: Size | "";
   style: Style | "";
+  /** 利回りの背景: increase=増配(配当が増えた) / drop=株価の大幅下落 / ""=すべて(「両方」は、どちらにも含む) */
+  cause: "" | "increase" | "drop";
 }
 
-export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, onlyBuy: false, onlyFav: false, onlyQuality: false, size: "", style: "" };
+export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, onlyBuy: false, onlyFav: false, onlyQuality: false, size: "", style: "", cause: "" };
 
 /** 並べ替え用の順序(大型→小型、ディフェンシブ→景気敏感) */
 const SIZE_ORDER: Record<Size, number> = { 大型: 0, 中型: 1, 小型: 2 };
@@ -76,7 +78,8 @@ export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<stri
       (!f.onlyFav || favs.has(s.code)) &&
       (!f.onlyQuality || s.quality) &&
       (!f.size || s.size === f.size) &&
-      (!f.style || s.style === f.style),
+      (!f.style || s.style === f.style) &&
+      (!f.cause || s.metrics.yield_cause === f.cause || s.metrics.yield_cause === "both"),
   );
 }
 
