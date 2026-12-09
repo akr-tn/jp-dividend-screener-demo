@@ -15,7 +15,7 @@ def pct(v):
     return None if v is None else round(v * 100, 2)
 
 
-def fetch(code, policy):
+def fetch(code, policy, name=None):
     t = yf.Ticker(f"{code}.T")
     hist = t.history(period="6y", auto_adjust=False)  # 配当調整なしの実株価
     prices = [(i.strftime("%Y-%m-%d"), round(float(c), 2)) for i, c in hist["Close"].dropna().items()]
@@ -33,7 +33,7 @@ def fetch(code, policy):
     except Exception as e:
         print(f"  financials skipped: {e}")
     return {
-        "code": code, "name": info.get("longName") or info.get("shortName") or code,
+        "code": code, "name": name or info.get("longName") or info.get("shortName") or code,
         "sector": info.get("sector"), "policy": policy, "prices": prices, "dividends": divs,
         "fundamentals": {
             "per": info.get("trailingPE"), "pbr": info.get("priceToBook"),
@@ -52,7 +52,7 @@ def main():
     for tk in tickers:
         try:
             print("fetch", tk["code"])
-            stocks.append(build(fetch(tk["code"], tk.get("policy", ""))))
+            stocks.append(build(fetch(tk["code"], tk.get("policy", ""), tk.get("name"))))
         except Exception as e:
             print("  FAILED", e)
             failed.append(tk["code"])
