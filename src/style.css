@@ -74,6 +74,14 @@ tbody td{height:62px}
 .more-toggle{border:0;background:none;color:var(--acc);cursor:pointer;font-size:13px;padding:2px 4px}
 .stock-cell{white-space:normal;min-width:150px}
 table.full th.stock-cell,table.full td.stock-cell{position:sticky;left:0;z-index:1;background:inherit;box-shadow:1px 0 0 var(--line)}
+table.full th.stock-cell,table.full th.code-cell{background:var(--card)}
+.code-cell{width:64px;min-width:64px;max-width:64px;white-space:nowrap}
+/* コードの列は、一番左。広い画面では、コードと銘柄の両方を左に固定する(スマホは、銘柄だけを固定) */
+@media(min-width:701px){
+  table.full th.code-cell,table.full td.code-cell{position:sticky;left:0;z-index:2;background:inherit}
+  table.full th.code-cell{background:var(--card)}
+  table.full th.stock-cell,table.full td.stock-cell{left:64px}
+}
 table.simple{white-space:normal}
 .wide-only{display:none}
 @media(min-width:1200px){
