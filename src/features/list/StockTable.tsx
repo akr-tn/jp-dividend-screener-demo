@@ -22,7 +22,7 @@ export default function StockTable({ rows, view, layout, priceDate, favs, onSort
               const c = columnFor(k);
               const wide = layout === "simple" && WIDE_ONLY.has(k);
               return (
-                <th key={k} className={[c.numeric ? "n" : "", k === "stock" ? "stock-cell" : "", wide ? "wide-only" : ""].filter(Boolean).join(" ") || undefined} title={c.title} onClick={() => onSort(k)}>
+                <th key={k} className={[c.numeric ? "n" : "", k === "stock" ? "stock-cell" : "", k === "code" ? "code-cell" : "", wide ? "wide-only" : ""].filter(Boolean).join(" ") || undefined} title={c.title} onClick={() => onSort(k)}>
                   {c.label}
                   {c.sub?.(ctx)}
                 </th>

@@ -55,7 +55,7 @@ const COLUMNS: Record<SortKey, Column> = {
       );
     },
   },
-  code: { label: "コード", render: (s) => s.code },
+  code: { label: "コード", cls: () => "code-cell", render: (s) => s.code },
   name: { label: "銘柄", render: (s) => <>{s.name}{s.quality && <span className="q-badge" title="優良銘柄(非減配・連続増配が基準以上で、警告なし)">優良</span>}</> },
   sector: { label: "業種", render: (s) => s.sector ?? "-" },
   size: {
@@ -159,8 +159,8 @@ export const VIEW_COLUMNS: Record<Layout, Record<View, SortKey[]>> = {
     quality: ["stock", "size", "style", "price", "yield", "inc", "nocut", "buy"],     // 狭い画面では、増配・非減配は銘柄の列の下に出す(Ctx.streakInName)
   },
   full: {
-    all: ["stock", "code", "sector", "size", "style", "price", "yield", "avg", "yieldDev", "inc", "nocut", "buy"],     // PER・PBR・配当性向は詳細画面で見る
-    quality: ["stock", "code", "sector", "size", "style", "price", "yield", "yieldDev", "inc", "nocut", "cagr", "payout", "roe", "buy"],
+    all: ["code", "stock", "sector", "size", "style", "price", "yield", "avg", "yieldDev", "inc", "nocut", "buy"],     // PER・PBR・配当性向は詳細画面で見る
+    quality: ["code", "stock", "sector", "size", "style", "price", "yield", "yieldDev", "inc", "nocut", "cagr", "payout", "roe", "buy"],
   },
 };
 
