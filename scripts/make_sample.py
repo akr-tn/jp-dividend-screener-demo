@@ -54,7 +54,7 @@ def main():
     tickers = json.loads((ROOT / "tickers.json").read_text())
     stocks = [build(gen(t["code"], t.get("policy", ""), today, t.get("name")), today) for t in tickers]
     out = {"generated": today.isoformat(), "sample": True, "failed": [], "stocks": stocks}
-    (ROOT / "web/data/stocks.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+    (ROOT / "public/data/stocks.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
     for s in stocks:
         m = s["metrics"]
         print(s["code"], s["name"], m["yield"], m["increase_years"], m["nocut_years"], s["signal"]["score"], s["signal"]["label"])

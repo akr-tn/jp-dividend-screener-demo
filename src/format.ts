@@ -1,0 +1,8 @@
+export const fmt = (v: number | null | undefined, digits = 2, suffix = ""): string =>
+  v == null || Number.isNaN(v) ? "-" : v.toFixed(digits) + suffix;
+
+export const yen = (v: number | null | undefined): string =>
+  v == null ? "-" : Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + "兆円" : (v / 1e8).toFixed(0) + "億円";
+
+export const price = (v: number | null | undefined): string =>
+  v == null ? "-" : v.toLocaleString("ja-JP") + "円";
