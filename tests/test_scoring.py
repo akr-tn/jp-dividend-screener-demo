@@ -60,7 +60,7 @@ def test_warnings():
     assert warnings_for(GOOD) == []
     assert any("100%超" in w for w in warnings_for({"payout": 101}))
     assert any("利回り" in w for w in warnings_for({"yield": 9.0}))
-    assert any("赤字" in w for w in warnings_for({"latest_loss": True}))
+    assert any("純利益がマイナス" in w for w in warnings_for({"latest_loss": True}))
     assert any("減配" in w for w in warnings_for({"nocut_years": 1, "annual_years": 6}))
     assert warnings_for({"nocut_years": 1, "annual_years": 2}) == []  # 履歴が短ければ判定しない
 
