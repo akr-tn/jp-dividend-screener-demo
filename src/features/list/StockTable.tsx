@@ -1,5 +1,5 @@
 import type { Stock } from "../../types";
-import { inBuyZone, isStalePrice, type SortKey } from "../../lib/stocks";
+import { inBuyZone, isHighDev, isStalePrice, type SortKey } from "../../lib/stocks";
 import { fmt, md, price } from "../../lib/format";
 
 const columns: { key: SortKey; label: string; numeric?: boolean }[] = [
@@ -12,6 +12,7 @@ const columns: { key: SortKey; label: string; numeric?: boolean }[] = [
   { key: "price", label: "株価", numeric: true },
   { key: "yield", label: "利回り", numeric: true },
   { key: "avg", label: "平均利回り", numeric: true },
+  { key: "yieldDev", label: "利回り偏差値", numeric: true },
   { key: "buyYield", label: "買い時利回り", numeric: true },
   { key: "toBuy", label: "買い時株価", numeric: true },
   { key: "inc", label: "連続増配", numeric: true },
@@ -69,6 +70,7 @@ export default function StockTable({ rows, priceDate, favs, onSort, onToggleFav,
                 </td>
                 <td className={"n" + (inBuyZone(s) ? " in-zone" : "")}><b>{fmt(m.yield, 2, "%")}</b></td>
                 <td className="n">{fmt(m.yield_avg, 2, "%")}</td>
+                <td className={"n" + (isHighDev(s) ? " in-zone" : "")} title="過去の月末利回りの平均を50とした偏差値(60以上は平均より1標準偏差以上高い)">{fmt(m.yield_dev, 0)}</td>
                 <td className="n">{fmt(m.buy_yield, 2, "%")}</td>
                 <td className="n">
                   {m.buy_price == null ? "-" : price(m.buy_price)}

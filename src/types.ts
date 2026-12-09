@@ -11,6 +11,8 @@ export interface Metrics {
   /** 平均・パーセンタイル・買い時ラインの実際の対象年数(最大10。上場が浅い銘柄は短い) */
   yield_years: number | null;
   yield_percentile: number | null;
+  /** 現在の利回りの偏差値(50=過去平均、高いほど過去より高利回り=割安寄り)。履歴24ヶ月未満ならnull。表示用で採点には使わない */
+  yield_dev: number | null;
   /** 利回りの位置を3年・5年の期間で見たパーセンタイル(0〜100、高いほど割安)。履歴不足ならnull */
   yield_pct_3y: number | null;
   yield_pct_5y: number | null;

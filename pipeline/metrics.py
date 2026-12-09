@@ -192,6 +192,18 @@ def vs_history(current, hist, min_points=MIN_HIST_POINTS):
     return (round(current / med, 3), round(med, 2), len(hist)) if med else (None, None, len(hist))
 
 
+def deviation_score(values, x, min_points=24):
+    """偏差値(50 + 10 × (x − 平均) ÷ 標準偏差)。点数が足りない、またはばらつきがなければ None。
+
+    利回りでは高いほど過去より割安寄り(50=平均、60=平均より1標準偏差高い)。分布の偏りは考慮しない目安。
+    """
+    if x is None or len(values) < min_points:
+        return None
+    mean = sum(values) / len(values)
+    sd = (sum((v - mean) ** 2 for v in values) / len(values)) ** 0.5
+    return round(50 + 10 * (x - mean) / sd, 1) if sd > 0 else None
+
+
 def window_percentile(values, months, cur, min_points=24):
     """直近 months ヶ月分の月末利回りの中での位置(0〜100)。点数が足りなければ None。"""
     w = values[-months:]
@@ -245,6 +257,8 @@ def build(raw, today=None):
         "yield_avg": round(sum(yv) / len(yv), 3) if yv else None,
         "yield_years": min(YIELD_YEARS, round(len(yv) / 12, 1)) if yv else None,   # 平均・パーセンタイル・買い時ラインの実際の対象年数
         "yield_percentile": percentile(yv, cur_yield) if cur_yield is not None else None,
+        # 現在の利回りが、過去(最大10年)の月末利回りの平均から標準偏差いくつ分離れているかを偏差値で(表示用。採点には使わない)
+        "yield_dev": deviation_score(yv, cur_yield),
         # 利回りの位置を3年・5年でも見る(期間の取り方による偏りを減らす)
         "yield_pct_3y": window_percentile(yv, 36, cur_yield),
         "yield_pct_5y": window_percentile(yv, 60, cur_yield),

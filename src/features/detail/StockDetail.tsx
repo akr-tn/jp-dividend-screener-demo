@@ -35,6 +35,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
       <div className="grid" style={{ margin: "12px 0" }}>
         <Kpi label={`株価(${md(m.price_date)}時点)`}>{price(m.price)}</Kpi>
         <Kpi label="配当利回り">{fmt(m.yield, 2, "%")}</Kpi>
+        <Kpi label="利回り偏差値">{m.yield_dev == null ? "-" : `${fmt(m.yield_dev, 0)}(50=過去平均)`}</Kpi>
         <Kpi label="買い時利回り">{fmt(m.buy_yield, 2, "%")}</Kpi>
         <Kpi label="買い時株価">{m.buy_price == null ? "-" : price(m.buy_price)}</Kpi>
         <Kpi label="年間配当(直近12ヶ月)">{fmt(m.ttm_dividend, 1, "円")}</Kpi>
