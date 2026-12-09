@@ -1,7 +1,7 @@
 :root{--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--mut:#6b7585;--line:#e3e6eb;--acc:#2563eb;--good:#15803d;--warn:#b45309;--bad:#b91c1c}
 @media(prefers-color-scheme:dark){:root{--bg:#12161d;--card:#1b212b;--fg:#e6e9ef;--mut:#9aa4b4;--line:#2b3340;--acc:#6ea0ff;--good:#4ade80;--warn:#fbbf24;--bad:#f87171}}
 *{box-sizing:border-box}
-.page{--page:1100px;--gutter:16px}.page.list{--page:1500px}   /* 一覧は、広い画面で列を増やすので、幅を広げる */
+.page{--page:1100px;--gutter:16px}.page.list{--page:1500px}.page.list.legacy{--page:1840px}   /* 従来の表は、列が多いので、さらに広げる */   /* 一覧は、広い画面で列を増やすので、幅を広げる */
 /* 見出し・帯・本文・フッターの左端を、本文の幅にそろえる */
 .page>header,.page>#banner{padding-left:max(var(--gutter),calc((100% - var(--page))/2 + var(--gutter)));padding-right:max(var(--gutter),calc((100% - var(--page))/2 + var(--gutter)))}
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
@@ -62,6 +62,13 @@ footer{max-width:var(--page);margin:0 auto;padding:8px 16px 32px;color:var(--mut
 .tabs .layout-toggle button{padding:3px 10px;font-size:13px;margin:0;border:0;border-radius:0}
 .tabs .layout-toggle button.on{background:var(--acc);color:#fff;font-weight:600}
 .who{display:flex;align-items:flex-start;gap:6px}.who .star{line-height:1.5}
+.who-text{min-width:0;flex:1}
+.name-line{display:flex;align-items:center;gap:6px;min-width:0}
+.name-text{min-width:0;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* 長い銘柄名は省略し、行の高さをそろえる(全体の名前は、マウスを重ねると見える) */
+.name-line .q-badge{flex:none;margin-left:0}
+table.full .name-text{max-width:165px}   /* くわしく表示は列が多いので、銘柄名の幅を抑えて、横スクロールを避ける */
+/* 行の高さを一定にする(2段のセルがある行と、ない行で、高さが変わらないように) */
+tbody td{height:62px}
 .nw{white-space:nowrap}
 .more-toggle{border:0;background:none;color:var(--acc);cursor:pointer;font-size:13px;padding:2px 4px}
 .stock-cell{white-space:normal;min-width:150px}
@@ -86,7 +93,11 @@ table.simple td.n,table.simple th.n{white-space:nowrap}
   .toolbar input[type=search]{min-width:140px}
   table.simple{font-size:13px}
   table.simple .stock-cell{min-width:0}
-  table.simple .q-badge{margin-left:4px}
+  table.simple .name-line{align-items:flex-start;flex-wrap:wrap;gap:2px 4px}
+  .name-text{max-width:none;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}
+  .sector-part{display:none}
+  tbody td{height:86px}
+  table.simple.quality tbody td{height:118px}   /* 増配・非減配の行が増える分 */
   .tabs button{padding:8px 10px}
 }
 @media(max-width:420px){

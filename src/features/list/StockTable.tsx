@@ -15,7 +15,7 @@ export default function StockTable({ rows, view, layout, priceDate, favs, onSort
   const ctx: Ctx = { priceDate, favs, onToggleFav, streakInName: layout === "simple" && view === "quality", showBuyLevel: layout === "simple" };
   return (
     <div className="table-wrap">
-      <table className={layout}>
+      <table className={`${layout} ${view}`}>
         <thead>
           <tr>
             {keys.map((k) => {
