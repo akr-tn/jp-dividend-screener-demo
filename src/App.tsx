@@ -15,7 +15,7 @@ export default function App() {
   const priceDate = data ? latestPriceDate(data.stocks) : null;
 
   return (
-    <>
+    <div className={"page " + (stock ? "detail" : "list")}>
       <header>
         <h1>JP Dividend Screener (Demo)</h1>
         <span id="meta">
@@ -40,6 +40,6 @@ export default function App() {
       <footer>
         データは Yahoo Finance(yfinance)由来で、遅延・誤りを含む場合があります。配当方針は手動管理です。買い時スコアは機械的な目安であり投資助言ではありません。投資は自己責任で。
       </footer>
-    </>
+    </div>
   );
 }

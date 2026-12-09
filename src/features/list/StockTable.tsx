@@ -1,6 +1,6 @@
 import type { Stock } from "../../types";
 import type { SortKey } from "../../lib/stocks";
-import { columnFor, VIEW_COLUMNS, type Ctx, type Layout, type View } from "./columns";
+import { columnFor, VIEW_COLUMNS, WIDE_ONLY, type Ctx, type Layout, type View } from "./columns";
 
 interface Props extends Ctx {
   rows: Stock[];
@@ -20,8 +20,9 @@ export default function StockTable({ rows, view, layout, priceDate, favs, onSort
           <tr>
             {keys.map((k) => {
               const c = columnFor(k);
+              const wide = layout === "simple" && WIDE_ONLY.has(k);
               return (
-                <th key={k} className={[c.numeric ? "n" : "", k === "stock" ? "stock-cell" : ""].filter(Boolean).join(" ") || undefined} title={c.title} onClick={() => onSort(k)}>
+                <th key={k} className={[c.numeric ? "n" : "", k === "stock" ? "stock-cell" : "", wide ? "wide-only" : ""].filter(Boolean).join(" ") || undefined} title={c.title} onClick={() => onSort(k)}>
                   {c.label}
                   {c.sub?.(ctx)}
                 </th>
@@ -35,7 +36,7 @@ export default function StockTable({ rows, view, layout, priceDate, favs, onSort
             <tr key={s.code} onClick={() => onOpen(s.code)}>
               {keys.map((k) => {
                 const c = columnFor(k);
-                const cls = [c.numeric ? "n" : "", c.cls?.(s) ?? ""].filter(Boolean).join(" ");
+                const cls = [c.numeric ? "n" : "", c.cls?.(s) ?? "", layout === "simple" && WIDE_ONLY.has(k) ? "wide-only" : ""].filter(Boolean).join(" ");
                 return <td key={k} className={cls || undefined} title={c.title}>{c.render(s, ctx)}</td>;
               })}
             </tr>
