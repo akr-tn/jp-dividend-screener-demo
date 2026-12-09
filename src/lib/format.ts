@@ -8,3 +8,6 @@ export const price = (v: number | null | undefined): string =>
   v == null ? "-" : v.toLocaleString("ja-JP") + "円";
 
 export const oku = (v: number | null | undefined): string => (v == null ? "-" : (v / 1e8).toFixed(2) + "億円");
+
+/** "2026-12-08" -> "12/08" */
+export const md = (iso: string | null | undefined): string => (iso ? iso.slice(5).replace("-", "/") : "-");

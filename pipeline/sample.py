@@ -19,7 +19,7 @@ SECTORS = {"8058": "商社", "8031": "商社", "8001": "商社", "9433": "通信
 
 def gen(code, policy, today, name=None):
     rnd = random.Random(int(code))
-    px, start = rnd.uniform(1200, 4500), today - timedelta(days=6 * 365)
+    px, start = rnd.uniform(1200, 4500), today - timedelta(days=11 * 365)
     prices, d, p = [], start, px
     while d <= today:
         if d.weekday() < 5:
@@ -28,7 +28,7 @@ def gen(code, policy, today, name=None):
         d += timedelta(days=1)
     base = prices[-1][1] * rnd.uniform(0.030, 0.045) / 1.0
     mode = rnd.choice(["grow", "grow", "flat", "cut"])
-    divs, yr = [], today.year - 8
+    divs, yr = [], today.year - 12
     amt = base * 0.55
     while yr <= today.year:
         amt *= {"grow": rnd.uniform(1.03, 1.12), "flat": 1.0, "cut": rnd.choice([0.7, 1.05, 1.05])}[mode]

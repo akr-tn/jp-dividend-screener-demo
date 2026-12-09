@@ -2,7 +2,7 @@ import type { Stock } from "../types";
 
 export type SortKey =
   | "fav" | "code" | "name" | "sector" | "price" | "yield" | "avg"
-  | "inc" | "nocut" | "payout" | "per" | "pbr" | "score";
+  | "buyYield" | "toBuy" | "inc" | "nocut" | "payout" | "per" | "pbr" | "score";
 export type SortDir = 1 | -1;
 
 export interface Filters {
@@ -23,7 +23,9 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
   sector: (s) => s.sector,
   price: (s) => s.metrics.price,
   yield: (s) => s.metrics.yield,
-  avg: (s) => s.metrics.yield_avg5,
+  avg: (s) => s.metrics.yield_avg,
+  buyYield: (s) => s.metrics.buy_yield,
+  toBuy: (s) => s.metrics.to_buy_pct,
   inc: (s) => s.metrics.increase_years,
   nocut: (s) => s.metrics.nocut_years,
   payout: (s) => s.metrics.payout,
@@ -32,8 +34,12 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
   score: (s) => s.signal.score,
 };
 
-/** 文字列の列は昇順、数値の列は降順を初期の並び順にする */
-export const defaultDir = (key: SortKey): SortDir => (key === "code" || key === "name" || key === "sector" ? 1 : -1);
+/** 文字列の列と「買い時まで」(小さい=買い時に近い)は昇順、それ以外の数値の列は降順を初期の並び順にする */
+export const defaultDir = (key: SortKey): SortDir =>
+  key === "code" || key === "name" || key === "sector" || key === "toBuy" ? 1 : -1;
+
+/** 現在の利回りが買い時利回り以上(=買い時圏)か */
+export const inBuyZone = (s: Stock): boolean => (s.metrics.to_buy_pct ?? 1) <= 0;
 
 export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<string>): Stock[] {
   const needle = f.query.trim().toLowerCase();
@@ -57,3 +63,17 @@ export function sortStocks(stocks: Stock[], key: SortKey, dir: SortDir, favs: Re
     return (x > y ? 1 : x < y ? -1 : 0) * dir;
   });
 }
+
+/** 全銘柄の中で最も新しい株価の日付(YYYY-MM-DD)。なければ null */
+export function latestPriceDate(stocks: Stock[]): string | null {
+  let latest: string | null = null;
+  for (const s of stocks) {
+    const d = s.metrics.price_date;
+    if (d && (latest === null || d > latest)) latest = d;
+  }
+  return latest;
+}
+
+/** 最新の日付より古い株価か(取引停止・取得の遅れなど)。表示で注意を促す */
+export const isStalePrice = (s: Stock, latest: string | null): boolean =>
+  latest !== null && s.metrics.price_date != null && s.metrics.price_date < latest;

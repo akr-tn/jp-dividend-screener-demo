@@ -1,14 +1,14 @@
 from pipeline.scoring import WARNING_CAP, buy_signal, label_for, warnings_for
 
 GOOD = {
-    "yield_percentile": 90, "yield_avg5": 3.0, "per": 10, "pbr": 0.9, "nocut_years": 12, "payout": 40,
+    "yield_percentile": 90, "yield_avg": 3.0, "yield_years": 10.0, "per": 10, "pbr": 0.9, "nocut_years": 12, "payout": 40,
     "earnings_stable": True, "increase_years": 6, "dividend_cagr": 8, "revenue_growth": 6, "earnings_growth": 12,
     "roe": 12, "op_margin": 12, "ma200_dev": -8, "pos52": 20, "yield": 4.0, "annual_years": 8,
     "per_vs_sector": 0.7, "pbr_vs_sector": 0.7, "debt_to_equity": 30, "current_ratio": 2.0,
     "fcf_coverage": 2.5, "volatility": 15, "avg_turnover": 5e8,
 }
 BAD = {
-    "yield_percentile": 5, "yield_avg5": 3.0, "per": 40, "pbr": 4, "nocut_years": 0, "payout": 120,
+    "yield_percentile": 5, "yield_avg": 3.0, "yield_years": 10.0, "per": 40, "pbr": 4, "nocut_years": 0, "payout": 120,
     "earnings_stable": False, "increase_years": 0, "dividend_cagr": -5, "revenue_growth": -8, "earnings_growth": -20,
     "roe": 2, "op_margin": 1, "ma200_dev": 30, "pos52": 95, "yield": 2.0, "annual_years": 8,
     "per_vs_sector": 1.8, "pbr_vs_sector": 2.0, "debt_to_equity": 400, "current_ratio": 0.5,
@@ -87,3 +87,10 @@ def test_sector_relative_rule():
 def test_illiquid_warning():
     assert any("売買代金" in w for w in warnings_for({"avg_turnover": 5e6}))
     assert warnings_for({"avg_turnover": 5e7}) == []
+
+
+def test_yield_reason_states_actual_span():
+    long_ = buy_signal({**GOOD, "yield_years": 10.0})
+    short = buy_signal({**GOOD, "yield_years": 6.5})
+    assert any("過去10年の上位" in r["text"] for r in long_["reasons"])
+    assert any("過去6.5年の上位" in r["text"] for r in short["reasons"])   # 履歴が短い銘柄は実際の期間を表示

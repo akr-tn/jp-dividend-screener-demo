@@ -38,6 +38,28 @@ def test_yield_history_monthly():
     assert ys and all(abs(v - 4.0) < 1e-9 for _, v in ys)
 
 
+def test_yield_history_covers_ten_years():
+    from pipeline.metrics import YIELD_YEARS
+    prices = [(f"{y}-{m:02d}-15", 1000.0) for y in range(2014, 2027) for m in range(1, 13) if (y, m) <= (2026, 6)]
+    dv = divs(*[(y, m, 15.0) for y in range(2014, 2027) for m in (3, 9) if (y, m) <= (2026, 6)])
+    ys = yield_history(prices, dv)
+    assert YIELD_YEARS == 10
+    assert 118 <= len(ys) <= 122            # 約10年分の月末
+    assert ys[0][0] < "2016-09-01"
+
+
+def test_build_reports_span_and_keeps_chart_short():
+    prices = [(f"{y}-{m:02d}-{d:02d}", 1000.0) for y in range(2015, 2027) for m in range(1, 13) for d in (5, 25)
+              if (y, m) <= (2026, 6)]
+    dv = divs(*[(y, mth, 15) for y in range(2014, 2027) for mth in (3, 9) if (y, mth) <= (2026, 6)])
+    s = build({"code": "0000", "name": "t", "prices": prices, "dividends": dv,
+               "fundamentals": {}, "financials": []}, today=TODAY)
+    assert 9 <= s["metrics"]["yield_years"] <= 10
+    assert s["metrics"]["yield_avg"] is not None
+    assert s["yield_history"][0][0] < "2017-01-01"                 # 利回り推移は約10年
+    assert s["price_history"][0][0] >= "2020-06-01"                # 株価チャートは直近6年だけ
+
+
 def test_build_end_to_end():
     prices = [(f"{y}-{m:02d}-{day:02d}", 1000.0) for y in range(2021, 2027)
               for m in range(1, 13) for day in (5, 25) if (y, m) <= (2026, 6)]
@@ -45,6 +67,7 @@ def test_build_end_to_end():
     raw = {"code": "0000", "name": "t", "prices": prices, "dividends": dv,
            "fundamentals": {"per": 10, "pbr": 1.0, "payout": 40}, "financials": []}
     s = build(raw, today=TODAY)
+    assert s["metrics"]["price_date"] == prices[-1][0] == "2026-06-25"   # 株価の時点=最後の価格の日付
     assert s["metrics"]["increase_years"] >= 4
     assert s["metrics"]["yield"] is not None and s["metrics"]["yield"] > 0
     assert 0 <= s["signal"]["score"] <= 100
@@ -83,3 +106,29 @@ def test_fcf_coverage():
     assert fcf_coverage(-1e9, 20, 1e8) == -0.5
     assert fcf_coverage(None, 20, 1e8) is None
     assert fcf_coverage(1e9, 0, 1e8) is None
+
+
+def test_quantile():
+    from pipeline.metrics import quantile
+    assert quantile([], 0.7) is None
+    assert quantile([5], 0.7) == 5
+    assert quantile([1, 2, 3, 4, 5], 0.5) == 3
+    assert abs(quantile([1, 2, 3, 4, 5], 0.7) - 3.8) < 1e-9   # 位置 0.7*(5-1)=2.8 → 3 と 4 の間
+
+
+def test_buy_line():
+    from pipeline.metrics import buy_line
+    ys = [2.0 + i * 0.1 for i in range(60)]   # 2.0〜7.9%。上位30%ラインは約 6.1%
+    y, target, to_buy = buy_line(ys, ttm_dividend=60.0, price=1000.0)
+    assert abs(y - 6.13) < 0.01
+    assert target == round(60.0 / (y / 100), 1)
+    assert to_buy == round((1 - target / 1000.0) * 100, 1) and to_buy > 0   # 株価が目標より高い=まだ下がる必要あり
+    # 株価が目標を下回っていれば 0 以下(買い時圏)
+    assert buy_line(ys, 60.0, 800.0)[2] <= 0
+
+
+def test_buy_line_needs_enough_history_and_dividend():
+    from pipeline.metrics import buy_line
+    assert buy_line([3.0] * 23, 30.0, 1000.0) == (None, None, None)   # 24ヶ月未満
+    assert buy_line([3.0] * 60, 0, 1000.0) == (None, None, None)      # 配当なし
+    assert buy_line([3.0] * 60, 30.0, None) == (None, None, None)

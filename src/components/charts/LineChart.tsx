@@ -1,17 +1,27 @@
 import type { Point } from "../../types";
 import { H, PAD as P, W } from "./layout";
 
+export interface RefLine {
+  value: number;
+  label: string;
+  /** CSS変数など。省略時は --warn */
+  color?: string;
+  /** ラベルを左寄せにする(複数の線のラベルが重ならないように) */
+  left?: boolean;
+}
+
 interface Props {
   points: Point[];
-  /** 平均線(任意) */
-  avg?: number | null;
+  /** 基準線(平均・買い時ラインなど、任意) */
+  lines?: RefLine[];
   unit?: string;
 }
 
-export default function LineChart({ points, avg, unit = "" }: Props) {
+export default function LineChart({ points, lines = [], unit = "" }: Props) {
   if (!points.length) return <span className="sub">データなし</span>;
   const ys = points.map((p) => p[1]);
-  let lo = Math.min(...ys, avg ?? Infinity), hi = Math.max(...ys, avg ?? -Infinity);
+  const ref = lines.map((l) => l.value);
+  let lo = Math.min(...ys, ...ref), hi = Math.max(...ys, ...ref);
   const pad = (hi - lo) * 0.08 || 1;
   lo -= pad; hi += pad;
   const t0 = +new Date(points[0][0]);
@@ -44,12 +54,16 @@ export default function LineChart({ points, avg, unit = "" }: Props) {
         );
       })}
       {years.map((t) => <text key={t.y} x={t.x} y={H - 5}>{t.y}</text>)}
-      {avg != null && (
-        <g>
-          <line x1={P.l} x2={W - P.r} y1={Y(avg)} y2={Y(avg)} stroke="var(--warn)" strokeDasharray="4 3" />
-          <text x={W - P.r} y={Y(avg) - 3} textAnchor="end" style={{ fill: "var(--warn)" }}>平均 {avg.toFixed(2)}{unit}</text>
-        </g>
-      )}
+      {lines.map((l) => {
+        const color = l.color ?? "var(--warn)";
+        return (
+          <g key={l.label}>
+            <line x1={P.l} x2={W - P.r} y1={Y(l.value)} y2={Y(l.value)} stroke={color} strokeDasharray="4 3" />
+            <text x={l.left ? P.l + 4 : W - P.r} y={Y(l.value) - 3} textAnchor={l.left ? "start" : "end"}
+              style={{ fill: color }}>{l.label} {l.value.toFixed(2)}{unit}</text>
+          </g>
+        );
+      })}
       <path d={path} fill="none" stroke="var(--acc)" strokeWidth={1.8} />
     </svg>
   );

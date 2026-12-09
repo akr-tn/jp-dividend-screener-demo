@@ -46,7 +46,9 @@ def _yield_percentile(m) -> Optional[Rule]:
     if pct is None:
         return None
     pts = _tier(pct, [(70, 12), (50, 8), (30, 4)])
-    return Rule(VALUATION, 12, pts, pct >= 50, f"利回りは過去5年の上位{100 - pct}%水準(平均 {m['yield_avg5']:.2f}%)")
+    years = m.get("yield_years")
+    span = f"過去{years:g}年" if years else "過去"
+    return Rule(VALUATION, 12, pts, pct >= 50, f"利回りは{span}の上位{100 - pct}%水準(平均 {m['yield_avg']:.2f}%)")
 
 
 def _per(m) -> Optional[Rule]:

@@ -5,10 +5,11 @@ import { describe, expect, it } from "vitest";
 const data = JSON.parse(readFileSync("public/data/stocks.json", "utf-8"));
 
 const METRIC_KEYS = [
-  "price", "yield", "ttm_dividend", "yield_avg5", "yield_percentile", "increase_years", "nocut_years",
+  "price", "price_date", "yield", "ttm_dividend", "yield_avg", "yield_years", "yield_percentile", "increase_years", "nocut_years",
   "ma200_dev", "per", "pbr", "roe", "payout", "eps", "op_margin", "revenue_growth", "earnings_growth", "market_cap",
   "dividend_cagr", "annual_years", "earnings_stable", "latest_loss",
   "debt_to_equity", "current_ratio", "fcf", "fcf_coverage", "volatility", "avg_turnover", "per_vs_sector", "pbr_vs_sector",
+  "buy_yield", "buy_price", "to_buy_pct",
 ];
 
 describe("public/data/stocks.json", () => {

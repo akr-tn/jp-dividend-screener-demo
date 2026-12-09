@@ -1,6 +1,7 @@
 import { useDataset } from "./hooks/useDataset";
 import { useFavorites } from "./hooks/useFavorites";
 import { useHashRoute } from "./hooks/useHashRoute";
+import { latestPriceDate } from "./lib/stocks";
 import StockList from "./features/list/StockList";
 import StockDetail from "./features/detail/StockDetail";
 
@@ -9,13 +10,14 @@ export default function App() {
   const [code, go] = useHashRoute();
   const [favs, toggleFav] = useFavorites();
   const stock = data?.stocks.find((s) => s.code === code);
+  const priceDate = data ? latestPriceDate(data.stocks) : null;
 
   return (
     <>
       <header>
         <h1>JP Dividend Screener (Demo)</h1>
         <span id="meta">
-          {error ?? (data ? `更新: ${data.generated} / ${data.stocks.length}銘柄` : "読み込み中…")}
+          {error ?? (data ? `更新: ${data.generated} / 株価: ${priceDate ?? "-"} 時点 / ${data.stocks.length}銘柄` : "読み込み中…")}
         </span>
       </header>
       {data?.sample && (
@@ -26,7 +28,7 @@ export default function App() {
       <main>
         {data && (stock
           ? <StockDetail stock={stock} onBack={() => go("")} />
-          : <StockList stocks={data.stocks} favs={favs} onToggleFav={toggleFav} onOpen={go} />)}
+          : <StockList stocks={data.stocks} priceDate={priceDate} favs={favs} onToggleFav={toggleFav} onOpen={go} />)}
       </main>
       <footer>
         データは Yahoo Finance(yfinance)由来で、遅延・誤りを含む場合があります。配当方針は手動管理です。買い時スコアは機械的な目安であり投資助言ではありません。投資は自己責任で。
