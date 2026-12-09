@@ -69,6 +69,10 @@ def legacy_diff(rows, qcfg):
                 why.append(f"配当性向{m['payout']}%")
             if m["roe"] is not None and m["roe"] < c["min_roe"]:
                 why.append(f"ROE{m['roe']}%")
+            if m["market_cap"] is not None and m["market_cap"] < c["min_market_cap_oku"] * 1e8:
+                why.append(f"時価総額{m['market_cap'] / 1e8:.0f}億円")
+            if rec["raw"].get("avg_turnover") is not None and rec["raw"]["avg_turnover"] < c["min_turnover_man"] * 1e4:
+                why.append(f"売買代金{rec['raw']['avg_turnover'] / 1e6:.0f}百万円")
             removed.append(f"{rec['raw']['code']} {str(s['name'])[:10]}({', '.join(why)})")
     print(f"\n--- 旧基準との差 ---\n新しく優良: {len(added)}銘柄")
     for a in added:
@@ -114,7 +118,8 @@ def summary(cache, qcfg):
     c = quality_criteria(qcfg)
     print(f"\n全 {len(rows)} 銘柄(うちウォッチ {sum(1 for r, _ in rows if r['tk'].get('watch'))})")
     print(f"優良 {len(q)} 銘柄(ウォッチ {sum(1 for r, _ in q if r['tk'].get('watch'))} / 自動選定 {sum(1 for r, _ in q if not r['tk'].get('watch'))})"
-          f"  基準: 非減配{c['min_nocut_years']}年以上・連続増配{c['min_increase_years']}年以上・配当性向{c['max_payout']}%以下・ROE{c['min_roe']}%以上・警告なし")
+          f"  基準: 非減配{c['min_nocut_years']}年以上・連続増配{c['min_increase_years']}年以上・配当性向{c['max_payout']}%以下・ROE{c['min_roe']}%以上"
+          f"・時価総額{c['min_market_cap_oku']:.0f}億円以上・売買代金{c['min_turnover_man']:.0f}万円以上・警告なし")
 
     def line(rec, s):
         m, sg = s["metrics"], s["signal"]

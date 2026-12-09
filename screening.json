@@ -11,6 +11,8 @@
     "min_increase_years": 3,
     "max_payout": 75,
     "min_roe": 5,
+    "min_market_cap_oku": 300,
+    "min_turnover_man": 5000,
     "max_stocks": 150
   },
   "markets": ["プライム", "スタンダード", "グロース"]

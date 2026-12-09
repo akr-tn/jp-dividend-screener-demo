@@ -35,6 +35,13 @@ describe("filterStocks", () => {
     expect(filterStocks([A, B, C], { ...defaultFilters, minNocut: 5 }, none)).toEqual([A]);
     expect(filterStocks([A, B, C], { ...defaultFilters, onlyBuy: true }, none)).toEqual([A]);
   });
+  it("最低時価総額(億円)。時価総額が不明な銘柄は、指定すると除く", () => {
+    const withCap = (st: Stock, cap: number | null): Stock => ({ ...st, metrics: { ...st.metrics, market_cap: cap } });
+    const big = withCap(A, 5e11), mid = withCap(B, 3e10), unknown = withCap(C, null);
+    expect(filterStocks([big, mid, unknown], { ...defaultFilters, minCap: 300 }, none)).toEqual([big, mid]);   // 300億円以上(ちょうどは含む)
+    expect(filterStocks([big, mid, unknown], { ...defaultFilters, minCap: 1000 }, none)).toEqual([big]);
+    expect(filterStocks([big, mid, unknown], defaultFilters, none)).toHaveLength(3);                         // 0なら絞らない
+  });
   it("お気に入りのみ", () => {
     expect(filterStocks([A, B, C], { ...defaultFilters, onlyFav: true }, new Set(["2222"]))).toEqual([B]);
   });

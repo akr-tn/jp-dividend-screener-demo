@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Stock } from "../../types";
-import { fmt, md, oku, price } from "../../lib/format";
+import { fmt, md, oku, price, yen } from "../../lib/format";
 import type { RefLine } from "../../components/charts/LineChart";
 import BarChart from "../../components/charts/BarChart";
 import LineChart from "../../components/charts/LineChart";
@@ -53,6 +53,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
         <Kpi label="流動比率">{fmt(m.current_ratio, 2)}</Kpi>
         <Kpi label="FCFの配当カバー">{fmt(m.fcf_coverage, 1, "倍")}</Kpi>
         <Kpi label="株価の変動(年率)">{fmt(m.volatility, 0, "%")}</Kpi>
+        <Kpi label="時価総額">{yen(m.market_cap)}</Kpi>
         <Kpi label="1日平均売買代金">{oku(m.avg_turnover)}</Kpi>
         <Kpi label="PER(自己履歴比)">{m.per_vs_self == null ? "-" : `${fmt(m.per_vs_self, 2, "倍")}(過去中央値 ${fmt(m.per_median, 1)})`}</Kpi>
         <Kpi label="PBR(自己履歴比)">{m.pbr_vs_self == null ? "-" : `${fmt(m.pbr_vs_self, 2, "倍")}(過去中央値 ${fmt(m.pbr_median, 2)})`}</Kpi>

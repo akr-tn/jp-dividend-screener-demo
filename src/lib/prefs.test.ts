@@ -9,11 +9,11 @@ describe("normalizePrefs", () => {
   it("keeps valid saved values", () => {
     const saved = {
       view: "quality", sortKey: "yield", sortDir: 1,
-      filters: { query: "ト", minYield: 3.5, minNocut: 10, onlyBuy: true, onlyFav: false, onlyQuality: true, size: "大型", style: "景気敏感" },
+      filters: { query: "ト", minYield: 3.5, minNocut: 10, minCap: 300, onlyBuy: true, onlyFav: false, onlyQuality: true, size: "大型", style: "景気敏感" },
     };
     const p = normalizePrefs(saved, fallback, isKey);
     expect(p).toMatchObject({ view: "quality", sortKey: "yield", sortDir: 1 });
-    expect(p.filters).toMatchObject({ query: "ト", minYield: 3.5, minNocut: 10, onlyBuy: true, size: "大型", style: "景気敏感" });
+    expect(p.filters).toMatchObject({ query: "ト", minYield: 3.5, minNocut: 10, minCap: 300, onlyBuy: true, size: "大型", style: "景気敏感" });
     expect(p.filters.onlyQuality).toBe(false);          // 優良タブかどうかは view から決まる
   });
 

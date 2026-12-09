@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Stock } from "../../types";
 import { inBuyZone, isHighDev, isStalePrice, type SortKey } from "../../lib/stocks";
-import { fmt, md, price } from "../../lib/format";
+import { fmt, md, price, yen } from "../../lib/format";
 
 /** 一覧の表示切り替え。all=すべての銘柄、quality=優良銘柄(配当の実績を重視した列構成) */
 export type View = "all" | "quality";
@@ -86,6 +86,7 @@ const COLUMNS: Record<SortKey, Column> = {
   roe: { label: "ROE", numeric: true, render: (s) => fmt(s.metrics.roe, 1, "%") },
   per: { label: "PER", numeric: true, render: (s) => fmt(s.metrics.per, 1) },
   pbr: { label: "PBR", numeric: true, render: (s) => fmt(s.metrics.pbr, 2) },
+  cap: { label: "時価総額", numeric: true, title: "株価 × 発行済み株式数(Yahoo Finance)", render: (s) => yen(s.metrics.market_cap) },
   score: {
     label: "買い時スコア", numeric: true,
     render: (s) => (
@@ -99,9 +100,9 @@ const COLUMNS: Record<SortKey, Column> = {
 
 /** 表示ごとの列の並び。優良銘柄は、配当の実績(増配・非減配・増配率・配当性向)を前に出す */
 export const VIEW_COLUMNS: Record<View, SortKey[]> = {
-  all: ["fav", "code", "name", "sector", "size", "style", "price", "yield", "avg", "yieldDev", "buyYield", "toBuy",
+  all: ["fav", "code", "name", "sector", "size", "cap", "style", "price", "yield", "avg", "yieldDev", "buyYield", "toBuy",
     "inc", "nocut", "score"],     // PER・PBR・配当性向は詳細画面で見る(一覧は横に長くしない)
-  quality: ["fav", "code", "name", "sector", "size", "style", "price", "yield", "yieldDev", "inc", "nocut", "cagr",
+  quality: ["fav", "code", "name", "sector", "size", "cap", "style", "price", "yield", "yieldDev", "inc", "nocut", "cagr",
     "payout", "roe", "toBuy", "score"],
 };
 

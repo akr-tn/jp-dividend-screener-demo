@@ -2,13 +2,15 @@ import type { Size, Stock, Style } from "../types";
 
 export type SortKey =
   | "fav" | "code" | "name" | "sector" | "size" | "style" | "price" | "yield" | "avg" | "yieldDev" | "cagr" | "roe"
-  | "buyYield" | "toBuy" | "inc" | "nocut" | "payout" | "per" | "pbr" | "score";
+  | "buyYield" | "toBuy" | "inc" | "nocut" | "payout" | "per" | "pbr" | "cap" | "score";
 export type SortDir = 1 | -1;
 
 export interface Filters {
   query: string;
   minYield: number;
   minNocut: number;
+  /** 最低時価総額(億円) */
+  minCap: number;
   onlyBuy: boolean;
   onlyFav: boolean;
   /** 優良銘柄のみ */
@@ -18,7 +20,7 @@ export interface Filters {
   style: Style | "";
 }
 
-export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, onlyBuy: false, onlyFav: false, onlyQuality: false, size: "", style: "" };
+export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, onlyBuy: false, onlyFav: false, onlyQuality: false, size: "", style: "" };
 
 /** 並べ替え用の順序(大型→小型、ディフェンシブ→景気敏感) */
 const SIZE_ORDER: Record<Size, number> = { 大型: 0, 中型: 1, 小型: 2 };
@@ -45,6 +47,7 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
   payout: (s) => s.metrics.payout,
   per: (s) => s.metrics.per,
   pbr: (s) => s.metrics.pbr,
+  cap: (s) => s.metrics.market_cap,
   score: (s) => s.signal.score,
 };
 
@@ -65,6 +68,7 @@ export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<stri
       (!needle || (s.code + s.name).toLowerCase().includes(needle)) &&
       (s.metrics.yield ?? 0) >= f.minYield &&
       s.metrics.nocut_years >= f.minNocut &&
+      (f.minCap <= 0 || (s.metrics.market_cap ?? 0) >= f.minCap * 1e8) &&
       (!f.onlyBuy || s.signal.label === "買い時") &&
       (!f.onlyFav || favs.has(s.code)) &&
       (!f.onlyQuality || s.quality) &&
