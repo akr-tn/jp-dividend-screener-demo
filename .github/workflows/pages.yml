@@ -4,7 +4,8 @@ on:
   workflow_dispatch:
   push: {branches: [main]}
 permissions: {contents: read, pages: write, id-token: write}
-concurrency: {group: pages, cancel-in-progress: true}
+# 取得に30分以上かかるため、実行中のものは取り消さずに最後まで走らせる(後から来た実行は待ち行列に入り、最新の1つだけが残る)
+concurrency: {group: pages, cancel-in-progress: false}
 jobs:
   ci:   # テスト・型チェック・ビルドが通らなければデプロイしない
     uses: ./.github/workflows/ci.yml
