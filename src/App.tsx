@@ -13,7 +13,7 @@ export default function App() {
   return (
     <>
       <header>
-        <h1>高配当株マネージャー</h1>
+        <h1>JP Dividend Screener (Demo)</h1>
         <span id="meta">
           {error ?? (data ? `更新: ${data.generated} / ${data.stocks.length}銘柄` : "読み込み中…")}
         </span>
