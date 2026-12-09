@@ -1,0 +1,51 @@
+"""取得した生データ(Yahooの出力)の保存と読み込み。
+
+更新ジョブは、定期実行のときだけ全銘柄を取得(30分以上)し、生データを保存する。コードや設定を直しただけの
+`main` への反映では、保存済みの生データから計算し直すだけで公開できる(1〜2分)。計算前の生データを保存するので、
+指標やスコアのロジックを直しても、取得し直さずに反映できる。
+"""
+import gzip
+import json
+from datetime import date, timedelta
+from pathlib import Path
+
+# yahoo.fetch() の出力(生データ)の形を変えたら上げる。古いキャッシュは使わず、全取得に戻る
+RAW_VERSION = 1
+# これより古い生データは使わず、取得し直す(古い株価を新しいものとして出さないため)
+MAX_AGE_DAYS = 7
+
+
+def save(path: Path, records: list[dict], failed: list[str], fetched_on: date) -> bool:
+    """records: [{"tk": 候補の情報(code, watch, reason, ...), "raw": yahoo.fetch の出力}]。失敗しても処理は止めない。"""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        payload = {"version": RAW_VERSION, "fetched_on": fetched_on.isoformat(), "failed": failed, "records": records}
+        with gzip.open(path, "wt", encoding="utf-8", compresslevel=6) as f:
+            json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+        return True
+    except Exception as e:  # キャッシュは補助。保存できなくても公開は続ける
+        print(f"RAW CACHE SAVE FAILED: {e}")
+        return False
+
+
+def load(path: Path, today: date | None = None, max_age_days: int = MAX_AGE_DAYS) -> dict | None:
+    """使える生データがあれば {"fetched_on": date, "records": [...], "failed": [...]}、なければ None。
+
+    ファイルがない・壊れている・形式のバージョンが違う・古すぎる、のどれでも None(=全取得に戻る)。
+    """
+    if not path.exists():
+        return None
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            data = json.load(f)
+        if data.get("version") != RAW_VERSION:
+            print(f"RAW CACHE IGNORED: version {data.get('version')} != {RAW_VERSION}")
+            return None
+        fetched_on = date.fromisoformat(data["fetched_on"])
+        if (today or date.today()) - fetched_on > timedelta(days=max_age_days):
+            print(f"RAW CACHE IGNORED: fetched on {fetched_on}, older than {max_age_days} days")
+            return None
+        return {"fetched_on": fetched_on, "records": data["records"], "failed": list(data.get("failed", []))}
+    except Exception as e:
+        print(f"RAW CACHE IGNORED: unreadable ({e})")
+        return None

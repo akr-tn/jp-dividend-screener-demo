@@ -1,0 +1,188 @@
+import gzip
+import json
+from datetime import date, timedelta
+
+import pytest
+
+from pipeline import config, fetch, rawcache, sample
+from pipeline.metrics import build
+
+TODAY = date(2026, 12, 9)
+
+
+def rec(code, watch=True, **tk):
+    raw = sample.gen(code, "旧方針", TODAY, name="旧名称")
+    return {"tk": {"code": code, "watch": watch, **tk}, "raw": raw}
+
+
+# ---------- 保存と読み込み ----------
+def test_roundtrip_keeps_build_result_identical(tmp_path):
+    """JSONを通す(タプルがリストになる)と計算結果が変わらないこと。生データを保存して使い回す前提の確認。"""
+    p = tmp_path / "raw.json.gz"
+    r = rec("8058")
+    assert rawcache.save(p, [r], ["9999"], TODAY)
+    back = rawcache.load(p, today=TODAY)
+    assert back["fetched_on"] == TODAY and back["failed"] == ["9999"]
+    dump = lambda stock: json.dumps(stock, ensure_ascii=False, sort_keys=True)   # 出力はJSONで書き出すので、その形で比べる
+    assert dump(build(back["records"][0]["raw"], TODAY)) == dump(build(r["raw"], TODAY))
+
+
+def test_load_returns_none_when_unusable(tmp_path):
+    p = tmp_path / "raw.json.gz"
+    assert rawcache.load(p) is None                                              # ない
+    p.write_bytes(b"not gzip")
+    assert rawcache.load(p) is None                                              # 壊れている
+    with gzip.open(p, "wt") as f:
+        json.dump({"version": rawcache.RAW_VERSION + 1, "fetched_on": TODAY.isoformat(), "records": []}, f)
+    assert rawcache.load(p, today=TODAY) is None                                 # 形式のバージョンが違う
+    rawcache.save(p, [rec("8058")], [], TODAY - timedelta(days=rawcache.MAX_AGE_DAYS + 1))
+    assert rawcache.load(p, today=TODAY) is None                                 # 古すぎる
+    rawcache.save(p, [rec("8058")], [], TODAY - timedelta(days=rawcache.MAX_AGE_DAYS))
+    assert rawcache.load(p, today=TODAY) is not None                             # 期限ちょうどは使える
+
+
+def test_save_failure_does_not_raise(tmp_path):
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    assert rawcache.save(blocker / "raw.json.gz", [rec("8058")], [], TODAY) is False   # 親がファイルで作れない
+
+
+# ---------- 保存済みデータを今の tickers.json に合わせる ----------
+def test_reuse_raw_applies_watchlist_changes():
+    cache = {"fetched_on": TODAY, "failed": [], "records": [
+        rec("1111", policy="旧"), rec("2222"),                       # 2222 は tickers.json から外された
+        rec("3333", watch=False, reason="高利回り"), rec("4444", watch=False, reason="優良"),   # 4444 は新たにウォッチ入り
+    ]}
+    watch = [{"code": "1111", "name": "新名称", "policy": "新方針"}, {"code": "4444", "name": "優良株"},
+             {"code": "5555", "name": "追加銘柄"}]
+    records, missing = fetch.reuse_raw(cache, watch)
+    codes = [r["tk"]["code"] for r in records]
+    assert codes == ["1111", "4444", "3333"]                      # 外した2222は除く。ウォッチ入りした4444は二重にしない
+    assert [t["code"] for t in missing] == ["5555"] and missing[0]["watch"] is True   # 新規は取得が必要
+    assert records[0]["tk"]["policy"] == "新方針" and records[1]["tk"]["watch"] is True
+
+
+def test_with_current_meta_overrides_edited_fields_only():
+    r = rec("1111", name="新名称", policy="新方針", style="ディフェンシブ")
+    out = fetch.with_current_meta(r)
+    assert out["name"] == "新名称" and out["policy"] == "新方針" and out["style"] == "ディフェンシブ"
+    assert out["sector"] == r["raw"]["sector"] and out["prices"] == r["raw"]["prices"]   # 取得した値はそのまま
+    assert r["raw"]["policy"] == "旧方針"                          # 元のデータは変更しない
+    plain = fetch.with_current_meta({"tk": {"code": "8058"}, "raw": {**r["raw"], "name": "取得時の名称"}})
+    assert plain["name"] == "取得時の名称" and plain["style"] is None
+
+
+def test_resolve_mode():
+    assert fetch.resolve_mode("reuse") == "reuse" and fetch.resolve_mode(" REUSE ") == "reuse"
+    assert fetch.resolve_mode("refresh") == "refresh"
+    assert fetch.resolve_mode("") == "refresh" and fetch.resolve_mode("x") == "refresh"   # 手元の実行は最新を取る
+
+
+def test_set_output_writes_only_on_actions(tmp_path, monkeypatch):
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    fetch.set_output(save_cache=True)                                # 何も起きない
+    out = tmp_path / "out"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    fetch.set_output(save_cache=True)
+    assert out.read_text() == "save_cache=true\n"
+
+
+# ---------- main の流れ(ネットワークには接続しない) ----------
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DATA_PATH", tmp_path / "stocks.json")
+    monkeypatch.setattr(fetch, "RAW_PATH", tmp_path / "cache" / "raw.json.gz")
+    monkeypatch.setattr(fetch, "write_dataset", lambda *a, **k: config.write_dataset(*a, **k))
+    monkeypatch.setattr(fetch, "load_screening", lambda: {"use_mock": False, "quality": None})
+    monkeypatch.setattr(fetch.time, "sleep", lambda s: None)
+    monkeypatch.setattr(fetch, "date", type("D", (date,), {"today": staticmethod(lambda: TODAY)}))
+    monkeypatch.delenv("USE_MOCK", raising=False)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "gh_out"))
+    return tmp_path
+
+
+def fake_fetch(monkeypatch, tickers, log):
+    def fetch_raw(tk):
+        log.append(tk["code"])
+        return sample.gen(tk["code"], tk.get("policy", ""), TODAY, name=tk.get("name"))
+    monkeypatch.setattr(fetch, "candidates", lambda: [dict(t, watch=True) for t in tickers])
+    monkeypatch.setattr(fetch, "fetch_raw", fetch_raw)
+
+
+def read(env):
+    return json.loads((env / "stocks.json").read_text())
+
+
+def test_full_fetch_saves_cache_then_reuse_skips_network(env, monkeypatch):
+    tickers = [{"code": "8058", "name": "三菱商事", "policy": "方針A"}, {"code": "9433", "name": "KDDI"}]
+    log = []
+    fake_fetch(monkeypatch, tickers, log)
+    monkeypatch.setenv("FETCH_MODE", "refresh")
+    fetch.main()
+    assert log == ["8058", "9433"] and (env / "cache" / "raw.json.gz").exists()
+    assert "save_cache=true" in (env / "gh_out").read_text()
+    first = read(env)
+
+    # 2回目: 配当方針と銘柄名を編集して reuse。取得は1回もしない
+    log.clear()
+    monkeypatch.setattr(fetch, "load_tickers", lambda: [
+        {"code": "8058", "name": "三菱商事(改)", "policy": "方針B"}, {"code": "9433", "name": "KDDI", "style": "ディフェンシブ"}])
+    monkeypatch.setenv("FETCH_MODE", "reuse")
+    (env / "gh_out").write_text("")
+    fetch.main()
+    assert log == [] and "save_cache=false" in (env / "gh_out").read_text()
+    second = read(env)
+    by = {s["code"]: s for s in second["stocks"]}
+    assert by["8058"]["name"] == "三菱商事(改)" and by["8058"]["policy"] == "方針B"
+    assert by["9433"]["style"] == "ディフェンシブ"
+    assert second["generated"] == first["generated"] == TODAY.isoformat()        # 取得日のまま(今日の日付にしない)
+    assert [s["metrics"]["price"] for s in second["stocks"]] == [s["metrics"]["price"] for s in first["stocks"]]
+
+
+def test_reuse_fetches_only_newly_added_watch_tickers(env, monkeypatch):
+    log = []
+    fake_fetch(monkeypatch, [{"code": "8058"}, {"code": "9433"}], log)
+    monkeypatch.setenv("FETCH_MODE", "refresh")
+    fetch.main()
+    log.clear()
+    monkeypatch.setattr(fetch, "load_tickers", lambda: [{"code": "8058"}, {"code": "9433"}, {"code": "8031", "name": "三井物産"}])
+    monkeypatch.setenv("FETCH_MODE", "reuse")
+    (env / "gh_out").write_text("")
+    fetch.main()
+    assert log == ["8031"]                                                       # 追加した1銘柄だけ取得
+    assert "save_cache=true" in (env / "gh_out").read_text()                      # 追加分を含めて保存し直す
+    assert {s["code"] for s in read(env)["stocks"]} == {"8058", "9433", "8031"}
+
+
+def test_reuse_without_cache_falls_back_to_full_fetch(env, monkeypatch):
+    log = []
+    fake_fetch(monkeypatch, [{"code": "8058"}], log)
+    monkeypatch.setenv("FETCH_MODE", "reuse")
+    fetch.main()
+    assert log == ["8058"] and (env / "cache" / "raw.json.gz").exists()           # キャッシュがなければ全取得
+    assert "save_cache=true" in (env / "gh_out").read_text()
+
+
+def test_failed_tickers_are_remembered_and_reported(env, monkeypatch):
+    def fetch_raw(tk):
+        if tk["code"] == "9999":
+            raise RuntimeError("boom")
+        return sample.gen(tk["code"], "", TODAY)
+    monkeypatch.setattr(fetch, "candidates", lambda: [{"code": "8058", "watch": True}, {"code": "9999", "watch": True}])
+    monkeypatch.setattr(fetch, "fetch_raw", fetch_raw)
+    monkeypatch.setenv("FETCH_MODE", "refresh")
+    fetch.main()
+    assert read(env)["failed"] == ["9999"]
+    monkeypatch.setattr(fetch, "load_tickers", lambda: [{"code": "8058"}])
+    monkeypatch.setenv("FETCH_MODE", "reuse")
+    fetch.main()
+    assert read(env)["failed"] == ["9999"]                                        # 失敗の記録は引き継ぐ
+
+
+def test_no_records_exits_without_overwriting(env, monkeypatch):
+    monkeypatch.setattr(fetch, "candidates", lambda: [{"code": "9999", "watch": True}])
+    monkeypatch.setattr(fetch, "fetch_raw", lambda tk: (_ for _ in ()).throw(RuntimeError("down")))
+    monkeypatch.setenv("FETCH_MODE", "refresh")
+    with pytest.raises(SystemExit):
+        fetch.main()
+    assert not (env / "stocks.json").exists()

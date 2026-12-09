@@ -6,8 +6,8 @@ import sys
 import time
 from datetime import date
 
-from . import sample, screen
-from .config import load_screening, load_tickers, write_dataset
+from . import rawcache, sample, screen
+from .config import RAW_PATH, load_screening, load_tickers, write_dataset
 from .metrics import build
 from .relative import annotate
 from .yahoo import fetch_retry
@@ -50,6 +50,74 @@ def resolve_mock(cfg, env=None):
     return bool(cfg.get("use_mock"))
 
 
+def resolve_mode(env=None):
+    """"refresh"=全銘柄を取得し直す、"reuse"=保存済みの生データから計算し直す。環境変数 FETCH_MODE。
+
+    指定がなければ refresh(手元で実行したときは最新を取る)。更新ジョブは、定期実行と手動の再取得で refresh、
+    それ以外(main への反映)で reuse を指定する。
+    """
+    raw = (os.environ.get("FETCH_MODE", "") if env is None else env).strip().lower()
+    return "reuse" if raw == "reuse" else "refresh"
+
+
+def fetch_raw(tk):
+    return fetch_retry(tk["code"], tk.get("policy", ""), tk.get("name"), tk.get("sector"), tk.get("size"), tk.get("style"))
+
+
+def refresh_raw(tickers):
+    """全候補を取得する(ネットワーク)。(records, failed) を返す。"""
+    records, failed = [], []
+    for tk in tickers:
+        try:
+            print("fetch", tk["code"])
+            records.append({"tk": tk, "raw": fetch_raw(tk)})
+        except Exception as e:
+            print("  FAILED", e)
+            failed.append(tk["code"])
+        time.sleep(1.5)
+    return records, failed
+
+
+def reuse_raw(cache, watch):
+    """保存済みの生データを、現在の tickers.json に合わせる。(records, 取得が必要な追加銘柄)を返す。
+
+    - ウォッチ銘柄: 銘柄名・配当方針・景気区分などは今の tickers.json を使う(取得し直さない)。
+    - tickers.json から外されたウォッチ銘柄は除く。新しく足された銘柄は「取得が必要」として返す。
+    - 自動選定の銘柄は、保存時のまま(次の定期取得で入れ替わる)。ウォッチ銘柄に加わった分は、ウォッチ側を優先する。
+    """
+    by_code = {r["tk"]["code"]: r for r in cache["records"]}
+    watch_codes = {t["code"] for t in watch}
+    records, missing = [], []
+    for t in watch:
+        r = by_code.get(t["code"])
+        if r:
+            records.append({"tk": {**r["tk"], **t, "watch": True}, "raw": r["raw"]})
+        else:
+            missing.append({**t, "watch": True})
+    records += [r for r in cache["records"] if not r["tk"].get("watch") and r["tk"]["code"] not in watch_codes]
+    return records, missing
+
+
+def with_current_meta(rec):
+    """生データに、今の tickers.json の銘柄名・配当方針・業種・規模・景気区分を反映する。"""
+    tk, raw = rec["tk"], dict(rec["raw"])
+    raw["name"] = tk.get("name") or raw.get("name")
+    raw["policy"] = tk.get("policy", "")
+    raw["sector"] = tk.get("sector") or raw.get("sector")
+    raw["size"] = tk.get("size") or raw.get("size")
+    raw["style"] = tk.get("style")
+    return raw
+
+
+def set_output(**kv):
+    """GitHub Actions のステップ出力に書く(Actions 以外では何もしない)。"""
+    path = os.environ.get("GITHUB_OUTPUT")
+    if path:
+        with open(path, "a") as f:
+            for k, v in kv.items():
+                f.write(f"{k}={str(v).lower()}\n")
+
+
 def main():
     cfg = load_screening()
     if resolve_mock(cfg):
@@ -57,22 +125,32 @@ def main():
         print("MOCK MODE: skipping JPX/Yahoo fetch; using synthetic sample data")
         sample.main(mock=True)
         return
-    tickers = candidates()
     quality = cfg.get("quality")
-    stocks, failed = [], []
-    for tk in tickers:
-        try:
-            print("fetch", tk["code"])
-            stocks.append(build(fetch_retry(tk["code"], tk.get("policy", ""), tk.get("name"), tk.get("sector"),
-                                       tk.get("size"), tk.get("style")), quality=quality))
-        except Exception as e:
-            print("  FAILED", e)
-            failed.append(tk["code"])
-        time.sleep(1.5)
-    if not stocks:
+    cache = rawcache.load(RAW_PATH) if resolve_mode() == "reuse" else None
+    if cache is not None:
+        records, missing = reuse_raw(cache, load_tickers())
+        failed, fetched_on, changed = list(cache["failed"]), cache["fetched_on"], False
+        print(f"REUSE: {len(records)} stocks from raw cache of {fetched_on}"
+              + (f", fetching {len(missing)} newly added" if missing else ""))
+        if missing:
+            added, new_failed = refresh_raw(missing)
+            records += added
+            failed += new_failed
+            changed = bool(added)
+    else:
+        if resolve_mode() == "reuse":
+            print("RAW CACHE MISS: falling back to full fetch")
+        records, failed = refresh_raw(candidates())
+        fetched_on, changed = date.today(), True
+    if not records:
         sys.exit("no data fetched; keeping previous file")
+    if changed:
+        rawcache.save(RAW_PATH, records, failed, fetched_on)
+    # 計算は取得日を基準にする(保存済みの生データを後日使っても、株価の日付と窓がずれないように)
+    stocks = [build(with_current_meta(r), fetched_on, quality=quality) for r in records]
     annotate(stocks)  # 業種内の相対評価(全銘柄が揃ってから)
-    write_dataset(stocks, date.today(), sample=False, failed=failed, quality=quality)
+    write_dataset(stocks, fetched_on, sample=False, failed=failed, quality=quality)
+    set_output(save_cache=changed)
     print(f"ok {len(stocks)} stocks, failed {failed}")
 
 
