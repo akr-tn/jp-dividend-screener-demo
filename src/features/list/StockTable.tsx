@@ -1,21 +1,20 @@
 import type { Stock } from "../../types";
 import type { SortKey } from "../../lib/stocks";
-import { columnFor, VIEW_COLUMNS, WIDE_ONLY, type Ctx, type Layout, type View } from "./columns";
+import { columnFor, VIEW_COLUMNS, WIDE_ONLY, type Ctx, type Layout } from "./columns";
 
 interface Props extends Ctx {
   rows: Stock[];
-  view: View;
   layout: Layout;
   onSort: (key: SortKey) => void;
   onOpen: (code: string) => void;
 }
 
-export default function StockTable({ rows, view, layout, priceDate, favs, onSort, onToggleFav, onOpen }: Props) {
-  const keys = VIEW_COLUMNS[layout][view];
-  const ctx: Ctx = { priceDate, favs, onToggleFav, streakInName: layout === "simple" && view === "quality" };
+export default function StockTable({ rows, layout, priceDate, favs, onSort, onToggleFav, onOpen }: Props) {
+  const keys = VIEW_COLUMNS[layout];
+  const ctx: Ctx = { priceDate, favs, onToggleFav };
   return (
     <div className="table-wrap">
-      <table className={`${layout} ${view}`}>
+      <table className={layout}>
         <thead>
           <tr>
             {keys.map((k) => {
