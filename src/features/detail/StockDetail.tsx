@@ -53,6 +53,11 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
         <Kpi label="FCFの配当カバー">{fmt(m.fcf_coverage, 1, "倍")}</Kpi>
         <Kpi label="株価の変動(年率)">{fmt(m.volatility, 0, "%")}</Kpi>
         <Kpi label="1日平均売買代金">{oku(m.avg_turnover)}</Kpi>
+        <Kpi label="PER(自己履歴比)">{m.per_vs_self == null ? "-" : `${fmt(m.per_vs_self, 2, "倍")}(過去中央値 ${fmt(m.per_median, 1)})`}</Kpi>
+        <Kpi label="PBR(自己履歴比)">{m.pbr_vs_self == null ? "-" : `${fmt(m.pbr_vs_self, 2, "倍")}(過去中央値 ${fmt(m.pbr_median, 2)})`}</Kpi>
+        <Kpi label="株価位置(10年レンジ)">{m.price_pos == null ? "-" : `下から${m.price_pos}%`}</Kpi>
+        <Kpi label="高値からの下落(3年)">{fmt(m.drawdown_3y, 1, "%")}</Kpi>
+        <Kpi label="RSI(14日)">{fmt(m.rsi14, 0)}</Kpi>
         <Kpi label="PER(同業比)">{fmt(m.per_vs_sector, 2, "倍")}</Kpi>
         <Kpi label="PBR(同業比)">{fmt(m.pbr_vs_sector, 2, "倍")}</Kpi>
       </div>

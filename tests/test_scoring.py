@@ -1,4 +1,4 @@
-from pipeline.scoring import WARNING_CAP, buy_signal, label_for, warnings_for
+from pipeline.scoring import WARNING_CAP, buy_signal, label_for, valuation_gate, warnings_for
 
 GOOD = {
     "yield_percentile": 90, "yield_avg": 3.0, "yield_years": 10.0, "per": 10, "pbr": 0.9, "nocut_years": 12, "payout": 40,
@@ -6,6 +6,8 @@ GOOD = {
     "roe": 12, "op_margin": 12, "ma200_dev": -8, "pos52": 20, "yield": 4.0, "annual_years": 8,
     "per_vs_sector": 0.7, "pbr_vs_sector": 0.7, "debt_to_equity": 30, "current_ratio": 2.0,
     "fcf_coverage": 2.5, "volatility": 15, "avg_turnover": 5e8,
+    "yield_pct_3y": 90, "yield_pct_5y": 90, "per_vs_self": 0.6, "per_median": 16.0, "per_hist_n": 4,
+    "pbr_vs_self": 0.6, "pbr_median": 1.5, "pbr_hist_n": 4, "price_pos": 10, "drawdown_3y": -35, "rsi14": 25,
 }
 BAD = {
     "yield_percentile": 5, "yield_avg": 3.0, "yield_years": 10.0, "per": 40, "pbr": 4, "nocut_years": 0, "payout": 120,
@@ -13,6 +15,8 @@ BAD = {
     "roe": 2, "op_margin": 1, "ma200_dev": 30, "pos52": 95, "yield": 2.0, "annual_years": 8,
     "per_vs_sector": 1.8, "pbr_vs_sector": 2.0, "debt_to_equity": 400, "current_ratio": 0.5,
     "fcf_coverage": -1.0, "volatility": 60, "avg_turnover": 2e7,
+    "yield_pct_3y": 5, "yield_pct_5y": 5, "per_vs_self": 1.6, "per_median": 15.0, "per_hist_n": 4,
+    "pbr_vs_self": 1.5, "pbr_median": 1.2, "pbr_hist_n": 4, "price_pos": 95, "drawdown_3y": -2, "rsi14": 80,
 }
 
 
@@ -36,8 +40,9 @@ def test_worst_case_is_wait():
 
 
 def test_missing_metrics_are_excluded_not_penalised():
-    sig = buy_signal({"nocut_years": 10, "increase_years": 5})  # 取れた2ルールだけで満点
-    assert sig["score"] == 100 and len(sig["reasons"]) == 2
+    sig = buy_signal({"nocut_years": 10, "increase_years": 5})  # 取れた2ルールだけで満点(素点)
+    assert sig["raw_score"] == 100 and len(sig["reasons"]) == 2
+    assert sig["score"] == WARNING_CAP   # ただし過去比較ができない銘柄は、買い時にしない
 
 
 def test_each_reason_has_category():
@@ -92,5 +97,48 @@ def test_illiquid_warning():
 def test_yield_reason_states_actual_span():
     long_ = buy_signal({**GOOD, "yield_years": 10.0})
     short = buy_signal({**GOOD, "yield_years": 6.5})
-    assert any("過去10年の上位" in r["text"] for r in long_["reasons"])
-    assert any("過去6.5年の上位" in r["text"] for r in short["reasons"])   # 履歴が短い銘柄は実際の期間を表示
+    assert any("10年 上位" in r["text"] for r in long_["reasons"])
+    assert any("6.5年 上位" in r["text"] for r in short["reasons"])   # 履歴が短い銘柄は実際の期間を表示
+
+
+def test_valuation_has_largest_weight_and_past_comparison_rules():
+    sig = buy_signal(GOOD)
+    val = next(c for c in sig["categories"] if c["key"] == "valuation")
+    assert val["max"] == 40
+    texts = " ".join(r["text"] for r in sig["reasons"] if r["category"] == "valuation")
+    for needle in ("利回りの位置", "PERは自身の過去", "PBRは自身の過去", "株価位置"):
+        assert needle in texts
+
+
+def test_yield_position_blends_windows_and_survives_missing_windows():
+    only10 = {**GOOD, "yield_pct_3y": None, "yield_pct_5y": None}
+    assert buy_signal(only10)["raw_score"] == 100                       # 10年だけでも採点できる
+    mixed = {"yield_pct_3y": 20, "yield_pct_5y": 40, "yield_percentile": 90, "yield_avg": 3.0, "yield_years": 10.0}
+    reason = buy_signal(mixed)["reasons"][0]
+    assert "3年 上位80%" in reason["text"] and "10年 上位10%" in reason["text"] and not reason["ok"]  # 平均50 → 割安とは数えない
+
+
+def test_per_pbr_vs_self_need_enough_history():
+    assert not any("自身の過去" in r["text"] for r in buy_signal({**GOOD, "per_vs_self": None, "pbr_vs_self": None})["reasons"])
+
+
+def test_gate_needs_two_favorable_measures():
+    one = {"yield_pct_3y": 90, "yield_pct_5y": 90, "yield_percentile": 90, "per_vs_self": 1.2, "pbr_vs_self": 1.3, "price_pos": 80}
+    g = valuation_gate(one)
+    assert not g["passed"] and g["favorable"] == ["利回り"] and g["need"] == 2
+    two = {**one, "per_vs_self": 0.8}
+    assert valuation_gate(two)["passed"] and valuation_gate(two)["favorable"] == ["利回り", "PER"]
+
+
+def test_gate_with_few_measures():
+    assert valuation_gate({"yield_percentile": 80})["passed"]            # 物差しが1つなら、それが割安なら通す
+    assert not valuation_gate({"yield_percentile": 20})["passed"]
+    assert not valuation_gate({})["passed"]                               # 過去比較が1つもできなければ通さない
+
+
+def test_gate_caps_score_below_buy_even_without_warnings():
+    other_fund = {k: v for k, v in GOOD.items() if k not in ("yield_pct_3y", "yield_pct_5y", "per_vs_self", "pbr_vs_self", "price_pos")}
+    only_yield = {**other_fund, "yield_percentile": 90, "per_vs_self": 1.3, "pbr_vs_self": 1.3, "price_pos": 90}
+    sig = buy_signal(only_yield)
+    assert sig["warnings"] == [] and not sig["gate"]["passed"]
+    assert sig["raw_score"] >= 70 and sig["score"] == WARNING_CAP and sig["label"] == "検討"

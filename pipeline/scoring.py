@@ -1,14 +1,18 @@
 """買い時スコア(0〜100の目安)。8つの観点で採点し、危険信号があれば上限をかける。
 
 観点と配点(満点):
-  割安度 30 / 配当の安定性 20 / 財務健全性 10 / 配当のキャッシュ裏付け 10 /
-  成長性 10 / 収益性 8 / タイミング 6 / 株価の安定性・流動性 6
+  割安度 40 / 配当の安定性 18 / 財務健全性 8 / 配当のキャッシュ裏付け 8 /
+  成長性 8 / 収益性 6 / タイミング 8 / 株価の安定性・流動性 4
+
+割安度は「その銘柄自身の過去と比べて安いか」を軸にする:
+  利回りの位置(3年・5年・10年) / PER・PBRの自己履歴比 / 株価位置(10年レンジ・高値からの下落率)
+  に加えて、一律基準(PER・PBR)と同業比も補助的に見る。
 
 - ルール1つ=関数1つ。閾値は各関数の中の定数で調整する。
 - 取得できなかった指標のルールは対象外とし、満点の合計で正規化する(欠損で不利にしない)。
-  例: 金融業は流動比率やフリーCFが取れないことが多く、その分は採点から外れる。
 - 警告(配当性向100%超など)が1つでもあれば、スコアは WARNING_CAP を超えない(=「買い時」にならない)。
-- 業種を問わない一律の閾値に加え、同業(取得銘柄内)の中央値との比較も使う(relative.py)。
+- 「買い時」には、過去比較の物差し(利回り・PER・PBR・株価位置)のうち2つ以上が割安を示すことが必要
+  (valuation_gate)。1つしか割安を示さない銘柄は「検討」止まり。買い時を絞るための条件。
 """
 from typing import Callable, NamedTuple, Optional
 
@@ -40,31 +44,77 @@ def _tier(value, tiers, default=0, reverse=False):
     return default
 
 
-# --- 割安度(30) ---
-def _yield_percentile(m) -> Optional[Rule]:
-    pct = m.get("yield_percentile")
-    if pct is None:
+# --- 割安度(40) ---
+# 過去比較の物差しで「割安」と数える基準(valuation_gate でも使う)
+FAV_YIELD_POS = 70      # 利回りが、過去の上位30%に入る
+FAV_VS_SELF = 0.85      # PER・PBRが、自身の過去中央値の85%以下
+FAV_PRICE_POS = 30      # 株価が、10年レンジの下位30%
+
+
+def _yield_blend(m) -> Optional[float]:
+    """3年・5年・10年の利回りパーセンタイルの平均(取れた期間だけ)。"""
+    vals = [v for v in (m.get("yield_pct_3y"), m.get("yield_pct_5y"), m.get("yield_percentile")) if v is not None]
+    return sum(vals) / len(vals) if vals else None
+
+
+def _yield_position(m) -> Optional[Rule]:
+    blend = _yield_blend(m)
+    if blend is None:
         return None
-    pts = _tier(pct, [(70, 12), (50, 8), (30, 4)])
-    years = m.get("yield_years")
-    span = f"過去{years:g}年" if years else "過去"
-    return Rule(VALUATION, 12, pts, pct >= 50, f"利回りは{span}の上位{100 - pct}%水準(平均 {m['yield_avg']:.2f}%)")
+    pts = _tier(blend, [(80, 12), (70, 10), (60, 7), (50, 5), (30, 2)])
+    parts = " / ".join(f"{n} 上位{100 - v:.0f}%" for n, v in
+                       (("3年", m.get("yield_pct_3y")), ("5年", m.get("yield_pct_5y")),
+                        (f"{m['yield_years']:g}年" if m.get("yield_years") else "10年", m.get("yield_percentile")))
+                       if v is not None)
+    return Rule(VALUATION, 12, pts, blend >= FAV_YIELD_POS, f"利回りの位置: {parts}(平均 {m['yield_avg']:.2f}%)")
+
+
+def _per_vs_self(m) -> Optional[Rule]:
+    r = m.get("per_vs_self")
+    if r is None:
+        return None
+    pts = _tier(r, [(0.7, 7), (0.85, 5), (1.0, 3), (1.15, 1)], reverse=True)
+    return Rule(VALUATION, 7, pts, r <= FAV_VS_SELF,
+                f"PERは自身の過去{m['per_hist_n']}期の中央値({m['per_median']:.1f}倍)の{r:.2f}倍")
+
+
+def _pbr_vs_self(m) -> Optional[Rule]:
+    r = m.get("pbr_vs_self")
+    if r is None:
+        return None
+    pts = _tier(r, [(0.7, 5), (0.85, 4), (1.0, 2), (1.15, 1)], reverse=True)
+    return Rule(VALUATION, 5, pts, r <= FAV_VS_SELF,
+                f"PBRは自身の過去{m['pbr_hist_n']}期の中央値({m['pbr_median']:.2f}倍)の{r:.2f}倍")
+
+
+def _price_position(m) -> Optional[Rule]:
+    pos, dd = m.get("price_pos"), m.get("drawdown_3y")
+    if pos is None and dd is None:
+        return None
+    pts = (_tier(pos, [(30, 3), (50, 2), (70, 1)], reverse=True) if pos is not None else 0) \
+        + (_tier(dd, [(-30, 3), (-20, 2), (-10, 1)], reverse=True) if dd is not None else 0)
+    parts = []
+    if pos is not None:
+        parts.append(f"10年レンジの下から{pos:.0f}%")
+    if dd is not None:
+        parts.append(f"3年高値から{dd:+.0f}%")
+    return Rule(VALUATION, 6, pts, pos is not None and pos <= FAV_PRICE_POS, "株価位置: " + " / ".join(parts))
 
 
 def _per(m) -> Optional[Rule]:
     per = m.get("per")
     if not per or per <= 0:
         return None
-    pts = _tier(per, [(12, 6), (15, 5), (20, 2)], reverse=True)
-    return Rule(VALUATION, 6, pts, per <= 15, f"PER {per:.1f}倍(15倍以下で割安目安)")
+    pts = _tier(per, [(12, 3), (15, 2), (20, 1)], reverse=True)
+    return Rule(VALUATION, 3, pts, per <= 15, f"PER {per:.1f}倍(15倍以下で割安目安)")
 
 
 def _pbr(m) -> Optional[Rule]:
     pbr = m.get("pbr")
     if not pbr or pbr <= 0:
         return None
-    pts = _tier(pbr, [(1.0, 6), (1.5, 4), (2.0, 2)], reverse=True)
-    return Rule(VALUATION, 6, pts, pbr <= 1.5, f"PBR {pbr:.2f}倍(1.5倍以下で割安目安)")
+    pts = _tier(pbr, [(1.0, 3), (1.5, 2), (2.0, 1)], reverse=True)
+    return Rule(VALUATION, 3, pts, pbr <= 1.5, f"PBR {pbr:.2f}倍(1.5倍以下で割安目安)")
 
 
 def _sector_relative(m) -> Optional[Rule]:
@@ -74,22 +124,22 @@ def _sector_relative(m) -> Optional[Rule]:
     avg = sum(rel) / len(rel)
     per, pbr = m.get("per_vs_sector"), m.get("pbr_vs_sector")
     parts = " / ".join(f"{n} {v:.2f}倍" for n, v in (("PER", per), ("PBR", pbr)) if v is not None)
-    return Rule(VALUATION, 6, _tier(avg, [(0.8, 6), (1.0, 4), (1.2, 2)], reverse=True), avg <= 1.0,
+    return Rule(VALUATION, 4, _tier(avg, [(0.8, 4), (1.0, 3), (1.2, 1)], reverse=True), avg <= 1.0,
                 f"同業中央値比 {parts}(1倍未満は同業より割安)")
 
 
-# --- 配当の安定性(20) ---
+# --- 配当の安定性(18) ---
 def _nocut(m) -> Rule:
     ns = m.get("nocut_years", 0)
-    return Rule(STABILITY, 7, _tier(ns, [(10, 7), (5, 4), (3, 2)]), ns >= 5, f"非減配 {ns}年")
+    return Rule(STABILITY, 6, _tier(ns, [(10, 6), (5, 4), (3, 2)]), ns >= 5, f"非減配 {ns}年")
 
 
 def _payout(m) -> Optional[Rule]:
     po = m.get("payout")
     if po is None or po <= 0:
         return None
-    pts = _tier(po, [(50, 6), (70, 4), (90, 2)], reverse=True)
-    return Rule(STABILITY, 6, pts, po <= 70, f"配当性向 {po:.0f}%(70%以下で余力あり)")
+    pts = _tier(po, [(50, 5), (70, 3), (90, 1)], reverse=True)
+    return Rule(STABILITY, 5, pts, po <= 70, f"配当性向 {po:.0f}%(70%以下で余力あり)")
 
 
 def _earnings_stable(m) -> Optional[Rule]:
@@ -104,43 +154,43 @@ def _increase(m) -> Rule:
     return Rule(STABILITY, 3, _tier(n, [(5, 3), (3, 2), (1, 1)]), n >= 3, f"連続増配 {n}年")
 
 
-# --- 財務健全性(10) ---
+# --- 財務健全性(8) ---
 def _debt_to_equity(m) -> Optional[Rule]:
     v = m.get("debt_to_equity")
     if v is None or v < 0:
         return None
-    return Rule(HEALTH, 5, _tier(v, [(50, 5), (100, 4), (200, 2)], reverse=True), v <= 100, f"有利子負債/自己資本 {v:.0f}%(100%以下が目安)")
+    return Rule(HEALTH, 4, _tier(v, [(50, 4), (100, 3), (200, 1)], reverse=True), v <= 100, f"有利子負債/自己資本 {v:.0f}%(100%以下が目安)")
 
 
 def _current_ratio(m) -> Optional[Rule]:
     v = m.get("current_ratio")
     if v is None or v <= 0:
         return None
-    return Rule(HEALTH, 5, _tier(v, [(1.5, 5), (1.0, 3), (0.8, 1)]), v >= 1.0, f"流動比率 {v:.2f}(1以上で短期の支払い余力あり)")
+    return Rule(HEALTH, 4, _tier(v, [(1.5, 4), (1.0, 2), (0.8, 1)]), v >= 1.0, f"流動比率 {v:.2f}(1以上で短期の支払い余力あり)")
 
 
-# --- 配当のキャッシュ裏付け(10) ---
+# --- 配当のキャッシュ裏付け(8) ---
 def _fcf_coverage(m) -> Optional[Rule]:
     v = m.get("fcf_coverage")
     if v is None:
         return None
-    pts = 10 if v >= 2 else 7 if v >= 1.2 else 4 if v >= 1 else 0
-    return Rule(CASHFLOW, 10, pts, v >= 1, f"フリーCFによる配当カバー {v:.1f}倍(1倍以上で配当を賄えている)")
+    pts = 8 if v >= 2 else 6 if v >= 1.2 else 3 if v >= 1 else 0
+    return Rule(CASHFLOW, 8, pts, v >= 1, f"フリーCFによる配当カバー {v:.1f}倍(1倍以上で配当を賄えている)")
 
 
-# --- 成長性(10) ---
+# --- 成長性(8) ---
 def _dividend_cagr(m) -> Optional[Rule]:
     g = m.get("dividend_cagr")
     if g is None:
         return None
-    return Rule(GROWTH, 4, _tier(g, [(7, 4), (3, 3), (0, 1)]), g >= 3, f"配当の年平均成長率 {g:+.1f}%")
+    return Rule(GROWTH, 3, _tier(g, [(7, 3), (3, 2), (0, 1)]), g >= 3, f"配当の年平均成長率 {g:+.1f}%")
 
 
 def _revenue_growth(m) -> Optional[Rule]:
     g = m.get("revenue_growth")
     if g is None:
         return None
-    return Rule(GROWTH, 3, _tier(g, [(5, 3), (0, 1)]), g >= 0, f"売上成長 {g:+.1f}%")
+    return Rule(GROWTH, 2, _tier(g, [(5, 2), (0, 1)]), g >= 0, f"売上成長 {g:+.1f}%")
 
 
 def _earnings_growth(m) -> Optional[Rule]:
@@ -150,27 +200,34 @@ def _earnings_growth(m) -> Optional[Rule]:
     return Rule(GROWTH, 3, _tier(g, [(10, 3), (0, 2)]), g >= 0, f"利益成長 {g:+.1f}%")
 
 
-# --- 収益性(8) ---
+# --- 収益性(6) ---
 def _roe(m) -> Optional[Rule]:
     v = m.get("roe")
     if v is None:
         return None
-    return Rule(QUALITY, 5, _tier(v, [(10, 5), (8, 3), (5, 1)]), v >= 8, f"ROE {v:.1f}%(8%以上が目安)")
+    return Rule(QUALITY, 4, _tier(v, [(10, 4), (8, 3), (5, 1)]), v >= 8, f"ROE {v:.1f}%(8%以上が目安)")
 
 
 def _op_margin(m) -> Optional[Rule]:
     v = m.get("op_margin")
     if v is None:
         return None
-    return Rule(QUALITY, 3, _tier(v, [(10, 3), (5, 1)]), v >= 5, f"営業利益率 {v:.1f}%")
+    return Rule(QUALITY, 2, _tier(v, [(10, 2), (5, 1)]), v >= 5, f"営業利益率 {v:.1f}%")
 
 
-# --- タイミング(6) ---
+# --- タイミング(8) ---
 def _ma200(m) -> Optional[Rule]:
     dev = m.get("ma200_dev")
     if dev is None:
         return None
-    return Rule(TIMING, 4, _tier(dev, [(-5, 4), (0, 3), (10, 1)], reverse=True), dev <= 0, f"株価は200日移動平均比 {dev:+.1f}%")
+    return Rule(TIMING, 3, _tier(dev, [(-5, 3), (0, 2), (10, 1)], reverse=True), dev <= 0, f"株価は200日移動平均比 {dev:+.1f}%")
+
+
+def _rsi(m) -> Optional[Rule]:
+    v = m.get("rsi14")
+    if v is None:
+        return None
+    return Rule(TIMING, 3, _tier(v, [(30, 3), (40, 2), (50, 1)], reverse=True), v <= 40, f"RSI(14日) {v:.0f}(30以下は売られすぎの目安)")
 
 
 def _pos52(m) -> Optional[Rule]:
@@ -180,30 +237,30 @@ def _pos52(m) -> Optional[Rule]:
     return Rule(TIMING, 2, _tier(pos, [(30, 2), (60, 1)], reverse=True), pos <= 60, f"52週レンジの下から {pos:.0f}%の位置")
 
 
-# --- 株価の安定性・流動性(6) ---
+# --- 株価の安定性・流動性(4) ---
 def _volatility(m) -> Optional[Rule]:
     v = m.get("volatility")
     if v is None:
         return None
-    return Rule(MARKET, 3, _tier(v, [(20, 3), (30, 2), (40, 1)], reverse=True), v <= 30, f"株価の年率変動 {v:.0f}%(30%以下で安定)")
+    return Rule(MARKET, 2, _tier(v, [(20, 2), (30, 1)], reverse=True), v <= 30, f"株価の年率変動 {v:.0f}%(30%以下で安定)")
 
 
 def _liquidity(m) -> Optional[Rule]:
     t = m.get("avg_turnover")
     if t is None:
         return None
-    pts = 3 if t >= 1e8 else 2 if t >= 3e7 else 1 if t >= 1e7 else 0
-    return Rule(MARKET, 3, pts, t >= 3e7, f"1日平均売買代金 {t / 1e8:.2f}億円(3,000万円以上で売買しやすい)")
+    pts = 2 if t >= 1e8 else 1 if t >= 3e7 else 0
+    return Rule(MARKET, 2, pts, t >= 3e7, f"1日平均売買代金 {t / 1e8:.2f}億円(3,000万円以上で売買しやすい)")
 
 
 RULES: list[Callable[[dict], Optional[Rule]]] = [
-    _yield_percentile, _per, _pbr, _sector_relative,
+    _yield_position, _per_vs_self, _pbr_vs_self, _price_position, _per, _pbr, _sector_relative,
     _nocut, _payout, _earnings_stable, _increase,
     _debt_to_equity, _current_ratio,
     _fcf_coverage,
     _dividend_cagr, _revenue_growth, _earnings_growth,
     _roe, _op_margin,
-    _ma200, _pos52,
+    _ma200, _rsi, _pos52,
     _volatility, _liquidity,
 ]
 
@@ -227,6 +284,28 @@ def warnings_for(m: dict) -> list[str]:
     return w
 
 
+GATE_MIN_FAVORABLE = 2
+
+
+def valuation_gate(m: dict) -> dict:
+    """過去比較の物差し(利回り・PER・PBR・株価位置)のうち、割安を示すものが2つ以上あるか。
+
+    使える物差しが1つしかない場合はそれが割安なら通す。1つもなければ通さない(新規上場などで過去比較ができない)。
+    """
+    blend, per_r, pbr_r, pos = _yield_blend(m), m.get("per_vs_self"), m.get("pbr_vs_self"), m.get("price_pos")
+    checks = [
+        ("利回り", None if blend is None else blend >= FAV_YIELD_POS),
+        ("PER", None if per_r is None else per_r <= FAV_VS_SELF),
+        ("PBR", None if pbr_r is None else pbr_r <= FAV_VS_SELF),
+        ("株価位置", None if pos is None else pos <= FAV_PRICE_POS),
+    ]
+    avail = [(n, ok) for n, ok in checks if ok is not None]
+    favorable = [n for n, ok in avail if ok]
+    need = min(GATE_MIN_FAVORABLE, len(avail))
+    passed = bool(avail) and len(favorable) >= need
+    return {"passed": passed, "favorable": favorable, "available": [n for n, _ in avail], "need": need}
+
+
 def label_for(score: int) -> str:
     return LABEL_BUY if score >= THRESHOLD_BUY else LABEL_CONSIDER if score >= THRESHOLD_CONSIDER else LABEL_WAIT
 
@@ -237,7 +316,8 @@ def buy_signal(m: dict) -> dict:
     total = sum(r.max_pts for r in rules)
     raw = round(sum(r.pts for r in rules) / total * 100) if total else 0
     warnings = warnings_for(m)
-    score = min(raw, WARNING_CAP) if warnings else raw
+    gate = valuation_gate(m)
+    score = min(raw, WARNING_CAP) if (warnings or not gate["passed"]) else raw
     categories = []
     for key, label in CATEGORY_LABELS.items():
         rs = [r for r in rules if r.category == key]
@@ -246,5 +326,5 @@ def buy_signal(m: dict) -> dict:
     return {
         "score": score, "label": label_for(score), "raw_score": raw,
         "reasons": [{"ok": r.ok, "text": r.text, "category": r.category} for r in rules],
-        "categories": categories, "warnings": warnings,
+        "categories": categories, "warnings": warnings, "gate": gate,
     }

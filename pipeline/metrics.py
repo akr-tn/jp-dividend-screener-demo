@@ -153,6 +153,73 @@ def buy_line(yield_values, ttm_dividend, price):
     return round(y, 3), round(target, 1), round((1 - target / price) * 100, 1)
 
 
+def price_on(prices, day):
+    """指定日(YYYY-MM-DD)以前で最も新しい株価。なければ None。"""
+    i = bisect_right([p[0] for p in prices], day) - 1
+    return prices[i][1] if i >= 0 else None
+
+
+def per_history(prices, financials):
+    """決算期末時点の PER(期末株価 ÷ その期のEPS)のリスト。EPSが正の期だけ。yfinanceで取れる直近4〜5期が上限。"""
+    out = []
+    for f in financials:
+        eps, end = f.get("eps"), f.get("period_end")
+        px = price_on(prices, end) if end else None
+        if px and eps and eps > 0:
+            out.append(px / eps)
+    return out
+
+
+def pbr_history(prices, balance):
+    """決算期末時点の PBR(期末株価 ÷ 1株当たり純資産)のリスト。"""
+    out = []
+    for b in balance:
+        eq, sh, end = b.get("equity"), b.get("shares"), b.get("period_end")
+        px = price_on(prices, end) if end else None
+        if px and eq and sh and eq > 0 and sh > 0:
+            out.append(px / (eq / sh))
+    return out
+
+
+MIN_HIST_POINTS = 3   # 自己履歴比を出すのに必要な過去の点数
+
+
+def vs_history(current, hist, min_points=MIN_HIST_POINTS):
+    """(現在値 ÷ 過去の中央値, 過去の中央値, 点数)。点数が足りなければ (None, None, 点数)。"""
+    if not current or current <= 0 or len(hist) < min_points:
+        return None, None, len(hist)
+    med = quantile(hist, 0.5)
+    return (round(current / med, 3), round(med, 2), len(hist)) if med else (None, None, len(hist))
+
+
+def window_percentile(values, months, cur, min_points=24):
+    """直近 months ヶ月分の月末利回りの中での位置(0〜100)。点数が足りなければ None。"""
+    w = values[-months:]
+    return percentile(w, cur) if cur is not None and len(w) >= min_points else None
+
+
+def price_position(prices, days=252 * 10):
+    """直近10年の終値の中での現在株価の位置(0=最安, 100=最高)。"""
+    closes = [p[1] for p in prices[-days:]]
+    return percentile(closes, closes[-1]) if len(closes) >= 250 else None
+
+
+def drawdown_from_high(prices, days=252 * 3):
+    """直近3年の高値からの下落率(%、0以下)。"""
+    closes = [p[1] for p in prices[-days:]]
+    return round((closes[-1] / max(closes) - 1) * 100, 1) if len(closes) >= 120 else None
+
+
+def rsi(prices, n=14):
+    """RSI(単純平均版)。30以下は売られすぎ、70以上は買われすぎの目安。"""
+    closes = [p[1] for p in prices[-(n + 1):]]
+    if len(closes) < n + 1:
+        return None
+    diffs = [b - a for a, b in zip(closes, closes[1:])]
+    up, down = sum(d for d in diffs if d > 0) / n, -sum(d for d in diffs if d < 0) / n
+    return 100.0 if down == 0 else round(100 - 100 / (1 + up / down), 1)
+
+
 def sma(prices, n):
     if len(prices) < n:
         return None
@@ -178,6 +245,9 @@ def build(raw, today=None):
         "yield_avg": round(sum(yv) / len(yv), 3) if yv else None,
         "yield_years": min(YIELD_YEARS, round(len(yv) / 12, 1)) if yv else None,   # 平均・パーセンタイル・買い時ラインの実際の対象年数
         "yield_percentile": percentile(yv, cur_yield) if cur_yield is not None else None,
+        # 利回りの位置を3年・5年でも見る(期間の取り方による偏りを減らす)
+        "yield_pct_3y": window_percentile(yv, 36, cur_yield),
+        "yield_pct_5y": window_percentile(yv, 60, cur_yield),
         "increase_years": inc,
         "nocut_years": nocut,
         "ma200_dev": None,
@@ -192,6 +262,13 @@ def build(raw, today=None):
         "pbr_vs_sector": None,
     }
     m["buy_yield"], m["buy_price"], m["to_buy_pct"] = buy_line(yv, ttm, px)
+    # PER・PBR を、その銘柄自身の過去(決算期末)と比べる。取れる決算が4〜5期のため概算
+    ph, bh = per_history(prices, raw.get("financials", [])), pbr_history(prices, raw.get("balance", []))
+    m["per_vs_self"], m["per_median"], m["per_hist_n"] = vs_history(m["per"], ph)
+    m["pbr_vs_self"], m["pbr_median"], m["pbr_hist_n"] = vs_history(m["pbr"], bh)
+    m["price_pos"] = price_position(prices)
+    m["drawdown_3y"] = drawdown_from_high(prices)
+    m["rsi14"] = rsi(prices)
     m["fcf_coverage"] = fcf_coverage(m["fcf"], ttm, raw["fundamentals"].get("shares"))
     ma = sma(prices, 200)
     if ma and px:
@@ -216,6 +293,6 @@ def build(raw, today=None):
         "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],
         "yield_history": yh, "price_history": weekly,
-        "financials": raw.get("financials", []),
+        "financials": [{k: v for k, v in f.items() if k != "period_end"} for f in raw.get("financials", [])],
         "updated": today.isoformat(),
     }

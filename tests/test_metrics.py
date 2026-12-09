@@ -1,6 +1,7 @@
 from datetime import date
 
-from pipeline.metrics import annual_dividends, build, streaks, ttm_at, yield_history
+from pipeline.metrics import (annual_dividends, build, drawdown_from_high, pbr_history, per_history, price_on,
+                              price_position, rsi, streaks, ttm_at, vs_history, window_percentile, yield_history)
 
 TODAY = date(2026, 6, 15)
 
@@ -132,3 +133,54 @@ def test_buy_line_needs_enough_history_and_dividend():
     assert buy_line([3.0] * 23, 30.0, 1000.0) == (None, None, None)   # 24ヶ月未満
     assert buy_line([3.0] * 60, 0, 1000.0) == (None, None, None)      # 配当なし
     assert buy_line([3.0] * 60, 30.0, None) == (None, None, None)
+
+
+def _px(n, start=100.0, step=1.0, end=TODAY):
+    """n営業日分の(日付, 株価)。日付は end から遡って1日ずつ。"""
+    from datetime import timedelta
+    return [((end - timedelta(days=n - 1 - i)).isoformat(), start + step * i) for i in range(n)]
+
+
+def test_price_on_uses_latest_price_on_or_before():
+    p = [("2024-03-28", 10.0), ("2024-04-02", 12.0)]
+    assert price_on(p, "2024-03-31") == 10.0 and price_on(p, "2024-04-02") == 12.0 and price_on(p, "2024-01-01") is None
+
+
+def test_per_history_skips_non_positive_eps_and_missing_prices():
+    prices = [("2023-03-30", 1000.0), ("2024-03-29", 1500.0)]
+    fin = [{"period_end": "2023-03-31", "eps": 100.0}, {"period_end": "2024-03-31", "eps": 100.0},
+           {"period_end": "2022-03-31", "eps": 100.0},      # この日以前の株価がない
+           {"period_end": "2024-03-31", "eps": -5.0}]       # 赤字
+    assert per_history(prices, fin) == [10.0, 15.0]
+
+
+def test_pbr_history_uses_book_value_per_share():
+    prices = [("2023-03-30", 1000.0)]
+    assert pbr_history(prices, [{"period_end": "2023-03-31", "equity": 5e11, "shares": 1e9},
+                                 {"period_end": "2023-03-31", "equity": None, "shares": 1e9}]) == [2.0]
+
+
+def test_vs_history_needs_three_points():
+    assert vs_history(10.0, [10.0, 20.0]) == (None, None, 2)
+    ratio, med, n = vs_history(10.0, [10.0, 20.0, 40.0])
+    assert (ratio, med, n) == (0.5, 20.0, 3)
+    assert vs_history(None, [1, 2, 3])[0] is None and vs_history(-3.0, [1, 2, 3])[0] is None
+
+
+def test_window_percentile_requires_enough_points():
+    vals = list(range(1, 61))
+    assert window_percentile(vals, 36, 60) == 100 and window_percentile(vals, 36, 25) == 3   # 直近36点は25〜60(最安の1点=3%)
+    assert window_percentile(vals[:20], 36, 10) is None
+
+
+def test_price_position_and_drawdown():
+    up = _px(300, 100, 1)                      # ずっと上昇: 今が最高値
+    assert price_position(up) == 100 and drawdown_from_high(up) == 0.0
+    down = _px(300, 400, -1)                   # ずっと下落: 今が最安値
+    assert price_position(down) == 0 and drawdown_from_high(down) == round((101 / 400 - 1) * 100, 1)
+    assert price_position(_px(100)) is None and drawdown_from_high(_px(50)) is None   # 期間不足
+
+
+def test_rsi_extremes():
+    assert rsi(_px(30, 100, 1)) == 100.0 and rsi(_px(30, 200, -1)) == 0.0
+    assert rsi(_px(10)) is None
