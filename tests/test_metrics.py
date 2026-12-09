@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from pipeline.metrics import (annual_dividends, build, deviation_score, drawdown_from_high, pbr_history, per_history, price_on,
                               price_position, rsi, streaks, ttm_at, vs_history, window_percentile, yield_history)
@@ -204,7 +204,7 @@ def test_build_reports_yield_deviation():
 
 def test_quality_criteria_defaults_and_overrides():
     from pipeline.config import quality_criteria
-    base = {"min_nocut_years": 10, "min_increase_years": 3, "min_yield": 3.0, "max_payout": 50.0, "min_roe": 8.0,
+    base = {"min_nocut_years": 10, "min_increase_years": 3, "min_yield": 3.0, "max_payout": 50.0, "min_roe": 10.0,
             "min_market_cap_oku": 1000.0, "min_turnover_man": 10000.0}
     assert quality_criteria() == base
     assert quality_criteria({"enabled": True, "min_nocut_years": 7, "max_stocks": 5}) == {**base, "min_nocut_years": 7}
@@ -222,12 +222,12 @@ def test_is_quality_needs_both_streaks_and_no_warnings():
 def test_is_quality_payout_and_roe_limits():
     from pipeline.metrics import is_quality
     ok = dict(nocut=12, inc=5, warnings=[])
-    assert is_quality(**ok, payout=50, roe=8)                    # ちょうど基準は含む
-    assert not is_quality(**ok, payout=50.1, roe=10)             # 配当性向が高すぎる
-    assert not is_quality(**ok, payout=40, roe=7.9)              # ROEが低い
+    assert is_quality(**ok, payout=50, roe=10)                   # ちょうど基準は含む
+    assert not is_quality(**ok, payout=50.1, roe=12)             # 配当性向が高すぎる
+    assert not is_quality(**ok, payout=40, roe=9.9)              # ROEが低い
     assert not is_quality(**ok, payout=40, roe=-8.5)             # 赤字
     assert is_quality(**ok, payout=None, roe=None)               # 値が取れなければ、この条件では除かない
-    assert is_quality(**ok, payout=70, roe=10, cfg={"max_payout": 75})   # 設定で変えられる
+    assert is_quality(**ok, payout=70, roe=12, cfg={"max_payout": 75})   # 設定で変えられる
 
 
 def test_is_quality_min_yield():
@@ -292,11 +292,34 @@ def test_build_marks_quality_and_dataset_carries_criteria(tmp_path, monkeypatch)
     stock = build(raw, TODAY)
     m = stock["metrics"]
     assert stock["quality"] == (m["nocut_years"] >= 10 and m["increase_years"] >= 3 and not stock["signal"]["warnings"]
-                                and (m["yield"] is None or m["yield"] >= 3) and (m["payout"] is None or m["payout"] <= 50) and (m["roe"] is None or m["roe"] >= 8)
+                                and (m["yield"] is None or m["yield"] >= 3) and (m["payout"] is None or m["payout"] <= 50) and (m["roe"] is None or m["roe"] >= 10)
                                 and (m["market_cap"] is None or m["market_cap"] >= 1000e8)
                                 and (raw["avg_turnover"] is None or raw["avg_turnover"] >= 1e8))
     monkeypatch.setattr(config, "DATA_PATH", tmp_path / "stocks.json")
     config.write_dataset([stock], TODAY, sample=True, failed=[], quality={"min_nocut_years": 8})
     assert json.loads((tmp_path / "stocks.json").read_text())["quality_criteria"] == {
-        "min_nocut_years": 8, "min_increase_years": 3, "min_yield": 3.0, "max_payout": 50.0, "min_roe": 8.0,
+        "min_nocut_years": 8, "min_increase_years": 3, "min_yield": 3.0, "max_payout": 50.0, "min_roe": 10.0,
         "min_market_cap_oku": 1000.0, "min_turnover_man": 10000.0}
+
+
+def test_yield_cause_separates_dividend_increase_from_price_drop():
+    from pipeline.metrics import dividend_change_fy, drop_has_weakness, price_change_1y, yield_cause
+    assert yield_cause(12.0, 5.0, -5.0) == "increase"          # 配当が12%増え、株価は下がっていない
+    assert yield_cause(0.0, -25.0, -10.0) == "drop"            # 1年で25%下落
+    assert yield_cause(0.0, 3.0, -40.0) == "drop"              # 高値から40%下落
+    assert yield_cause(12.0, -30.0, -45.0) == "both"           # 増配しているのに、株価が大きく下がった
+    assert yield_cause(2.0, -5.0, -10.0) is None               # どちらでもない
+    assert yield_cause(None, None, None) is None               # 取れなければ判定しない
+    assert yield_cause(10.0, 0.0, 0.0) == "increase" and yield_cause(9.9, 0.0, 0.0) is None   # 10%は含む
+    assert yield_cause(0.0, -24.9, -39.9) is None                                              # 基準に届かなければ出さない
+    assert dividend_change_fy({2024: 100.0, 2025: 110.0}) == 10.0
+    assert dividend_change_fy({2023: 100.0, 2025: 110.0}) is None   # 年が飛んでいれば、判定しない
+    assert dividend_change_fy({2025: 110.0}) is None
+    assert drop_has_weakness({"latest_loss": True})
+    assert drop_has_weakness({"earnings_growth": -30})
+    assert drop_has_weakness({"nocut_years": 1, "annual_years": 6})
+    assert not drop_has_weakness({"earnings_growth": 5, "nocut_years": 10, "annual_years": 8})
+    today = date(2026, 6, 30)
+    prices = [[(today - timedelta(days=d)).isoformat(), 100.0 if d > 200 else 70.0] for d in range(400, -1, -1)]
+    assert price_change_1y(prices, today) == -30.0
+    assert price_change_1y(prices[-200:], today) is None             # 1年分なければ判定しない

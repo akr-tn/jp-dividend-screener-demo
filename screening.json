@@ -11,7 +11,7 @@
     "min_nocut_years": 10,
     "min_increase_years": 0,
     "max_payout": 50,
-    "min_roe": 8,
+    "min_roe": 10,
     "min_market_cap_oku": 1000,
     "min_turnover_man": 10000
   },

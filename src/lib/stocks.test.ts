@@ -35,6 +35,13 @@ describe("filterStocks", () => {
     expect(filterStocks([A, B, C], { ...defaultFilters, minNocut: 5 }, none)).toEqual([A]);
     expect(filterStocks([A, B, C], { ...defaultFilters, onlyBuy: true }, none)).toEqual([A]);
   });
+  it("利回りの背景: 増配 / 株価の下落。両方の銘柄は、どちらにも含む", () => {
+    const withCause = (st: Stock, c: "increase" | "drop" | "both" | null): Stock => ({ ...st, metrics: { ...st.metrics, yield_cause: c } });
+    const inc = withCause(A, "increase"), drop = withCause(B, "drop"), both = withCause(C, "both"), none_ = { ...A, code: "4444" };
+    expect(filterStocks([inc, drop, both, none_], { ...defaultFilters, cause: "increase" }, none)).toEqual([inc, both]);
+    expect(filterStocks([inc, drop, both, none_], { ...defaultFilters, cause: "drop" }, none)).toEqual([drop, both]);
+    expect(filterStocks([inc, drop, both, none_], defaultFilters, none)).toHaveLength(4);
+  });
   it("最低時価総額(億円)。時価総額が不明な銘柄は、指定すると除く", () => {
     const withCap = (st: Stock, cap: number | null): Stock => ({ ...st, metrics: { ...st.metrics, market_cap: cap } });
     const big = withCap(A, 5e11), mid = withCap(B, 3e10), unknown = withCap(C, null);

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Stock } from "../../types";
 import { fmt, md, oku, price, yen } from "../../lib/format";
-import { labelText } from "../../lib/wording";
+import { causeBadges, labelText } from "../../lib/wording";
 import type { RefLine } from "../../components/charts/LineChart";
 import BarChart from "../../components/charts/BarChart";
 import LineChart from "../../components/charts/LineChart";
@@ -29,6 +29,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
         <div className="tags">
           {s.size && <span className="tag" title={s.size_basis === "時価総額" ? "JPXの規模区分がないため、時価総額からの目安" : "JPXの規模区分(TOPIX)"}>{s.size}株{s.size_basis === "時価総額" ? "*" : ""}</span>}
           {s.style && <span className={`tag style-${s.style}`}>{s.style}</span>}
+          {causeBadges(m).map((b) => <span key={b.key} className={`c-badge c-${b.key}${b.weak ? " weak" : ""}`} title={b.title}>{b.text}</span>)}
         </div>
         <div><span className="score">{g.score}</span> <span className={`badge b-${g.label}`}>{labelText(g.label)}</span></div>
       </div>
@@ -39,6 +40,8 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
         <Kpi label="利回り偏差値">{m.yield_dev == null ? "-" : `${fmt(m.yield_dev, 0)}(50=過去平均)`}</Kpi>
         <Kpi label="目安利回り">{fmt(m.buy_yield, 2, "%")}</Kpi>
         <Kpi label="目安株価">{m.buy_price == null ? "-" : price(m.buy_price)}</Kpi>
+        <Kpi label="株価の変化(1年)">{m.price_chg_1y == null ? "-" : fmt(m.price_chg_1y, 1, "%")}</Kpi>
+        <Kpi label="配当の変化(直近の決算期)">{m.div_chg_fy == null ? "-" : fmt(m.div_chg_fy, 1, "%")}</Kpi>
         <Kpi label="年間配当(直近12ヶ月)">{fmt(m.ttm_dividend, 1, "円")}</Kpi>
         <Kpi label="連続増配">{m.increase_years}年</Kpi>
         <Kpi label="非減配">{m.nocut_years}年</Kpi>

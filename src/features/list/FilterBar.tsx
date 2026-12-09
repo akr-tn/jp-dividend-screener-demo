@@ -24,6 +24,10 @@ export default function FilterBar({ filters: f, onChange, qualityCount }: Props)
         onChange={(e) => set("minYield", Number(e.target.value) || 0)} />%</label>
       <label><input type="checkbox" checked={f.onlyBuy} onChange={(e) => set("onlyBuy", e.target.checked)} /> 割安のみ</label>
       <label><input type="checkbox" checked={f.onlyQuality} onChange={(e) => set("onlyQuality", e.target.checked)} /> 優良のみ{qualityCount !== undefined && <span className="cnt">({qualityCount})</span>}</label>
+      <label>利回りの背景 <select value={f.cause} onChange={(e) => set("cause", e.target.value as Filters["cause"])}
+        title="増配: 直近の決算期に配当が10%以上増えた / 株価の下落: 1年で25%以上、または3年の高値から40%以上下がった">
+        <option value="">すべて</option><option value="increase">増配</option><option value="drop">株価の下落</option>
+      </select></label>
       <label><input type="checkbox" checked={f.onlyFav} onChange={(e) => set("onlyFav", e.target.checked)} /> ★お気に入りのみ</label>
       <button type="button" className="more-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "▲ 閉じる" : `▼ もっと絞り込む${active > 0 ? `(${active})` : ""}`}
