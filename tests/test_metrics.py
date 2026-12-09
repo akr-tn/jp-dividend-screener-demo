@@ -205,7 +205,7 @@ def test_build_reports_yield_deviation():
 def test_quality_criteria_defaults_and_overrides():
     from pipeline.config import quality_criteria
     base = {"min_nocut_years": 10, "min_increase_years": 3, "min_yield": 3.0, "max_payout": 50.0, "min_roe": 8.0,
-            "min_market_cap_oku": 1000.0, "min_turnover_man": 5000.0}
+            "min_market_cap_oku": 1000.0, "min_turnover_man": 10000.0}
     assert quality_criteria() == base
     assert quality_criteria({"enabled": True, "min_nocut_years": 7, "max_stocks": 5}) == {**base, "min_nocut_years": 7}
     assert quality_criteria({"max_payout": 60, "min_roe": 8}) == {**base, "max_payout": 60.0, "min_roe": 8.0}
@@ -242,9 +242,9 @@ def test_is_quality_min_yield():
 def test_is_quality_liquidity_limits():
     from pipeline.metrics import is_quality
     ok = dict(nocut=12, inc=5, warnings=[])
-    assert is_quality(**ok, market_cap=1000e8, turnover=5000e4)           # ちょうど基準は含む
+    assert is_quality(**ok, market_cap=1000e8, turnover=1e8)           # ちょうど基準は含む
     assert not is_quality(**ok, market_cap=999e8, turnover=1e9)          # 時価総額が小さい
-    assert not is_quality(**ok, market_cap=1e12, turnover=4999e4)        # 売買代金が少ない
+    assert not is_quality(**ok, market_cap=1e12, turnover=9999e4)        # 売買代金が少ない
     assert is_quality(**ok, market_cap=None, turnover=None)              # 取れなければ除かない
     assert is_quality(**ok, market_cap=100e8, turnover=1e6, cfg={"min_market_cap_oku": 50, "min_turnover_man": 100})
 
@@ -294,9 +294,9 @@ def test_build_marks_quality_and_dataset_carries_criteria(tmp_path, monkeypatch)
     assert stock["quality"] == (m["nocut_years"] >= 10 and m["increase_years"] >= 3 and not stock["signal"]["warnings"]
                                 and (m["yield"] is None or m["yield"] >= 3) and (m["payout"] is None or m["payout"] <= 50) and (m["roe"] is None or m["roe"] >= 8)
                                 and (m["market_cap"] is None or m["market_cap"] >= 1000e8)
-                                and (raw["avg_turnover"] is None or raw["avg_turnover"] >= 5000e4))
+                                and (raw["avg_turnover"] is None or raw["avg_turnover"] >= 1e8))
     monkeypatch.setattr(config, "DATA_PATH", tmp_path / "stocks.json")
     config.write_dataset([stock], TODAY, sample=True, failed=[], quality={"min_nocut_years": 8})
     assert json.loads((tmp_path / "stocks.json").read_text())["quality_criteria"] == {
         "min_nocut_years": 8, "min_increase_years": 3, "min_yield": 3.0, "max_payout": 50.0, "min_roe": 8.0,
-        "min_market_cap_oku": 1000.0, "min_turnover_man": 5000.0}
+        "min_market_cap_oku": 1000.0, "min_turnover_man": 10000.0}
