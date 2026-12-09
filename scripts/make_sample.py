@@ -14,7 +14,7 @@ SECTORS = {"8058": "商社", "8031": "商社", "8001": "商社", "9433": "通信
            "2914": "食品・たばこ", "8316": "銀行", "8766": "保険", "5020": "エネルギー"}
 
 
-def gen(code, policy, today):
+def gen(code, policy, today, name=None):
     rnd = random.Random(int(code))
     px, start = rnd.uniform(1200, 4500), today - timedelta(days=6 * 365)
     prices, d, p = [], start, px
@@ -45,14 +45,14 @@ def gen(code, policy, today):
         rev *= rnd.uniform(0.95, 1.1)
         fin.append({"year": y, "revenue": rev, "op_income": rev * f["op_margin"] / 100,
                     "net_income": rev * f["op_margin"] / 100 * 0.7, "eps": round(rnd.uniform(150, 400), 1)})
-    return {"code": code, "name": NAMES.get(code, code), "sector": SECTORS.get(code), "policy": policy,
+    return {"code": code, "name": name or NAMES.get(code, code), "sector": SECTORS.get(code), "policy": policy,
             "prices": prices, "dividends": divs, "fundamentals": f, "financials": fin}
 
 
 def main():
     today = date.today()
     tickers = json.loads((ROOT / "tickers.json").read_text())
-    stocks = [build(gen(t["code"], t.get("policy", ""), today), today) for t in tickers]
+    stocks = [build(gen(t["code"], t.get("policy", ""), today, t.get("name")), today) for t in tickers]
     out = {"generated": today.isoformat(), "sample": True, "failed": [], "stocks": stocks}
     (ROOT / "web/data/stocks.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
     for s in stocks:
