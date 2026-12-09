@@ -14,7 +14,7 @@
     "min_roe": 5,
     "min_market_cap_oku": 300,
     "min_turnover_man": 5000,
-    "max_stocks": 300
+    "min_stocks": 100
   },
   "markets": [
     "プライム",
