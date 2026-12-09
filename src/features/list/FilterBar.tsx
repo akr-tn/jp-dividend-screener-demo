@@ -7,16 +7,13 @@ const STYLES: Style[] = ["ディフェンシブ", "中間", "景気敏感"];
 
 interface Props {
   filters: Filters;
-  /** false なら、すべての条件を常に出す(従来の表示) */
-  collapsible: boolean;
   onChange: (next: Filters) => void;
 }
 
-export default function FilterBar({ filters: f, collapsible, onChange }: Props) {
+export default function FilterBar({ filters: f, onChange }: Props) {
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => onChange({ ...f, [k]: v });
   // 狭い画面では、よく使う条件だけを出し、残りは「もっと絞り込む」にたたむ(表を、すぐ見えるようにするため)
-  const [openState, setOpen] = useState(() => typeof window === "undefined" || !window.matchMedia("(max-width: 700px)").matches);
-  const open = openState || !collapsible;
+  const [open, setOpen] = useState(() => typeof window === "undefined" || !window.matchMedia("(max-width: 700px)").matches);
   const active = (f.size ? 1 : 0) + (f.style ? 1 : 0) + (f.minNocut > 0 ? 1 : 0) + (f.minCap > 0 ? 1 : 0);
   return (
     <div className="toolbar">
@@ -25,9 +22,9 @@ export default function FilterBar({ filters: f, collapsible, onChange }: Props) 
         onChange={(e) => set("minYield", Number(e.target.value) || 0)} />%</label>
       <label><input type="checkbox" checked={f.onlyBuy} onChange={(e) => set("onlyBuy", e.target.checked)} /> 買い時のみ</label>
       <label><input type="checkbox" checked={f.onlyFav} onChange={(e) => set("onlyFav", e.target.checked)} /> ★お気に入りのみ</label>
-      {collapsible && <button type="button" className="more-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="more-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "▲ 閉じる" : `▼ もっと絞り込む${active > 0 ? `(${active})` : ""}`}
-      </button>}
+      </button>
       {open && <>
       <label>規模 <select value={f.size} onChange={(e) => set("size", e.target.value as Filters["size"])}>
         <option value="">すべて</option>{SIZES.map((v) => <option key={v}>{v}</option>)}
