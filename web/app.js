@@ -26,7 +26,7 @@ function route() {
 }
 
 const val = {
-  fav: s => favs.has(s.code) ? 1 : 0, code: s => s.code, name: s => s.name,
+  fav: s => favs.has(s.code) ? 1 : 0, code: s => s.code, name: s => s.name, sector: s => s.sector,
   price: s => s.metrics.price, yield: s => s.metrics.yield, avg: s => s.metrics.yield_avg5, inc: s => s.metrics.increase_years,
   nocut: s => s.metrics.nocut_years, payout: s => s.metrics.payout, per: s => s.metrics.per,
   pbr: s => s.metrics.pbr, score: s => s.signal.score,
@@ -41,11 +41,11 @@ function renderList() {
   rows.sort((a, b) => { const x = f(a), y = f(b); if (x == null) return 1; if (y == null) return -1; return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
   $("#tbl tbody").innerHTML = rows.map(s => { const m = s.metrics; return `<tr data-c="${s.code}">
     <td><span class="star ${favs.has(s.code) ? "on" : ""}" data-f="${s.code}">${favs.has(s.code) ? "★" : "☆"}</span></td>
-    <td>${s.code}</td><td>${esc(s.name)}</td><td class="n">${m.price == null ? "-" : m.price.toLocaleString("ja-JP") + "円"}</td><td class="n"><b>${fmt(m.yield, 2, "%")}</b></td><td class="n">${fmt(m.yield_avg5, 2, "%")}</td>
+    <td>${s.code}</td><td>${esc(s.name)}</td><td>${esc(s.sector || "-")}</td><td class="n">${m.price == null ? "-" : m.price.toLocaleString("ja-JP") + "円"}</td><td class="n"><b>${fmt(m.yield, 2, "%")}</b></td><td class="n">${fmt(m.yield_avg5, 2, "%")}</td>
     <td class="n">${m.increase_years}年</td><td class="n">${m.nocut_years}年</td><td class="n">${fmt(m.payout, 0, "%")}</td>
     <td class="n">${fmt(m.per, 1)}</td><td class="n">${fmt(m.pbr, 2)}</td>
     <td class="n">${s.signal.score} <span class="badge b-${s.signal.label}">${s.signal.label}</span></td></tr>`; }).join("")
-    || `<tr><td colspan="12">該当する銘柄がありません</td></tr>`;
+    || `<tr><td colspan="13">該当する銘柄がありません</td></tr>`;
   for (const tr of document.querySelectorAll("#tbl tbody tr[data-c]")) tr.onclick = e => {
     const fc = e.target.dataset.f;
     if (fc) { favs.has(fc) ? favs.delete(fc) : favs.add(fc); localStorage.setItem("favs", JSON.stringify([...favs])); renderList(); }

@@ -7,6 +7,7 @@ import yfinance as yf
 
 sys.path.insert(0, str(Path(__file__).parent))
 from metrics import build
+import screen
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -15,7 +16,7 @@ def pct(v):
     return None if v is None else round(v * 100, 2)
 
 
-def fetch(code, policy, name=None):
+def fetch(code, policy, name=None, sector=None):
     t = yf.Ticker(f"{code}.T")
     hist = t.history(period="6y", auto_adjust=False)  # 配当調整なしの実株価
     prices = [(i.strftime("%Y-%m-%d"), round(float(c), 2)) for i, c in hist["Close"].dropna().items()]
@@ -34,7 +35,7 @@ def fetch(code, policy, name=None):
         print(f"  financials skipped: {e}")
     return {
         "code": code, "name": name or info.get("longName") or info.get("shortName") or code,
-        "sector": info.get("sector"), "policy": policy, "prices": prices, "dividends": divs,
+        "sector": sector or info.get("sector"), "policy": policy, "prices": prices, "dividends": divs,
         "fundamentals": {
             "per": info.get("trailingPE"), "pbr": info.get("priceToBook"),
             "roe": pct(info.get("returnOnEquity")), "payout": pct(info.get("payoutRatio")),
@@ -46,17 +47,46 @@ def fetch(code, policy, name=None):
     }
 
 
+def fetch_retry(code, policy, name, sector, tries=3):
+    for n in range(tries):
+        try:
+            return fetch(code, policy, name, sector)
+        except Exception as e:
+            print(f"  retry {code} ({n + 1}/{tries}): {e}")
+            time.sleep(5 * (n + 1))
+    raise RuntimeError(f"{code}: gave up")
+
+
+def candidates():
+    """ウォッチ銘柄(tickers.json) + 利回りスクリーニング候補。"""
+    watch = json.loads((ROOT / "tickers.json").read_text())
+    out = [dict(t, watch=True) for t in watch]
+    cfg = json.loads((ROOT / "screening.json").read_text())
+    if not cfg.get("enabled"):
+        return out
+    try:
+        uni = screen.load_universe(cfg["markets"])
+        print(f"universe: {len(uni)} stocks")
+        ys = screen.screen_yields([c for c, _, _ in uni])
+        picked = screen.pick(ys, uni, cfg, {t["code"] for t in watch})
+        print(f"screened in: {len(picked)} (yield {cfg['min_yield']}-{cfg['max_yield']}%)")
+        out += picked
+    except Exception as e:
+        print(f"SCREENING FAILED, watchlist only: {e}")
+    return out
+
+
 def main():
-    tickers = json.loads((ROOT / "tickers.json").read_text())
+    tickers = candidates()
     stocks, failed = [], []
     for tk in tickers:
         try:
             print("fetch", tk["code"])
-            stocks.append(build(fetch(tk["code"], tk.get("policy", ""), tk.get("name"))))
+            stocks.append(build(fetch_retry(tk["code"], tk.get("policy", ""), tk.get("name"), tk.get("sector"))))
         except Exception as e:
             print("  FAILED", e)
             failed.append(tk["code"])
-        time.sleep(1)
+        time.sleep(1.5)
     if not stocks:
         sys.exit("no data fetched; keeping previous file")
     out = {"generated": date.today().isoformat(), "sample": False, "failed": failed, "stocks": stocks}
