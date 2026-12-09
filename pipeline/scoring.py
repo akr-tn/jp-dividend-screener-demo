@@ -174,8 +174,8 @@ def _payout(m) -> Optional[Rule]:
     po = m.get("payout")
     if po is None or po <= 0:
         return None
-    pts = _tier(po, [(50, 5), (70, 3), (90, 1)], reverse=True)
-    return Rule(STABILITY, 5, pts, po <= 70, f"配当性向 {po:.0f}%(70%以下で余力あり)")
+    pts = _tier(po, [(40, 5), (50, 4), (70, 2), (90, 1)], reverse=True)   # 優良の上限(50%)と、そろえる
+    return Rule(STABILITY, 5, pts, po <= 50, f"配当性向 {po:.0f}%(50%以下で余力あり)")
 
 
 def _earnings_stable(m) -> Optional[Rule]:
