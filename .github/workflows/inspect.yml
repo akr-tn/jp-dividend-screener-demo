@@ -1,8 +1,13 @@
 name: inspect-stock
-# 調査用(一時的)。保存済みの生データから、指定した銘柄の中身と判定をログに出す。データは変更しない。
+# 調査用。保存済みの生データから、指定した銘柄の中身と判定をログに出す(取得も、データの変更もしない)。
+# 使い方: Actions → inspect-stock → Run workflow → codes に銘柄コードを空白区切りで入力(例: 9433 8058)
 on:
-  pull_request:
-    paths: [".github/workflows/inspect.yml"]
+  workflow_dispatch:
+    inputs:
+      codes:
+        description: "銘柄コード(空白区切り。例: 9433 8058)"
+        required: true
+        default: "9433"
 permissions: {contents: read}
 jobs:
   show:
@@ -17,4 +22,5 @@ jobs:
           path: cache/raw.json.gz
           key: raw-data-inspect
           restore-keys: raw-data-
-      - run: python -m pipeline.show 9433
+      - run: python -m pipeline.show ${{ inputs.codes }}
+        env: {PYTHONIOENCODING: utf-8}
