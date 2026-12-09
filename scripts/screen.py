@@ -1,19 +1,53 @@
 """東証全銘柄から、利回り条件に合う候補を絞り込む(無料: JPX公開一覧 + yfinance一括取得)。"""
-import io, time
+import io, re, time
+from urllib.parse import urljoin
 from datetime import date, timedelta
 
 import pandas as pd
 import requests
 import yfinance as yf
 
-JPX_URL = "https://www.jpx.co.jp/markets/statistics-equities/misc/tvdivq0000001vg2-att/data_j.xls"
+JPX_PAGE = "https://www.jpx.co.jp/markets/statistics-equities/misc/01.html"
+JPX_URLS = [
+    "https://www.jpx.co.jp/markets/statistics-equities/misc/tvdivq0000001vg2-att/data_j.xlsx",
+    "https://www.jpx.co.jp/markets/statistics-equities/misc/tvdivq0000001vg2-att/data_j.xls",
+]
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; kabu-dividend-demo)"}
+
+
+def find_links(html, base=JPX_PAGE):
+    """一覧ページのHTMLから data_j の Excel リンクを探す。"""
+    return [urljoin(base, h) for h in re.findall(r'href="([^"]*data_j[^"]*\.xlsx?)"', html, flags=re.I)]
+
+
+def download_list():
+    """既知のURL -> ページ内リンクの順に試し、最初に取れたExcelのバイト列を返す。"""
+    errors, tried = [], set()
+    urls = list(JPX_URLS)
+    for attempt in range(2):
+        for u in urls:
+            if u in tried:
+                continue
+            tried.add(u)
+            try:
+                r = requests.get(u, timeout=60, headers=HEADERS)
+                r.raise_for_status()
+                return r.content
+            except Exception as e:
+                errors.append(f"{u}: {e}")
+        if attempt == 0:  # 既知URLが全滅したら、ページからリンクを探す
+            try:
+                r = requests.get(JPX_PAGE, timeout=60, headers=HEADERS)
+                r.raise_for_status()
+                urls = find_links(r.text)
+            except Exception as e:
+                errors.append(f"{JPX_PAGE}: {e}")
+    raise RuntimeError("JPX list not found; " + " | ".join(errors))
 
 
 def load_universe(markets):
     """[(code, 日本語名, 33業種)]。ETF・REIT等は除外し、指定市場の内国株のみ。"""
-    r = requests.get(JPX_URL, timeout=60, headers={"User-Agent": "Mozilla/5.0"})
-    r.raise_for_status()
-    df = pd.read_excel(io.BytesIO(r.content), dtype=str)
+    df = pd.read_excel(io.BytesIO(download_list()), dtype=str)
     seg = df["市場・商品区分"].fillna("")
     mask = seg.apply(lambda s: "内国株式" in s and any(m in s for m in markets))
     df = df[mask]
