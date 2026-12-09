@@ -4,8 +4,8 @@ import { defaultFilters, type Filters } from "./stocks";
 /** 一覧の表示設定(タブ・絞り込み・並び順)。詳細画面から戻っても、再読み込みしても残す */
 export interface ListPrefs {
   view: "all" | "quality";
-  /** simple=銘柄・株価・利回り・買い時だけ(横にスクロールしない)、full=すべての列 */
-  layout: "simple" | "full";
+  /** simple=かんたん(横にスクロールしない)、full=すべての列(銘柄を左に固定)、legacy=従来(この変更の前の表。比較用) */
+  layout: "simple" | "full" | "legacy";
   /** onlyQuality は view から決まるので、ここでは使わない */
   filters: Filters;
   sortKey: SortKey;
@@ -26,7 +26,7 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
   const view = r.view === "quality" ? "quality" : "all";
   return {
     view,
-    layout: r.layout === "full" ? "full" : "simple",
+    layout: r.layout === "full" || r.layout === "legacy" ? r.layout : "simple",
     filters: {
       query: typeof f.query === "string" ? f.query : d.query,
       minYield: num(f.minYield, d.minYield),

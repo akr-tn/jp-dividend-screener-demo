@@ -12,7 +12,7 @@ interface Props extends Ctx {
 
 export default function StockTable({ rows, view, layout, priceDate, favs, onSort, onToggleFav, onOpen }: Props) {
   const keys = VIEW_COLUMNS[layout][view];
-  const ctx: Ctx = { priceDate, favs, onToggleFav, streakInName: layout === "simple" && view === "quality" };
+  const ctx: Ctx = { priceDate, favs, onToggleFav, streakInName: layout === "simple" && view === "quality", showBuyLevel: layout === "simple" };
   return (
     <div className="table-wrap">
       <table className={layout}>

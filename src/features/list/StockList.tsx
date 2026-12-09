@@ -49,6 +49,8 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
         <div className="layout-toggle" role="group" aria-label="表示の切り替え">
           <button className={layout === "simple" ? "on" : ""} aria-pressed={layout === "simple"} onClick={() => switchLayout("simple")}>かんたん</button>
           <button className={layout === "full" ? "on" : ""} aria-pressed={layout === "full"} onClick={() => switchLayout("full")}>くわしく</button>
+          <button className={layout === "legacy" ? "on" : ""} aria-pressed={layout === "legacy"} onClick={() => switchLayout("legacy")}
+            title="この変更の前の表(比較用)">従来</button>
         </div>
       </div>
       {view === "quality" && (
@@ -58,8 +60,8 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
           配当の実績を重視した列で表示します。機械的な目安で、将来の増配を保証するものではありません。
         </p>
       )}
-      <FilterBar filters={effective} onChange={(f) => onPrefs({ ...prefs, filters: { ...f, onlyQuality: false } })} />
-      {layout === "full" && <p className="sub scroll-hint">← 横にスクロールすると、続きの列が見えます(銘柄は左に固定)</p>}
+      <FilterBar collapsible={layout !== "legacy"} filters={effective} onChange={(f) => onPrefs({ ...prefs, filters: { ...f, onlyQuality: false } })} />
+      {layout !== "simple" && <p className="sub scroll-hint">← 横にスクロールすると、続きの列が見えます{layout === "full" ? "(銘柄は左に固定)" : ""}</p>}
       <StockTable rows={rows} view={view} layout={layout} priceDate={priceDate} favs={favs} onSort={onSort} onToggleFav={onToggleFav} onOpen={onOpen} />
     </section>
   );
