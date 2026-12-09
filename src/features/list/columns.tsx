@@ -12,8 +12,6 @@ export interface Ctx {
   onToggleFav: (code: string) => void;
   /** 銘柄の列に、連続増配・非減配も出す(かんたん表示の優良銘柄。列を増やさず、スマホでも横に流さないため) */
   streakInName?: boolean;
-  /** 株価・利回りの下に、買い時の株価・利回りも出す(かんたん表示。現在値と買い時の水準を、同じ場所で見比べるため) */
-  showBuyLevel?: boolean;
 }
 
 interface Column {
@@ -73,20 +71,20 @@ const COLUMNS: Record<SortKey, Column> = {
   price: {
     label: "株価", numeric: true,
     sub: ({ priceDate }) => priceDate && <div className="th-sub">{md(priceDate)}時点</div>,
-    render: (s, { priceDate, showBuyLevel }) => (
+    render: (s, { priceDate }) => (
       <>
         {price(s.metrics.price)}
-        {showBuyLevel && s.metrics.buy_price != null && <div className="sub" title="この株価まで下がると、利回りが買い時利回りになります">買い時 {price(s.metrics.buy_price)}</div>}
+        {s.metrics.buy_price != null && <div className="sub" title="この株価まで下がると、利回りが買い時利回りになります">買い時 {price(s.metrics.buy_price)}</div>}
         {isStalePrice(s, priceDate) && <div className="sub stale" title="他の銘柄より古い株価です(取引停止・取得の遅れなど)">{md(s.metrics.price_date)}時点</div>}
       </>
     ),
   },
   yield: {
     label: "利回り", numeric: true, cls: (s) => (inBuyZone(s) ? "in-zone" : ""),
-    render: (s, { showBuyLevel }) => (
+    render: (s) => (
       <>
         <b>{fmt(s.metrics.yield, 2, "%")}</b>
-        {showBuyLevel && s.metrics.buy_yield != null && <div className="sub" title="過去5年の月末利回りの上位30%ライン。いまの利回りがこれ以上なら、緑で表示します">買い時 {fmt(s.metrics.buy_yield, 2, "%")}</div>}
+        {s.metrics.buy_yield != null && <div className="sub" title="過去5年の月末利回りの上位30%ライン。いまの利回りがこれ以上なら、緑で表示します">買い時 {fmt(s.metrics.buy_yield, 2, "%")}</div>}
       </>
     ),
   },
@@ -143,30 +141,26 @@ const COLUMNS: Record<SortKey, Column> = {
   },
 };
 
-export type Layout = "simple" | "full" | "legacy";
+export type Layout = "simple" | "full";
 
-/**
- * 表示ごとの列の並び。
- * simple: 銘柄・株価・利回り・買い時(株価と利回りの下に、買い時の水準も出す)。スマホでも横にスクロールせず、買い時かどうかが一目で分かる。
- *         広い画面(1200px以上)では、規模・景気区分・連続増配・非減配の列も出す(WIDE_ONLY)
- * legacy: この変更の前の表(比較用)。fav・コード・銘柄名を別の列にし、固定もしない
- * full: すべての列(横に長いので、銘柄の列は左に固定する)。優良銘柄は、配当の実績(増配・非減配・増配率・配当性向)を前に出す
- */
 /** かんたん表示で、広い画面(1200px以上)のときだけ出す列。狭い画面では隠す(横にスクロールさせないため) */
 export const WIDE_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["size", "style", "inc", "nocut"]);
 
+/**
+ * 表示ごとの列の並び。株価・利回りの列には、買い時の株価・利回りも、下の行に出す(現在値と買い時の水準を、同じ場所で見比べるため)。
+ * 買い時の列は、判定とスコア、下に「あと▲○%」(買い時株価まで、あと何%下がればよいか)。
+ * simple: 銘柄・株価・利回り・買い時。スマホでも横にスクロールせず、買い時かどうかが一目で分かる。
+ *         広い画面(1200px以上)では、規模・景気区分・連続増配・非減配の列も出す(WIDE_ONLY)
+ * full: すべての列(横に長いので、銘柄の列は左に固定する)。優良銘柄は、配当の実績(増配・非減配・増配率・配当性向)を前に出す
+ */
 export const VIEW_COLUMNS: Record<Layout, Record<View, SortKey[]>> = {
   simple: {
     all: ["stock", "size", "style", "price", "yield", "inc", "nocut", "buy"],
     quality: ["stock", "size", "style", "price", "yield", "inc", "nocut", "buy"],     // 狭い画面では、増配・非減配は銘柄の列の下に出す(Ctx.streakInName)
   },
-  legacy: {
-    all: ["fav", "code", "name", "sector", "size", "style", "price", "yield", "avg", "yieldDev", "buyYield", "toBuy", "inc", "nocut", "score"],
-    quality: ["fav", "code", "name", "sector", "size", "style", "price", "yield", "yieldDev", "inc", "nocut", "cagr", "payout", "roe", "toBuy", "score"],
-  },
   full: {
-    all: ["stock", "size", "style", "price", "yield", "avg", "yieldDev", "buyYield", "toBuy", "inc", "nocut", "score"],     // PER・PBR・配当性向は詳細画面で見る
-    quality: ["stock", "size", "style", "price", "yield", "yieldDev", "inc", "nocut", "cagr", "payout", "roe", "toBuy", "score"],
+    all: ["stock", "sector", "size", "style", "price", "yield", "avg", "yieldDev", "inc", "nocut", "buy"],     // PER・PBR・配当性向は詳細画面で見る
+    quality: ["stock", "sector", "size", "style", "price", "yield", "yieldDev", "inc", "nocut", "cagr", "payout", "roe", "buy"],
   },
 };
 

@@ -27,8 +27,8 @@ describe("normalizePrefs", () => {
     expect(p).toEqual({ ...fallback, filters: { ...defaultFilters, onlyQuality: false } });
   });
 
-  it("layout は full・legacy 以外なら simple(かんたん)にする", () => {
-    expect(normalizePrefs({ layout: "legacy" }, fallback, isKey).layout).toBe("legacy");
+  it("layout は full(と、以前の legacy)以外なら simple(かんたん)にする", () => {
+    expect(normalizePrefs({ layout: "legacy" }, fallback, isKey).layout).toBe("full");   // 廃止した「従来」は、くわしくにする
     expect(normalizePrefs({ layout: "full" }, fallback, isKey).layout).toBe("full");
     expect(normalizePrefs({ layout: "zzz" }, fallback, isKey).layout).toBe("simple");
     expect(normalizePrefs({ view: "quality" }, fallback, isKey).layout).toBe("simple");   // 以前の保存データ(layout なし)

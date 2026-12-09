@@ -15,7 +15,7 @@ export default function App() {
   const priceDate = data ? latestPriceDate(data.stocks) : null;
 
   return (
-    <div className={"page " + (stock ? "detail" : "list" + (prefs.layout === "legacy" ? " legacy" : ""))}>
+    <div className={"page " + (stock ? "detail" : "list")}>
       <header>
         <h1>JP Dividend Screener (Demo)</h1>
         <span id="meta">
