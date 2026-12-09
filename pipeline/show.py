@@ -33,12 +33,61 @@ def show(rec, fetched_on, qcfg):
     print("決算(年, 純利益, EPS):", [(x['year'], x['net_income'], x['eps']) for x in raw["financials"]])
 
 
+# 一般に「優良な高配当・増配銘柄」として挙げられることの多い銘柄の例(筆者の知識による目安。最新の実績とは限らない)
+REFERENCE = {
+    "9433": "KDDI", "9432": "NTT", "9434": "ソフトバンク", "8058": "三菱商事", "8001": "伊藤忠商事", "8031": "三井物産",
+    "2914": "JT", "4452": "花王", "8593": "三菱HCキャピタル", "7466": "SPK", "4732": "ユー・エス・エス", "8316": "三井住友FG",
+    "8306": "三菱UFJ", "8766": "東京海上HD", "1928": "積水ハウス", "1925": "大和ハウス工業", "7751": "キヤノン",
+    "5108": "ブリヂストン", "4063": "信越化学工業", "8591": "オリックス", "9984": "ソフトバンクG", "6501": "日立製作所",
+}
+
+
+def summary(cache, qcfg):
+    """優良判定の全体像: 優良に入った銘柄、惜しい銘柄(非減配は十分だが連続増配が足りない)、基準の例との照合。"""
+    rows = []
+    for rec in cache["records"]:
+        s = build(rec["raw"], cache["fetched_on"], quality=qcfg)
+        rows.append((rec, s))
+    q = [(r, s) for r, s in rows if s["quality"]]
+    c = quality_criteria(qcfg)
+    print(f"\n全 {len(rows)} 銘柄(うちウォッチ {sum(1 for r, _ in rows if r['tk'].get('watch'))})")
+    print(f"優良 {len(q)} 銘柄(ウォッチ {sum(1 for r, _ in q if r['tk'].get('watch'))} / 自動選定 {sum(1 for r, _ in q if not r['tk'].get('watch'))})"
+          f"  基準: 非減配{c['min_nocut_years']}年以上・連続増配{c['min_increase_years']}年以上・警告なし")
+
+    def line(rec, s):
+        m, sg = s["metrics"], s["signal"]
+        return (f"{rec['raw']['code']} {str(s['name'])[:14]:<14} 増配{m['increase_years']:>2} 非減配{m['nocut_years']:>2} "
+                f"利回り{m['yield'] if m['yield'] is not None else '-':>5} 性向{m['payout'] if m['payout'] is not None else '-':>5} "
+                f"ROE{m['roe'] if m['roe'] is not None else '-':>5} 規模{s.get('size') or '-'} {s.get('style') or '-'} "
+                f"{s.get('sector') or '-'} score{sg['score']} {sg['label']}")
+
+    print("\n--- 優良(連続増配の長い順) ---")
+    for rec, s in sorted(q, key=lambda x: -x[1]["metrics"]["increase_years"]):
+        print(line(rec, s))
+    near = [(r, s) for r, s in rows if not s["quality"] and s["metrics"]["nocut_years"] >= c["min_nocut_years"]
+            and not s["signal"]["warnings"]]
+    print(f"\n--- 非減配{c['min_nocut_years']}年以上・警告なしなのに優良でない銘柄(連続増配が{c['min_increase_years']}年未満) {len(near)}銘柄 ---")
+    for rec, s in sorted(near, key=lambda x: -x[1]["metrics"]["nocut_years"])[:40]:
+        print(line(rec, s))
+    print("\n--- 基準の例との照合 ---")
+    by = {r["raw"]["code"]: (r, s) for r, s in rows}
+    for code, name in REFERENCE.items():
+        if code not in by:
+            print(f"{code} {name}: 対象外(取得していない)")
+            continue
+        rec, s = by[code]
+        why = "優良" if s["quality"] else "×(" + "; ".join(s["signal"]["warnings"] or [f"連続増配{s['metrics']['increase_years']}年・非減配{s['metrics']['nocut_years']}年"]) + ")"
+        print(f"{code} {name}: {why}  | {line(rec, s)[7:]}")
+
+
 def main(codes):
     cache = rawcache.load(RAW_PATH, today=date.today(), max_age_days=3650)
     if not cache:
         sys.exit("保存済みの生データがありません")
     print(f"生データ: 取得日 {cache['fetched_on']} / {len(cache['records'])}銘柄 / 失敗 {cache['failed']}")
     qcfg = load_screening().get("quality")
+    if codes == ["quality"]:
+        return summary(cache, qcfg)
     by = {r["tk"]["code"]: r for r in cache["records"]}
     for code in codes:
         if code in by:

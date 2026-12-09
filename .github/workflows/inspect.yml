@@ -1,7 +1,10 @@
 name: inspect-stock
 # 調査用。保存済みの生データから、指定した銘柄の中身と判定をログに出す(取得も、データの変更もしない)。
+# 銘柄コードの代わりに quality と入れると、優良判定の全体像(優良の一覧、惜しい銘柄、基準の例との照合)を出す。
 # 使い方: Actions → inspect-stock → Run workflow → codes に銘柄コードを空白区切りで入力(例: 9433 8058)
 on:
+  pull_request:
+    paths: ["pipeline/show.py", ".github/workflows/inspect.yml"]   # PR の確認用(銘柄を指定しない場合は、優良判定の全体像を出す)
   workflow_dispatch:
     inputs:
       codes:
@@ -22,5 +25,5 @@ jobs:
           path: cache/raw.json.gz
           key: raw-data-inspect
           restore-keys: raw-data-
-      - run: python -m pipeline.show ${{ inputs.codes }}
+      - run: python -m pipeline.show ${{ inputs.codes || 'quality' }}
         env: {PYTHONIOENCODING: utf-8}
