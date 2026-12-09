@@ -83,7 +83,7 @@ const COLUMNS: Record<SortKey, Column> = {
     render: (s, { showBuyLevel }) => (
       <>
         <b>{fmt(s.metrics.yield, 2, "%")}</b>
-        {showBuyLevel && s.metrics.buy_yield != null && <div className="sub" title="過去5年の月末利回りの上位30%ライン。これ以上なら買い時圏">買い時 {fmt(s.metrics.buy_yield, 2, "%")}</div>}
+        {showBuyLevel && s.metrics.buy_yield != null && <div className="sub" title="過去5年の月末利回りの上位30%ライン。いまの利回りがこれ以上なら、緑で表示します">買い時 {fmt(s.metrics.buy_yield, 2, "%")}</div>}
       </>
     ),
   },
@@ -101,11 +101,7 @@ const COLUMNS: Record<SortKey, Column> = {
       return (
         <>
           {m.buy_price == null ? "-" : price(m.buy_price)}
-          {m.to_buy_pct != null && (
-            <div className={"sub" + (inBuyZone(s) ? " in-zone" : "")}>
-              {inBuyZone(s) ? "買い時圏" : `あと▲${m.to_buy_pct.toFixed(1)}%`}
-            </div>
-          )}
+          {m.to_buy_pct != null && !inBuyZone(s) && <div className="sub">あと▲{m.to_buy_pct.toFixed(1)}%</div>}
         </>
       );
     },
@@ -125,9 +121,9 @@ const COLUMNS: Record<SortKey, Column> = {
       <>
         {s.signal.warnings.length > 0 && <span className="warn-mark" title={s.signal.warnings.join("\n")}>⚠</span>}
         <span className={`badge b-${s.signal.label}`}>{s.signal.label}</span> <b>{s.signal.score}</b>
-        {s.metrics.to_buy_pct != null && (
-          <div className={"sub" + (inBuyZone(s) ? " in-zone" : "")} title={s.metrics.buy_price == null ? undefined : `買い時株価 ${price(s.metrics.buy_price)}`}>
-            {inBuyZone(s) ? "買い時圏" : `あと▲${s.metrics.to_buy_pct.toFixed(1)}%`}
+        {s.metrics.to_buy_pct != null && !inBuyZone(s) && (
+          <div className="sub" title={s.metrics.buy_price == null ? undefined : `買い時株価 ${price(s.metrics.buy_price)}`}>
+            あと▲{s.metrics.to_buy_pct.toFixed(1)}%
           </div>
         )}
       </>
