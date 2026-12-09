@@ -8,11 +8,17 @@ def pct(v):
     return None if v is None else round(v * 100, 2)
 
 
+class NoDataError(Exception):
+    """株価がまったく取れない(上場廃止・コード変更・Yahoo側の欠落)。再試行しても同じなので、失敗として扱う。"""
+
+
 def fetch(code, policy, name=None, sector=None, size=None, style=None):
     t = yf.Ticker(f"{code}.T")
     # 配当調整なしの実株価。利回り推移(10年)に、TTM配当を出すための1年分を足して11年取る
     hist = t.history(period="11y", auto_adjust=False)
     prices = [(i.strftime("%Y-%m-%d"), round(float(c), 2)) for i, c in hist["Close"].dropna().items()]
+    if not prices:
+        raise NoDataError(f"{code}: 株価が取得できません(上場廃止・コード変更の可能性)")
     divs = [(i.strftime("%Y-%m-%d"), float(v)) for i, v in t.dividends.items() if v > 0]
     # 直近60営業日の平均売買代金(円)=流動性の指標
     recent = hist[["Close", "Volume"]].dropna().tail(60)
@@ -63,6 +69,8 @@ def fetch_retry(code, policy, name, sector, size=None, style=None, tries=3):
     for n in range(tries):
         try:
             return fetch(code, policy, name, sector, size, style)
+        except NoDataError:
+            raise     # 再試行しない
         except Exception as e:
             print(f"  retry {code} ({n + 1}/{tries}): {e}")
             time.sleep(5 * (n + 1))

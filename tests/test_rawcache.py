@@ -186,3 +186,55 @@ def test_no_records_exits_without_overwriting(env, monkeypatch):
     with pytest.raises(SystemExit):
         fetch.main()
     assert not (env / "stocks.json").exists()
+
+
+# ---------- 株価が取れない銘柄は一覧に残さない ----------
+class _EmptyTicker:
+    def __init__(self, symbol):
+        import pandas as pd
+        self.history_df = pd.DataFrame({"Close": [], "Volume": []})
+
+    def history(self, **kw):
+        return self.history_df
+
+    dividends = __import__("pandas").Series([], dtype=float)
+    info = {}
+    financials = balance_sheet = None
+
+
+def test_fetch_raises_when_no_prices(monkeypatch):
+    from pipeline import yahoo
+    monkeypatch.setattr(yahoo.yf, "Ticker", _EmptyTicker)
+    with pytest.raises(yahoo.NoDataError):
+        yahoo.fetch("9613", "")
+
+
+def test_fetch_retry_does_not_retry_no_data(monkeypatch):
+    from pipeline import yahoo
+    calls = []
+
+    def boom(*a, **k):
+        calls.append(1)
+        raise yahoo.NoDataError("none")
+
+    monkeypatch.setattr(yahoo, "fetch", boom)
+    monkeypatch.setattr(yahoo.time, "sleep", lambda s: None)
+    with pytest.raises(yahoo.NoDataError):
+        yahoo.fetch_retry("9613", "", None, None)
+    assert len(calls) == 1
+
+
+def test_reuse_drops_cached_records_without_prices():
+    empty = rec("1111")
+    empty["raw"]["prices"] = []                       # 旧版で保存された、株価が空の記録
+    auto_empty = rec("3333", watch=False, reason="高利回り")
+    auto_empty["raw"]["prices"] = []
+    cache = {"records": [empty, auto_empty, rec("2222")]}
+    records, missing = fetch.reuse_raw(cache, [{"code": "1111"}, {"code": "2222"}])
+    assert [r["tk"]["code"] for r in records] == ["2222"]      # 空の自動選定は使わない
+    assert [t["code"] for t in missing] == ["1111"]            # 空のウォッチ銘柄は取り直す
+
+
+def test_watchlist_has_no_known_delisted_codes():
+    codes = {t["code"] for t in config.load_tickers()}
+    assert not codes & {"8355", "9613"}                        # 上場廃止(静岡銀行→5831、NTTデータ)
