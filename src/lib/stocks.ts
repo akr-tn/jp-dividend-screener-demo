@@ -23,7 +23,7 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
   sector: (s) => s.sector,
   price: (s) => s.metrics.price,
   yield: (s) => s.metrics.yield,
-  avg: (s) => s.metrics.yield_avg5,
+  avg: (s) => s.metrics.yield_avg,
   buyYield: (s) => s.metrics.buy_yield,
   toBuy: (s) => s.metrics.to_buy_pct,
   inc: (s) => s.metrics.increase_years,

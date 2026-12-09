@@ -10,7 +10,8 @@ def pct(v):
 
 def fetch(code, policy, name=None, sector=None):
     t = yf.Ticker(f"{code}.T")
-    hist = t.history(period="6y", auto_adjust=False)  # 配当調整なしの実株価
+    # 配当調整なしの実株価。利回り推移(10年)に、TTM配当を出すための1年分を足して11年取る
+    hist = t.history(period="11y", auto_adjust=False)
     prices = [(i.strftime("%Y-%m-%d"), round(float(c), 2)) for i, c in hist["Close"].dropna().items()]
     divs = [(i.strftime("%Y-%m-%d"), float(v)) for i, v in t.dividends.items() if v > 0]
     # 直近60営業日の平均売買代金(円)=流動性の指標

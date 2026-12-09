@@ -18,7 +18,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack: () => void }) {
   const m = s.metrics, g = s.signal;
   const yieldLines: RefLine[] = [];
-  if (m.yield_avg5 != null) yieldLines.push({ value: m.yield_avg5, label: "平均" });
+  if (m.yield_avg != null) yieldLines.push({ value: m.yield_avg, label: "平均" });
   if (m.buy_yield != null) yieldLines.push({ value: m.buy_yield, label: "買い時ライン", color: "var(--good)", left: true });
   return (
     <section>
@@ -62,7 +62,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
       </div>
 
       <div className="two">
-        <Card title="配当利回りの推移(5年・月末)"><LineChart points={s.yield_history} lines={yieldLines} unit="%" /></Card>
+        <Card title={`配当利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}><LineChart points={s.yield_history} lines={yieldLines} unit="%" /></Card>
         <Card title="1株当たり年間配当"><BarChart rows={s.annual_dividends} /></Card>
       </div>
 

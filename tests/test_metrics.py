@@ -38,6 +38,28 @@ def test_yield_history_monthly():
     assert ys and all(abs(v - 4.0) < 1e-9 for _, v in ys)
 
 
+def test_yield_history_covers_ten_years():
+    from pipeline.metrics import YIELD_YEARS
+    prices = [(f"{y}-{m:02d}-15", 1000.0) for y in range(2014, 2027) for m in range(1, 13) if (y, m) <= (2026, 6)]
+    dv = divs(*[(y, m, 15.0) for y in range(2014, 2027) for m in (3, 9) if (y, m) <= (2026, 6)])
+    ys = yield_history(prices, dv)
+    assert YIELD_YEARS == 10
+    assert 118 <= len(ys) <= 122            # 約10年分の月末
+    assert ys[0][0] < "2016-09-01"
+
+
+def test_build_reports_span_and_keeps_chart_short():
+    prices = [(f"{y}-{m:02d}-{d:02d}", 1000.0) for y in range(2015, 2027) for m in range(1, 13) for d in (5, 25)
+              if (y, m) <= (2026, 6)]
+    dv = divs(*[(y, mth, 15) for y in range(2014, 2027) for mth in (3, 9) if (y, mth) <= (2026, 6)])
+    s = build({"code": "0000", "name": "t", "prices": prices, "dividends": dv,
+               "fundamentals": {}, "financials": []}, today=TODAY)
+    assert 9 <= s["metrics"]["yield_years"] <= 10
+    assert s["metrics"]["yield_avg"] is not None
+    assert s["yield_history"][0][0] < "2017-01-01"                 # 利回り推移は約10年
+    assert s["price_history"][0][0] >= "2020-06-01"                # 株価チャートは直近6年だけ
+
+
 def test_build_end_to_end():
     prices = [(f"{y}-{m:02d}-{day:02d}", 1000.0) for y in range(2021, 2027)
               for m in range(1, 13) for day in (5, 25) if (y, m) <= (2026, 6)]

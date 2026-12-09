@@ -48,7 +48,11 @@ def ttm_at(divs, at):
     return sum(a for ds, a in divs if lo < _d(ds) <= at)
 
 
-def yield_history(prices, divs, years=5):
+YIELD_YEARS = 10   # 利回り推移・平均・買い時ライン・過去比較の対象期間(年)
+PRICE_CHART_YEARS = 6   # 画面の株価推移グラフに載せる期間(JSONの大きさを抑える)
+
+
+def yield_history(prices, divs, years=YIELD_YEARS):
     """月末ごとの(日付, 配当利回り%)。"""
     if not prices:
         return []
@@ -134,7 +138,7 @@ def quantile(values, q):
 def buy_line(yield_values, ttm_dividend, price):
     """買い時の目安: (買い時利回り%, 買い時株価, 買い時まで下がる必要のある率%)。
 
-    買い時利回り = その銘柄の過去5年の月末利回りの上位30%ライン(70パーセンタイル)。
+    買い時利回り = その銘柄の過去10年(履歴が短ければ取得できた期間)の月末利回りの上位30%ライン(70パーセンタイル)。
     買い時株価   = 直近12ヶ月の配当 ÷ 買い時利回り(配当が変わらない前提)。
     買い時まで   = (現在株価 ÷ 買い時株価 − 1)を「下がる必要がある率」にしたもの。0以下なら既に買い時圏。
     履歴が短い(24ヶ月未満)場合や配当がない場合は (None, None, None)。
@@ -170,7 +174,8 @@ def build(raw, today=None):
         "price_date": prices[-1][0] if prices else None,   # 株価の時点(最終取引日)
         "yield": cur_yield,
         "ttm_dividend": round(ttm, 2),
-        "yield_avg5": round(sum(yv) / len(yv), 3) if yv else None,
+        "yield_avg": round(sum(yv) / len(yv), 3) if yv else None,
+        "yield_years": min(YIELD_YEARS, round(len(yv) / 12, 1)) if yv else None,   # 平均・パーセンタイル・買い時ラインの実際の対象年数
         "yield_percentile": percentile(yv, cur_yield) if cur_yield is not None else None,
         "increase_years": inc,
         "nocut_years": nocut,
@@ -198,7 +203,9 @@ def build(raw, today=None):
     m["earnings_stable"], m["latest_loss"] = earnings_flags(raw.get("financials", []))
     signal = buy_signal(m)
     # 価格推移は週次に間引いて軽量化
-    weekly = prices[::5] + ([prices[-1]] if prices and (len(prices) - 1) % 5 else [])
+    cutoff = (today - timedelta(days=365 * PRICE_CHART_YEARS)).isoformat()
+    recent = [p for p in prices if p[0] >= cutoff]
+    weekly = recent[::5] + ([recent[-1]] if recent and (len(recent) - 1) % 5 else [])
     return {
         "code": raw["code"], "name": raw["name"], "sector": raw.get("sector"),
         "policy": raw.get("policy", ""), "metrics": m,

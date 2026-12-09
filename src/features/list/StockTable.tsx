@@ -9,7 +9,7 @@ const columns: { key: SortKey; label: string; numeric?: boolean }[] = [
   { key: "sector", label: "業種" },
   { key: "price", label: "株価", numeric: true },
   { key: "yield", label: "利回り", numeric: true },
-  { key: "avg", label: "5年平均", numeric: true },
+  { key: "avg", label: "平均利回り", numeric: true },
   { key: "buyYield", label: "買い時利回り", numeric: true },
   { key: "toBuy", label: "買い時株価", numeric: true },
   { key: "inc", label: "連続増配", numeric: true },
@@ -61,7 +61,7 @@ export default function StockTable({ rows, priceDate, favs, onSort, onToggleFav,
                   {isStalePrice(s, priceDate) && <div className="sub stale" title="他の銘柄より古い株価です(取引停止・取得の遅れなど)">{md(m.price_date)}時点</div>}
                 </td>
                 <td className={"n" + (inBuyZone(s) ? " in-zone" : "")}><b>{fmt(m.yield, 2, "%")}</b></td>
-                <td className="n">{fmt(m.yield_avg5, 2, "%")}</td>
+                <td className="n">{fmt(m.yield_avg, 2, "%")}</td>
                 <td className="n">{fmt(m.buy_yield, 2, "%")}</td>
                 <td className="n">
                   {m.buy_price == null ? "-" : price(m.buy_price)}

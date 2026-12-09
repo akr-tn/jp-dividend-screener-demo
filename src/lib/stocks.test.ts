@@ -6,7 +6,7 @@ function stock(code: string, name: string, over: { yield?: number | null; nocut?
   return {
     code, name, sector: null, policy: "", updated: "2026-01-01",
     metrics: {
-      price: 1000, price_date: "2026-12-08", yield: over.yield === undefined ? 3 : over.yield, ttm_dividend: 30, yield_avg5: 3,
+      price: 1000, price_date: "2026-12-08", yield: over.yield === undefined ? 3 : over.yield, ttm_dividend: 30, yield_avg: 3, yield_years: 10,
       yield_percentile: 50, increase_years: 0, nocut_years: over.nocut ?? 0, ma200_dev: 0, dividend_cagr: null, annual_years: 8, earnings_stable: null, latest_loss: null,
       debt_to_equity: null, current_ratio: null, fcf: null, fcf_coverage: null, volatility: null, avg_turnover: null,
       per_vs_sector: null, pbr_vs_sector: null, buy_yield: null, buy_price: null, to_buy_pct: null, per: null, pbr: null,

@@ -6,7 +6,10 @@ export interface Metrics {
   price_date: string | null;
   yield: number | null;
   ttm_dividend: number;
-  yield_avg5: number | null;
+  /** 履歴期間(最大10年)の月末利回りの平均(%) */
+  yield_avg: number | null;
+  /** 平均・パーセンタイル・買い時ラインの実際の対象年数(最大10。上場が浅い銘柄は短い) */
+  yield_years: number | null;
   yield_percentile: number | null;
   increase_years: number;
   nocut_years: number;
@@ -43,7 +46,7 @@ export interface Metrics {
   /** 同業(取得銘柄内)の中央値に対する倍率。1未満は同業より割安 */
   per_vs_sector: number | null;
   pbr_vs_sector: number | null;
-  /** 買い時利回り(%): 過去5年の月末利回りの上位30%ライン。履歴が24ヶ月未満ならnull */
+  /** 買い時利回り(%): 履歴期間(最大10年)の月末利回りの上位30%ライン。履歴が24ヶ月未満ならnull */
   buy_yield: number | null;
   /** 買い時株価(円) = 直近12ヶ月の配当 ÷ 買い時利回り */
   buy_price: number | null;
