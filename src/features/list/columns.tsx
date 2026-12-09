@@ -100,9 +100,9 @@ const COLUMNS: Record<SortKey, Column> = {
 
 /** 表示ごとの列の並び。優良銘柄は、配当の実績(増配・非減配・増配率・配当性向)を前に出す */
 export const VIEW_COLUMNS: Record<View, SortKey[]> = {
-  all: ["fav", "code", "name", "sector", "size", "cap", "style", "price", "yield", "avg", "yieldDev", "buyYield", "toBuy",
+  all: ["fav", "code", "name", "sector", "size", "style", "price", "yield", "avg", "yieldDev", "buyYield", "toBuy",
     "inc", "nocut", "score"],     // PER・PBR・配当性向は詳細画面で見る(一覧は横に長くしない)
-  quality: ["fav", "code", "name", "sector", "size", "cap", "style", "price", "yield", "yieldDev", "inc", "nocut", "cagr",
+  quality: ["fav", "code", "name", "sector", "size", "style", "price", "yield", "yieldDev", "inc", "nocut", "cagr",
     "payout", "roe", "toBuy", "score"],
 };
 
