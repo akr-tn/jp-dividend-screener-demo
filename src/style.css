@@ -61,7 +61,7 @@ footer{max-width:var(--page);margin:0 auto;padding:8px 16px 32px;color:var(--mut
 .th-sub{font-size:11px;font-weight:400;color:var(--mut)}
 .stale{color:var(--warn)}
 .tags{display:flex;gap:6px;margin-top:4px}
-.tag,.style{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#eef1f5;color:#445}
+.tag,.style{display:inline-block;white-space:nowrap;padding:1px 8px;border-radius:10px;font-size:12px;background:#eef1f5;color:#445}
 .style-ディフェンシブ{background:#e3f3e8;color:#1f6b3a}
 .style-景気敏感{background:#fdeaea;color:#a33}
 .style-中間{background:#eef1f5;color:#556}
@@ -89,7 +89,7 @@ table.full th.stock-cell,table.full td.stock-cell{position:sticky;left:44px;z-in
 table.full th.stock-cell,table.full th.code-cell,table.full th.fav-cell{background:var(--card)}
 .code-cell{white-space:nowrap;overflow:hidden}
 /* 列の幅(PC)。かんたんは、銘柄の列が、残りの幅を使う */
-.col-fav{width:44px}.col-code{width:64px}.col-sector{width:120px}.col-size{width:72px}.col-style{width:84px}
+.col-fav{width:44px}.col-code{width:64px}.col-sector{width:120px}.col-size{width:72px}.col-style{width:116px}
 .col-price,.col-yield{width:110px}.col-avg{width:88px}.col-yieldDev{width:96px}.col-inc,.col-nocut{width:76px}.col-buy{width:150px}
 table.full .col-stock{width:230px}
 table.full{min-width:1290px}   /* くわしく表示は、この幅より狭いときは、横にスクロール */
