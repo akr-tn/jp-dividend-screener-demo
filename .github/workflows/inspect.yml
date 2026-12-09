@@ -1,0 +1,20 @@
+name: inspect-stock
+# 調査用(一時的)。保存済みの生データから、指定した銘柄の中身と判定をログに出す。データは変更しない。
+on:
+  pull_request:
+    paths: [".github/workflows/inspect.yml"]
+permissions: {contents: read}
+jobs:
+  show:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - uses: actions/cache/restore@v6
+        with:
+          path: cache/raw.json.gz
+          key: raw-data-inspect
+          restore-keys: raw-data-
+      - run: python -m pipeline.show 9433
