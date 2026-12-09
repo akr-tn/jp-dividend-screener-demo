@@ -41,7 +41,7 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
         <span className="list-count">{rows.length === stocks.length ? `${stocks.length}銘柄` : `${rows.length} / ${stocks.length}銘柄`}</span>
         <div className="layout-toggle" role="group" aria-label="表示の切り替え">
           <button className={layout === "simple" ? "on" : ""} aria-pressed={layout === "simple"} onClick={() => switchLayout("simple")}
-            title="コード・銘柄・株価・利回り・割安度を、ひと目で(スマホでも、横にスクロールしません)">かんたん</button>
+            title="コード・銘柄・株価・利回り・総合判定を、ひと目で(スマホでも、横にスクロールしません)">かんたん</button>
           <button className={layout === "full" ? "on" : ""} aria-pressed={layout === "full"} onClick={() => switchLayout("full")}
             title="すべての指標を並べて見る(横にスクロールしても、銘柄は左に固定)">くわしく</button>
         </div>
@@ -52,7 +52,7 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
         <summary>優良銘柄の基準</summary>
         <p className="sub tab-note">
           優良: 非減配{criteria.min_nocut_years}年以上{criteria.min_increase_years > 0 ? `・連続増配${criteria.min_increase_years}年以上` : "(配当が同額の年は、減配に数えません。連続増配は問いません)"}(決算期ごとに数えます)で、利回り{criteria.min_yield}%以上・配当性向{criteria.max_payout}%以下・ROE{criteria.min_roe}%以上・時価総額{criteria.min_market_cap_oku}億円以上・1日の売買代金{criteria.min_turnover_man}万円以上(取れない場合は除きません)、
-          かつ割安度スコアの警告(直近の決算期の純利益がマイナス〈赤字〉、直近3年以内の減配など)がない銘柄です。
+          かつ総合スコアの警告(直近の決算期の純利益がマイナス〈赤字〉、直近3年以内の減配など)がない銘柄です。
           機械的な目安で、将来の増配を保証するものではありません。
         </p>
       </details>

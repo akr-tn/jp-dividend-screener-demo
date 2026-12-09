@@ -1,8 +1,10 @@
 """買い時スコア(0〜100の目安)。8つの観点で採点し、危険信号があれば上限をかける。
 
-観点と配点(満点):
-  割安度 45 / 配当の安定性 13 / 財務健全性 8 / 配当のキャッシュ裏付け 8 /
-  成長性 8 / 収益性 6 / タイミング 8 / 株価の安定性・流動性 4
+3つの点数(各0〜100)と、その配点(合計100):
+  割安度 40 = 割安度の観点 32 + タイミング 8
+  安定性 30 = 配当の安定性 13 + 財務健全性 8 + 配当のキャッシュ裏付け 5 + 株価の安定性・流動性 4
+  成長性 30 = 成長性(配当・売上・利益・EPS) 20 + 収益性(ROE・営業利益率) 10
+総合スコアは、3つを合わせた点数。割安度だけでなく、安定性と成長性も見る(下の「安定性・成長性の条件」)。
 
 割安度は「利回りの水準」と「その銘柄自身の過去と比べて安いか」を見る:
   利回りの水準(3〜5%を最も高く評価。6%以上は加点しない) /
@@ -20,6 +22,8 @@
 - 警告(配当性向100%超など)が1つでもあれば、スコアは WARNING_CAP を超えない(=「買い時」にならない)。
 - 「買い時」には、過去比較の物差し(利回り・PER・PBR・株価位置)のうち2つ以上が割安を示すことが必要
   (valuation_gate)。1つしか割安を示さない銘柄は「検討」止まり。買い時を絞るための条件。
+- 安定性が STABILITY_MIN 点、成長性が GROWTH_MIN 点に届かない銘柄も、「買い時」にしない(balance_gate)。
+  割安でも、配当や財務が不安定、または成長しない銘柄を、除くため。使える指標が少ない(配点の40%未満)ときは、判定しない。
 - 時価総額が BUY_MIN_MARKET_CAP(300億円)未満の銘柄も、「買い時」にしない(size_limit)。小型の低流動株が、
   高利回りだけで買い時に偏るのを避けるため。時価総額が取れない銘柄は、この条件の対象外(除かない)。
 """
@@ -29,12 +33,14 @@ LABEL_BUY, LABEL_CONSIDER, LABEL_WAIT = "買い時", "検討", "様子見"
 THRESHOLD_BUY, THRESHOLD_CONSIDER = 70, 50
 WARNING_CAP = THRESHOLD_BUY - 1
 BUY_MIN_MARKET_CAP = 300e8   # 買い時にする時価総額の下限(円)=300億円
+STABILITY_MIN, GROWTH_MIN = 50, 40   # 「買い時」にするための、安定性・成長性の点数(0〜100)の下限(経験則。検証できていない)
+GATE_MIN_AVAILABLE = 0.4   # 安定性・成長性の判定は、使える指標の配点が、満点の40%以上あるときだけ行う
 
 VALUATION, STABILITY, HEALTH, CASHFLOW, GROWTH, QUALITY, TIMING, MARKET = (
     "valuation", "stability", "health", "cashflow", "growth", "quality", "timing", "market")
 CATEGORY_LABELS = {
-    VALUATION: "割安度", STABILITY: "配当の安定性", HEALTH: "財務健全性", CASHFLOW: "配当のキャッシュ裏付け",
-    GROWTH: "成長性", QUALITY: "収益性", TIMING: "タイミング", MARKET: "株価の安定性・流動性",
+    VALUATION: "割安(利回り・PER・PBRなど)", STABILITY: "配当の安定性", HEALTH: "財務健全性", CASHFLOW: "配当のキャッシュ裏付け",
+    GROWTH: "成長(配当・利益・EPS)", QUALITY: "収益性(ROE・営業利益率)", TIMING: "タイミング", MARKET: "株価の安定性・流動性",
 }
 
 
@@ -192,7 +198,15 @@ def _current_ratio(m) -> Optional[Rule]:
     return Rule(HEALTH, 4, _tier(v, [(1.5, 4), (1.0, 2), (0.8, 1)]), v >= 1.0, f"流動比率 {v:.2f}(1以上で短期の支払い余力あり)")
 
 
-# --- 配当のキャッシュ裏付け(8) ---
+def _equity_ratio(m) -> Optional[Rule]:
+    v = m.get("equity_ratio")
+    if v is None:
+        return None
+    pts = _tier(v, [(50, 3), (35, 2), (20, 1)])
+    return Rule(HEALTH, 3, pts, v >= 40, f"自己資本比率 {v:.0f}%(40%以上で財務に余裕。金融業は対象外)")
+
+
+# --- 配当のキャッシュ裏付け ---
 def _fcf_coverage(m) -> Optional[Rule]:
     v = m.get("fcf_coverage")
     if v is None:
@@ -223,7 +237,16 @@ def _earnings_growth(m) -> Optional[Rule]:
     return Rule(GROWTH, 3, _tier(g, [(10, 3), (0, 2)]), g >= 0, f"利益成長 {g:+.1f}%")
 
 
-# --- 収益性(6) ---
+def _eps_cagr(m) -> Optional[Rule]:
+    g = m.get("eps_cagr")
+    if g is None:
+        return None
+    n = m.get("eps_years")
+    return Rule(GROWTH, 5, _tier(g, [(10, 5), (5, 4), (2, 3), (0, 1)]), g >= 3,
+                f"EPS(1株利益)の年平均成長率 {g:+.1f}%" + (f"(直近{n}期の概算)" if n else ""))
+
+
+# --- 収益性 ---
 def _roe(m) -> Optional[Rule]:
     v = m.get("roe")
     if v is None:
@@ -279,13 +302,49 @@ def _liquidity(m) -> Optional[Rule]:
 RULES: list[Callable[[dict], Optional[Rule]]] = [
     _yield_level, _yield_position, _per_vs_self, _pbr_vs_self, _price_position, _per, _pbr, _sector_relative,
     _nocut, _payout, _earnings_stable, _increase,
-    _debt_to_equity, _current_ratio,
+    _debt_to_equity, _current_ratio, _equity_ratio,
     _fcf_coverage,
-    _dividend_cagr, _revenue_growth, _earnings_growth,
+    _dividend_cagr, _revenue_growth, _earnings_growth, _eps_cagr,
     _roe, _op_margin,
     _ma200, _rsi, _pos52,
     _volatility, _liquidity,
 ]
+
+
+# 各ルールの配点(満点)。ルール関数の中の点は、この満点に合わせて、比例して換算する。合計100。
+WEIGHTS = {
+    # 割安度 40
+    "_yield_level": 12, "_yield_position": 3, "_per_vs_self": 4, "_pbr_vs_self": 3, "_price_position": 3,
+    "_per": 2, "_pbr": 2, "_sector_relative": 3,
+    "_ma200": 3, "_rsi": 3, "_pos52": 2,
+    # 安定性 30
+    "_nocut": 4, "_payout": 5, "_earnings_stable": 4,
+    "_debt_to_equity": 3, "_current_ratio": 2, "_equity_ratio": 3,
+    "_fcf_coverage": 5,
+    "_volatility": 2, "_liquidity": 2,
+    # 成長性 30
+    "_dividend_cagr": 5, "_increase": 3, "_revenue_growth": 3, "_earnings_growth": 4, "_eps_cagr": 5,
+    "_roe": 6, "_op_margin": 4,
+}
+# 観点(カテゴリ)の付け替え: 連続増配は、「配当の成長」として、成長性に入れる
+CATEGORY_OF = {"_increase": GROWTH}
+# 3つの点数。(キー, 表示名, 含む観点, 満点)
+GROUPS = [
+    ("value", "割安度", (VALUATION, TIMING)),
+    ("stability", "安定性", (STABILITY, HEALTH, CASHFLOW, MARKET)),
+    ("growth", "成長性", (GROWTH, QUALITY)),
+]
+GROUP_NOMINAL = {"value": 40, "stability": 30, "growth": 30}   # 各点数の満点(WEIGHTS の合計)
+
+
+def _scaled(rule_fn, m) -> Optional[Rule]:
+    """ルール関数の結果を、WEIGHTS の満点に比例して換算し、観点を付け替える。"""
+    r = rule_fn(m)
+    if r is None:
+        return None
+    name = rule_fn.__name__
+    w = WEIGHTS[name]
+    return Rule(CATEGORY_OF.get(name, r.category), w, round(r.pts / r.max_pts * w, 2), r.ok, r.text)
 
 
 def warnings_for(m: dict) -> list[str]:
@@ -339,22 +398,43 @@ def label_for(score: int) -> str:
     return LABEL_BUY if score >= THRESHOLD_BUY else LABEL_CONSIDER if score >= THRESHOLD_CONSIDER else LABEL_WAIT
 
 
+def group_scores(rules: list) -> list:
+    """3つの点数。使えたルールの満点で正規化(欠損で不利にしない)。available は、使えたルールの配点の割合。"""
+    out = []
+    for key, label, cats in GROUPS:
+        rs = [r for r in rules if r.category in cats]
+        avail = sum(r.max_pts for r in rs)
+        out.append({"key": key, "label": label, "score": round(sum(r.pts for r in rs) / avail * 100) if avail else None,
+                    "available": round(avail / GROUP_NOMINAL[key], 2)})
+    return out
+
+
+def balance_gate(groups: list) -> dict:
+    """安定性・成長性が、下限に届いているか。使える指標が少なければ、その項目は判定しない。"""
+    need = {"stability": STABILITY_MIN, "growth": GROWTH_MIN}
+    failed = [g["label"] for g in groups if g["key"] in need and g["score"] is not None
+              and g["available"] >= GATE_MIN_AVAILABLE and g["score"] < need[g["key"]]]
+    return {"passed": not failed, "failed": failed, "need": need}
+
+
 def buy_signal(m: dict) -> dict:
-    """{score, label, reasons, categories, warnings}。投資助言ではなく目安。"""
-    rules = [r for r in (rule(m) for rule in RULES) if r]
+    """{score, label, reasons, categories, groups, warnings}。投資助言ではなく目安。"""
+    rules = [r for r in (_scaled(rule, m) for rule in RULES) if r]
     total = sum(r.max_pts for r in rules)
     raw = round(sum(r.pts for r in rules) / total * 100) if total else 0
     warnings = warnings_for(m)
     gate = valuation_gate(m)
     size = size_limit(m)
-    score = min(raw, WARNING_CAP) if (warnings or not gate["passed"] or size["limited"]) else raw
+    groups = group_scores(rules)
+    bal = balance_gate(groups)
+    score = min(raw, WARNING_CAP) if (warnings or not gate["passed"] or size["limited"] or not bal["passed"]) else raw
     categories = []
     for key, label in CATEGORY_LABELS.items():
         rs = [r for r in rules if r.category == key]
         if rs:
-            categories.append({"key": key, "label": label, "score": sum(r.pts for r in rs), "max": sum(r.max_pts for r in rs)})
+            categories.append({"key": key, "label": label, "score": round(sum(r.pts for r in rs)), "max": round(sum(r.max_pts for r in rs))})
     return {
         "score": score, "label": label_for(score), "raw_score": raw,
         "reasons": [{"ok": r.ok, "text": r.text, "category": r.category} for r in rules],
-        "categories": categories, "warnings": warnings, "gate": gate, "size_limit": size,
+        "categories": categories, "groups": groups, "warnings": warnings, "gate": gate, "size_limit": size, "balance_gate": bal,
     }

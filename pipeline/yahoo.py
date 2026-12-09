@@ -43,7 +43,8 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
         for col in bs.columns:
             balance.append({"period_end": col.strftime("%Y-%m-%d"),
                             "equity": pick(col, ("Stockholders Equity", "Common Stock Equity")),
-                            "shares": pick(col, ("Ordinary Shares Number", "Share Issued"))})
+                            "shares": pick(col, ("Ordinary Shares Number", "Share Issued")),
+                            "assets": pick(col, ("Total Assets",))})   # 自己資本比率(=自己資本÷総資産)の計算用
         balance.sort(key=lambda r: r["period_end"])
     except Exception as e:
         print(f"  balance sheet skipped: {e}")

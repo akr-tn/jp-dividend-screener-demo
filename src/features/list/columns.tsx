@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Stock } from "../../types";
-import { inBuyZone, isHighDev, isStalePrice, type SortKey } from "../../lib/stocks";
+import { groupScore, inBuyZone, isHighDev, isStalePrice, type SortKey } from "../../lib/stocks";
 import { fmt, md, price, yen } from "../../lib/format";
 import { causeBadges, labelText } from "../../lib/wording";
 
@@ -19,6 +19,15 @@ interface Column {
   cls?: (s: Stock) => string;
   title?: string;
   render: (s: Stock, ctx: Ctx) => ReactNode;
+}
+
+/** 3つの点数(割安度・安定性・成長性)の列。70以上は緑、50未満は赤。取れなければ「-」 */
+function scoreColumn(label: string, key: "value" | "stability" | "growth", title: string): Column {
+  return {
+    label, numeric: true, title,
+    cls: (s) => { const v = groupScore(s, key); return v == null ? "" : v >= 70 ? "sc-hi" : v < 50 ? "sc-lo" : ""; },
+    render: (s) => { const v = groupScore(s, key); return v == null ? "-" : v; },
+  };
 }
 
 const COLUMNS: Record<SortKey, Column> = {
@@ -112,9 +121,12 @@ const COLUMNS: Record<SortKey, Column> = {
   per: { label: "PER", numeric: true, render: (s) => fmt(s.metrics.per, 1) },
   pbr: { label: "PBR", numeric: true, render: (s) => fmt(s.metrics.pbr, 2) },
   cap: { label: "時価総額", numeric: true, title: "株価 × 発行済み株式数(Yahoo Finance)", render: (s) => yen(s.metrics.market_cap) },
+  valueScore: scoreColumn("割安度", "value", "割安度(0〜100)。利回りの水準・過去との比較・PER・PBR・株価位置・タイミング"),
+  stability: scoreColumn("安定性", "stability", "安定性(0〜100)。非減配・配当性向・黒字・有利子負債・自己資本比率・フリーCF・株価の変動"),
+  growth: scoreColumn("成長性", "growth", "成長性(0〜100)。配当・売上・利益・EPSの成長、連続増配、ROE・営業利益率"),
   buy: {
-    label: "割安度", numeric: true,
-    title: "割安度スコアと判定。下の行は、目安利回りになる株価まであと何%下がればよいか(過去の統計で、値上がりを示すものではありません)",
+    label: "総合", numeric: true,
+    title: "総合スコアと判定(割安度・安定性・成長性を合わせた点数)。下の行は、目安利回りになる株価まであと何%下がればよいか(過去の統計で、値上がりを示すものではありません)",
     render: (s) => (
       <>
         {s.signal.warnings.length > 0 && <span className="warn-mark" title={s.signal.warnings.join("\n")}>⚠</span>}
@@ -128,7 +140,7 @@ const COLUMNS: Record<SortKey, Column> = {
     ),
   },
   score: {
-    label: "割安度スコア", numeric: true,
+    label: "総合スコア", numeric: true,
     render: (s) => (
       <>
         {s.signal.warnings.length > 0 && <span className="warn-mark" title={s.signal.warnings.join("\n")}>⚠</span>}
@@ -141,7 +153,9 @@ const COLUMNS: Record<SortKey, Column> = {
 export type Layout = "simple" | "full";
 
 /** かんたん表示で、広い画面(1200px以上)のときだけ出す列。狭い画面では隠す(横にスクロールさせないため) */
-export const WIDE_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["size", "style", "inc", "nocut"]);
+export const WIDE_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["size", "style", "inc", "nocut", "valueScore", "stability", "growth"]);
+/** そのうち、さらに広い画面(1440px以上)のときだけ出す列(3つの点数。銘柄の列が、狭くなりすぎないように) */
+export const WIDER_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["valueScore", "stability", "growth"]);
 
 /**
  * 表示ごとの列の並び(絞り込みの有無に関わらず同じ)。お気に入り(★)は、一番左に、単独の列。株価・利回りの列には、買い時の株価・利回りも、下の行に出す
@@ -151,8 +165,8 @@ export const WIDE_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["size", "style"
  * full: すべての列(横に長いので、コードと銘柄は左に固定する)
  */
 export const VIEW_COLUMNS: Record<Layout, SortKey[]> = {
-  simple: ["fav", "code", "stock", "size", "style", "price", "yield", "inc", "nocut", "buy"],
-  full: ["fav", "code", "stock", "sector", "size", "style", "price", "yield", "avg", "yieldDev", "inc", "nocut", "buy"],     // PER・PBR・配当性向は詳細画面で見る
+  simple: ["fav", "code", "stock", "size", "style", "price", "yield", "inc", "nocut", "valueScore", "stability", "growth", "buy"],
+  full: ["fav", "code", "stock", "sector", "size", "style", "price", "yield", "avg", "yieldDev", "inc", "nocut", "valueScore", "stability", "growth", "buy"],     // PER・PBR・配当性向は詳細画面で見る
 };
 
 /** 切り替えたときの初期の並び順(どちらのタブも、買い時スコア) */

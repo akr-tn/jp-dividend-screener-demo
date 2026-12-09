@@ -38,7 +38,7 @@ export default function App() {
           : <StockList stocks={data.stocks} criteria={data.quality_criteria} priceDate={priceDate} prefs={prefs} onPrefs={setPrefs} favs={favs} onToggleFav={toggleFav} onOpen={go} />)}
       </main>
       <footer>
-        データは Yahoo Finance(yfinance)由来で、遅延・誤りを含む場合があります。配当方針は手動管理です。割安度スコアは機械的な目安で、過去の検証でも、その後の値上がりを示したわけではありません。投資助言ではなく、投資は自己責任で。
+        データは Yahoo Finance(yfinance)由来で、遅延・誤りを含む場合があります。配当方針は手動管理です。総合スコアは機械的な目安で、過去の検証でも、割安度の指標が、その後の値上がりを示したわけではありません。投資助言ではなく、投資は自己責任で。
       </footer>
     </div>
   );

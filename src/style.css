@@ -94,9 +94,9 @@ table.full th.stock-cell,table.full th.code-cell,table.full th.fav-cell{backgrou
 .code-cell{white-space:nowrap;overflow:hidden}
 /* 列の幅(PC)。かんたんは、銘柄の列が、残りの幅を使う */
 .col-fav{width:44px}.col-code{width:64px}.col-sector{width:120px}.col-size{width:72px}.col-style{width:116px}
-.col-price,.col-yield{width:110px}.col-avg{width:88px}.col-yieldDev{width:96px}.col-inc,.col-nocut{width:76px}.col-buy{width:150px}
+.col-price,.col-yield{width:110px}.col-avg{width:88px}.col-yieldDev{width:96px}.col-inc,.col-nocut{width:76px}.col-buy{width:150px}.col-valueScore,.col-stability,.col-growth{width:72px}
 table.full .col-stock{width:230px}
-table.full{min-width:1290px}   /* くわしく表示は、この幅より狭いときは、横にスクロール */
+table.full{min-width:1510px}   /* くわしく表示は、この幅より狭いときは、横にスクロール */
 /* コードの列は、一番左。広い画面では、コードと銘柄の両方を左に固定する(スマホは、銘柄だけを固定) */
 @media(min-width:701px){
   table.full th.code-cell,table.full td.code-cell{position:sticky;left:44px;z-index:2;background:inherit}
@@ -104,14 +104,22 @@ table.full{min-width:1290px}   /* くわしく表示は、この幅より狭い�
   table.full th.stock-cell,table.full td.stock-cell{left:108px}
 }
 table.simple{white-space:normal}
-.wide-only{display:none}
-col.wide-only{display:none}
+.wide-only,.wider-only{display:none}
+col.wide-only,col.wider-only{display:none}
 .empty{margin:0;padding:24px 12px;text-align:center;color:var(--mut)}
 @media(min-width:1200px){
   .wide-only{display:table-cell}
   col.wide-only{display:table-column}
   th,td{padding:8px 12px}
 }
+@media(min-width:1440px){   /* 3つの点数の列は、さらに広い画面だけ(銘柄の列が、狭くなりすぎないように) */
+  .wider-only{display:table-cell}
+  col.wider-only{display:table-column}
+}
+.sc-hi{color:var(--good);font-weight:600}.sc-lo{color:var(--bad)}
+.groups{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.group{border:1px solid var(--line);border-radius:8px;padding:6px 10px;text-align:center}
+.group-l{font-size:12px;color:var(--mut)}.group-v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 table.simple td.n,table.simple th.n{white-space:nowrap}
 .scroll-hint{display:none;margin:0 0 6px}
 @media(max-width:700px){

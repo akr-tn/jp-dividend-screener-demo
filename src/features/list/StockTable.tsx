@@ -1,6 +1,6 @@
 import type { Stock } from "../../types";
 import type { SortKey } from "../../lib/stocks";
-import { columnFor, VIEW_COLUMNS, WIDE_ONLY, type Ctx, type Layout } from "./columns";
+import { columnFor, VIEW_COLUMNS, WIDE_ONLY, WIDER_ONLY, type Ctx, type Layout } from "./columns";
 
 interface Props extends Ctx {
   rows: Stock[];
@@ -8,6 +8,10 @@ interface Props extends Ctx {
   onSort: (key: SortKey) => void;
   onOpen: (code: string) => void;
 }
+
+/** かんたん表示の、広い画面だけの列のクラス(1200px以上=wide-only、1440px以上=wider-only) */
+const tier = (layout: Layout, k: SortKey): string =>
+  layout !== "simple" ? "" : WIDER_ONLY.has(k) ? "wider-only" : WIDE_ONLY.has(k) ? "wide-only" : "";
 
 export default function StockTable({ rows, layout, priceDate, favs, onSort, onToggleFav, onOpen }: Props) {
   const keys = VIEW_COLUMNS[layout];
@@ -17,15 +21,15 @@ export default function StockTable({ rows, layout, priceDate, favs, onSort, onTo
       <table className={layout}>
         {/* 列の幅は固定にする(表示する行で幅が変わって、表が揺れないように) */}
         <colgroup>
-          {keys.map((k) => <col key={k} className={`col-${k}` + (layout === "simple" && WIDE_ONLY.has(k) ? " wide-only" : "")} />)}
+          {keys.map((k) => <col key={k} className={`col-${k} ${tier(layout, k)}`.trim()} />)}
         </colgroup>
         <thead>
           <tr>
             {keys.map((k) => {
               const c = columnFor(k);
-              const wide = layout === "simple" && WIDE_ONLY.has(k);
+              const wide = tier(layout, k);
               return (
-                <th key={k} className={[c.numeric ? "n" : "", k === "stock" ? "stock-cell" : "", k === "code" ? "code-cell" : "", k === "fav" ? "fav-cell" : "", wide ? "wide-only" : ""].filter(Boolean).join(" ") || undefined} title={c.title} onClick={() => onSort(k)}>
+                <th key={k} className={[c.numeric ? "n" : "", k === "stock" ? "stock-cell" : "", k === "code" ? "code-cell" : "", k === "fav" ? "fav-cell" : "", wide].filter(Boolean).join(" ") || undefined} title={c.title} onClick={() => onSort(k)}>
                   {c.label}
                   {c.sub?.(ctx)}
                 </th>
@@ -38,7 +42,7 @@ export default function StockTable({ rows, layout, priceDate, favs, onSort, onTo
             <tr key={s.code} onClick={() => onOpen(s.code)}>
               {keys.map((k) => {
                 const c = columnFor(k);
-                const cls = [c.numeric ? "n" : "", c.cls?.(s) ?? "", layout === "simple" && WIDE_ONLY.has(k) ? "wide-only" : ""].filter(Boolean).join(" ");
+                const cls = [c.numeric ? "n" : "", c.cls?.(s) ?? "", tier(layout, k)].filter(Boolean).join(" ");
                 // お気に入りの列は、セルのどこを押しても切り替える(星が小さくて押しにくいため)。詳細は開かない
                 const onClick = k === "fav" ? (e: React.MouseEvent) => { e.stopPropagation(); onToggleFav(s.code); } : undefined;
                 return <td key={k} className={cls || undefined} title={k === "fav" ? undefined : c.title} onClick={onClick}>{c.render(s, ctx)}</td>;
