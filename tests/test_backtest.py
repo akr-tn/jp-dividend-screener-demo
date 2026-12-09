@@ -102,3 +102,19 @@ def test_report_from_saved_panel(tmp_path):
     out = tmp_path / "out"
     bt.main(["--from-panel", str(f), "--out", str(out)])
     assert "## 1. ルールごとの成績" in (out / "backtest-report.md").read_text(encoding="utf-8")
+
+
+def test_extra_sections_are_in_report():
+    """追加検証(規模をそろえた比較・利回り×非減配・規模の階級別)が、レポートに出る。"""
+    panel = bt.build_panel(frames(150, seed=5), bt.rebalance_dates("2005-01-01", END), with_score=True)
+    md = bt.report(panel, {"stocks": 150})
+    for h in ("# 追加検証", "## 4. 利回りの水準と非減配年数の組み合わせ(その後1年", "## 5. 利回り × 非減配年数(その後3年", "## 6. 規模の階級ごとの結果",
+              "## 7. 指標ごとの比較(規模をそろえた版", "## 8. 期間ごとの安定性", "規模をそろえた差"):
+        assert h in md, h
+    assert "nan" not in md.lower()
+
+
+def test_size_neutral_excess_averages_to_zero_in_each_tier():
+    u = bt.universe(bt.build_panel(frames(150, seed=7), bt.rebalance_dates("2005-01-01", END), with_score=False))
+    m = u.dropna(subset=["fwd1_exs"]).groupby(["date", "tier"], observed=True)["fwd1_exs"].mean()
+    assert m.abs().max() < 1e-9   # 同じ時点・同じ規模の階級の平均との差なので、階級の中の平均は、0
