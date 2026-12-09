@@ -8,7 +8,7 @@ from pipeline import screen
 TODAY = date(2026, 12, 9)
 UNI = [(c, c * 2, "業種", "中型") for c in ("1111", "2222", "3333", "4444", "5555", "6666")]
 CFG = {
-    "min_yield": 3.5, "max_yield": 12, "max_stocks": 2,
+    "min_yield": 3.5, "max_yield": 12, "max_stocks": 3,   # 合計(優良 + 高利回り)
     "quality": {"enabled": True, "min_yield": 1.5, "min_nocut_years": 10, "min_increase_years": 3, "max_stocks": 5},
 }
 
@@ -32,6 +32,14 @@ def codes(rows):
 def test_high_yield_slot_filters_sorts_and_limits():
     rows = [r for r in screen.pick(STATS, UNI, CFG) if r["reason"] == "高利回り"]
     assert codes(rows) == ["2222", "1111"]  # 20%は除外。利回りの高い順
+
+
+def test_total_limit_includes_quality_and_quality_comes_first():
+    rows = screen.pick(STATS, UNI, {**CFG, "max_stocks": 2})
+    assert [(r["code"], r["reason"]) for r in rows] == [("4444", "優良"), ("2222", "高利回り")]   # 優良を先に、残りを利回り順で埋める
+    assert codes(screen.pick(STATS, UNI, {**CFG, "max_stocks": 1})) == ["4444"]
+    cfg = {**CFG, "max_stocks": 10, "quality": {**CFG["quality"], "max_stocks": 0}}
+    assert codes(screen.pick(STATS, UNI, cfg)) == ["2222", "1111"]   # 優良の上限が0なら、優良は選ばない
 
 
 def test_quality_slot_picks_low_yield_but_long_streak():
@@ -63,12 +71,12 @@ def test_quality_slot_can_be_disabled():
 def test_stock_in_both_slots_is_not_duplicated():
     stats = {"1111": st(4.0, inc=12, nocut=12)}
     rows = screen.pick(stats, UNI, CFG)
-    assert codes(rows) == ["1111"] and rows[0]["reason"] == "高利回り"
+    assert codes(rows) == ["1111"] and rows[0]["reason"] == "優良"   # 両方に当てはまるなら、優良として扱う
 
 
 def test_pick_skips_watchlist_codes_and_adds_meta():
     rows = screen.pick(STATS, UNI, CFG, {"2222", "4444"})
-    assert codes(rows) == ["1111"]
+    assert codes(rows) == ["1111"]   # ウォッチ銘柄は、枠の数に入れない(外した分を、次の候補が埋める)
     assert rows[0]["name"] == "11111111" and rows[0]["sector"] == "業種" and rows[0]["size"] == "中型"
 
 

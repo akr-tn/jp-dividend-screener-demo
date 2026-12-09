@@ -1,12 +1,10 @@
 import type { SortDir, SortKey } from "./stocks";
 import { defaultFilters, type Filters } from "./stocks";
 
-/** 一覧の表示設定(タブ・絞り込み・並び順)。詳細画面から戻っても、再読み込みしても残す */
+/** 一覧の表示設定(絞り込み・並び順・かんたん/くわしく)。詳細画面から戻っても、再読み込みしても残す */
 export interface ListPrefs {
-  view: "all" | "quality";
   /** simple=かんたん(横にスクロールしない)、full=くわしく(すべての列。銘柄を左に固定) */
   layout: "simple" | "full";
-  /** onlyQuality は view から決まるので、ここでは使わない */
   filters: Filters;
   sortKey: SortKey;
   sortDir: SortDir;
@@ -23,9 +21,7 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
   const r = raw as Record<string, unknown>;
   const f = (typeof r.filters === "object" && r.filters !== null ? r.filters : {}) as Record<string, unknown>;
   const d = defaultFilters;
-  const view = r.view === "quality" ? "quality" : "all";
   return {
-    view,
     layout: r.layout === "full" || r.layout === "legacy" ? "full" : "simple",   // legacy は、以前あった「従来」表示(くわしくに統合した)
     filters: {
       query: typeof f.query === "string" ? f.query : d.query,
@@ -34,7 +30,7 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
       minCap: num(f.minCap, d.minCap),
       onlyBuy: bool(f.onlyBuy, d.onlyBuy),
       onlyFav: bool(f.onlyFav, d.onlyFav),
-      onlyQuality: false,
+      onlyQuality: bool(f.onlyQuality, false) || r.view === "quality",   // 以前は「優良銘柄」のタブ(view)だった。タブをなくして、絞り込みの「優良のみ」にした
       size: f.size === "大型" || f.size === "中型" || f.size === "小型" ? f.size : "",
       style: f.style === "ディフェンシブ" || f.style === "景気敏感" || f.style === "中間" ? f.style : "",
     },

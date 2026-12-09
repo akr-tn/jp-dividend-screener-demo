@@ -116,5 +116,7 @@ table.simple td.n,table.simple th.n{white-space:nowrap}
   .tabs .cnt{margin-left:3px}
 }
 .tabs .cnt{margin-left:6px;font-size:12px;font-weight:400;color:var(--mut)}
+.list-head .list-count{align-self:center;padding:8px 2px;font-size:14px;font-weight:600}
+.toolbar .cnt{margin-left:3px;font-size:12px;color:var(--mut)}
 .tab-note{margin:0 0 10px;line-height:1.6}
 .q-badge{white-space:nowrap;margin-left:6px;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600;color:var(--card);background:var(--good);vertical-align:1px}
