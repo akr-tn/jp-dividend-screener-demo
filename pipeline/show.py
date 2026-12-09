@@ -19,7 +19,7 @@ def show(rec, fetched_on, qcfg):
     print(f"\n===== {raw['code']} {raw.get('name')}  (sector={s.get('sector')} size={s.get('size')} style={s.get('style')} watch={tk.get('watch')}) =====")
     prices = raw["prices"]
     print(f"株価: 件数 {len(prices)}  期間 {prices[0][0]}〜{prices[-1][0]}  最終 {prices[-1][1]}  (build の price={m['price']} {m['price_date']})")
-    print("直近の配当(日付, 1株):", [(d, v) for d, v in raw["dividends"][-8:]])
+    print("直近24回の配当(日付, 1株。株式分割は調整済み):", [(d, v) for d, v in raw["dividends"][-24:]])
     print(f"配当 件数 {len(raw['dividends'])}  最初 {raw['dividends'][0] if raw['dividends'] else None}")
     print(f"利回り {m['yield']}%  TTM配当 {m['ttm_dividend']}  平均 {m['yield_avg']}%  買い時利回り {m['buy_yield']}%  買い時株価 {m['buy_price']}")
     print("年別の配当(年, 合計):", [(a['year'], a['dividend']) for a in s['annual_dividends']])
