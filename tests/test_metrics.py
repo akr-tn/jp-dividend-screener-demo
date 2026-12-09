@@ -119,9 +119,9 @@ def test_quantile():
 
 def test_buy_line():
     from pipeline.metrics import buy_line
-    ys = [2.0 + i * 0.1 for i in range(60)]   # 2.0〜7.9%。上位30%ラインは約 6.1%
+    ys = [2.0 + i * 0.1 for i in range(60)]   # 2.0〜7.9%。上位25%ライン(第3四分位数)は約 6.43%
     y, target, to_buy = buy_line(ys, ttm_dividend=60.0, price=1000.0)
-    assert abs(y - 6.13) < 0.01
+    assert abs(y - 6.425) < 0.01
     assert target == round(60.0 / (y / 100), 1)
     assert to_buy == round((1 - target / 1000.0) * 100, 1) and to_buy > 0   # 株価が目標より高い=まだ下がる必要あり
     # 株価が目標を下回っていれば 0 以下(買い時圏)
