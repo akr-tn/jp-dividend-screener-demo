@@ -21,7 +21,7 @@ export default function StockTable({ rows, layout, priceDate, favs, onSort, onTo
               const c = columnFor(k);
               const wide = layout === "simple" && WIDE_ONLY.has(k);
               return (
-                <th key={k} className={[c.numeric ? "n" : "", k === "stock" ? "stock-cell" : "", k === "code" ? "code-cell" : "", wide ? "wide-only" : ""].filter(Boolean).join(" ") || undefined} title={c.title} onClick={() => onSort(k)}>
+                <th key={k} className={[c.numeric ? "n" : "", k === "stock" ? "stock-cell" : "", k === "code" ? "code-cell" : "", k === "fav" ? "fav-cell" : "", wide ? "wide-only" : ""].filter(Boolean).join(" ") || undefined} title={c.title} onClick={() => onSort(k)}>
                   {c.label}
                   {c.sub?.(ctx)}
                 </th>
@@ -36,7 +36,9 @@ export default function StockTable({ rows, layout, priceDate, favs, onSort, onTo
               {keys.map((k) => {
                 const c = columnFor(k);
                 const cls = [c.numeric ? "n" : "", c.cls?.(s) ?? "", layout === "simple" && WIDE_ONLY.has(k) ? "wide-only" : ""].filter(Boolean).join(" ");
-                return <td key={k} className={cls || undefined} title={c.title}>{c.render(s, ctx)}</td>;
+                // お気に入りの列は、セルのどこを押しても切り替える(星が小さくて押しにくいため)。詳細は開かない
+                const onClick = k === "fav" ? (e: React.MouseEvent) => { e.stopPropagation(); onToggleFav(s.code); } : undefined;
+                return <td key={k} className={cls || undefined} title={k === "fav" ? undefined : c.title} onClick={onClick}>{c.render(s, ctx)}</td>;
               })}
             </tr>
           ))}
