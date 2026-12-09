@@ -24,6 +24,8 @@ export default function FilterBar({ filters: f, onChange }: Props) {
         onChange={(e) => set("minYield", Number(e.target.value) || 0)} />%</label>
       <label>最低非減配 <input type="number" step="1" min="0" value={f.minNocut}
         onChange={(e) => set("minNocut", Number(e.target.value) || 0)} />年</label>
+      <label>最低時価総額 <input type="number" step="100" min="0" value={f.minCap}
+        onChange={(e) => set("minCap", Number(e.target.value) || 0)} />億円</label>
       <label><input type="checkbox" checked={f.onlyBuy} onChange={(e) => set("onlyBuy", e.target.checked)} /> 買い時のみ</label>
       <label><input type="checkbox" checked={f.onlyFav} onChange={(e) => set("onlyFav", e.target.checked)} /> ★お気に入りのみ</label>
     </div>

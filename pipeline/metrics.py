@@ -1,5 +1,7 @@
 """配当指標の計算(取得元に依存しない純粋ロジック)。買い時スコアは scoring.py。"""
+import calendar
 import math
+from collections import Counter
 from datetime import date, timedelta
 from bisect import bisect_right
 
@@ -12,12 +14,30 @@ def _d(s):
     return date.fromisoformat(s)
 
 
-def annual_dividends(divs, today):
-    """暦年ごとの配当合計。当年(未確定)は除外。"""
+def fiscal_month(financials):
+    """決算期の末月(1〜12)。決算データの期末日で最も多い月。取れなければ12(暦年)。"""
+    months = []
+    for f in financials or []:
+        try:
+            months.append(_d(f["period_end"]).month)
+        except Exception:
+            pass
+    return Counter(months).most_common(1)[0][0] if months else 12
+
+
+def annual_dividends(divs, today, fy_month=12):
+    """決算期ごとの配当合計。終わっていない決算期は除外する。
+
+    決算期の末月が fy_month(3月決算なら3)。配当は権利落ち日で振り分ける(3月末の権利は、その決算期)。
+    暦年で数えると、中間配当(9月)と期末配当(3月)の増配のタイミングで、合計が横ばいに見える年ができ、
+    増配が続いている会社でも、連続増配が途切れてしまうため。fy_month=12 なら暦年と同じ。
+    ラベルは、決算期の末日がある年。
+    """
     out = {}
     for ds, amt in divs:
-        y = _d(ds).year
-        if y < today.year:
+        d = _d(ds)
+        y = d.year if d.month <= fy_month else d.year + 1
+        if date(y, fy_month, calendar.monthrange(y, fy_month)[1]) < today:
             out[y] = out.get(y, 0) + amt
     return {y: round(v, 4) for y, v in sorted(out.items())}
 
@@ -42,6 +62,15 @@ def streaks(annual):
             nocut += 1
         else:
             break
+    return inc, nocut
+
+
+def best_streaks(divs, today):
+    """決算月がわからないとき(一括スクリーニング)用。12通りの決算月で数え、連続増配・非減配のそれぞれの最大を返す(候補を漏らさないための、甘めの概算)。"""
+    inc = nocut = 0
+    for m in range(1, 13):
+        i, n = streaks(annual_dividends(divs, today, m))
+        inc, nocut = max(inc, i), max(nocut, n)
     return inc, nocut
 
 
@@ -239,10 +268,16 @@ def sma(prices, n):
     return sum(p[1] for p in prices[-n:]) / n
 
 
-def is_quality(nocut, inc, warnings, cfg=None):
-    """優良銘柄か。非減配と連続増配が基準以上で、買い時スコアの警告(赤字・100%超の配当性向など)がないこと。"""
+def is_quality(nocut, inc, warnings, cfg=None, payout=None, roe=None, market_cap=None, turnover=None):
+    """優良銘柄か。非減配と連続増配が基準以上で、買い時スコアの警告(赤字・100%超の配当性向など)がなく、
+    配当性向が上限以下、ROEが下限以上、時価総額と1日の平均売買代金(円)が下限以上であること。
+    配当性向・ROE・時価総額・売買代金が取れない銘柄は、その条件では除かない。"""
     c = quality_criteria(cfg)
-    return nocut >= c["min_nocut_years"] and inc >= c["min_increase_years"] and not warnings
+    return (nocut >= c["min_nocut_years"] and inc >= c["min_increase_years"] and not warnings
+            and (payout is None or payout <= c["max_payout"])
+            and (roe is None or roe >= c["min_roe"])
+            and (market_cap is None or market_cap >= c["min_market_cap_oku"] * 1e8)
+            and (turnover is None or turnover >= c["min_turnover_man"] * 1e4))
 
 
 def build(raw, today=None, quality=None):
@@ -251,7 +286,8 @@ def build(raw, today=None, quality=None):
     prices, divs = raw["prices"], raw["dividends"]
     px = prices[-1][1] if prices else None
     ttm = ttm_at(divs, today)
-    annual = annual_dividends(divs, today)
+    fy = fiscal_month(raw.get("financials"))
+    annual = annual_dividends(divs, today, fy)
     inc, nocut = streaks(annual)
     yh = yield_history(prices, divs)
     yv = [v for _, v in yh]
@@ -274,6 +310,7 @@ def build(raw, today=None, quality=None):
         "ma200_dev": None,
         "dividend_cagr": dividend_cagr(annual),
         "annual_years": len(annual),
+        "fy_month": fy,   # 決算期の末月。年別配当・連続増配・非減配は、この決算期ごとに数える
         **{k: raw["fundamentals"].get(k) for k in ("per", "pbr", "roe", "payout", "eps", "op_margin",
                                                    "revenue_growth", "earnings_growth", "market_cap",
                                                    "debt_to_equity", "current_ratio", "fcf")},
@@ -310,7 +347,8 @@ def build(raw, today=None, quality=None):
         "code": raw["code"], "name": raw["name"], "sector": raw.get("sector"),
         "size": size, "size_basis": size_basis,                       # 大型/中型/小型 とその根拠(TOPIX or 時価総額)
         "style": style_for(raw.get("sector"), raw.get("style")),      # ディフェンシブ/景気敏感/中間(業種+個別上書き)
-        "quality": is_quality(nocut, inc, signal["warnings"], quality),
+        "quality": is_quality(nocut, inc, signal["warnings"], quality, m.get("payout"), m.get("roe"),
+                              m.get("market_cap"), raw.get("avg_turnover")),
         "policy": raw.get("policy", ""), "metrics": m,
         "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],

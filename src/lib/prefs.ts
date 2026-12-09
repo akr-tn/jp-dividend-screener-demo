@@ -28,6 +28,7 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
       query: typeof f.query === "string" ? f.query : d.query,
       minYield: num(f.minYield, d.minYield),
       minNocut: num(f.minNocut, d.minNocut),
+      minCap: num(f.minCap, d.minCap),
       onlyBuy: bool(f.onlyBuy, d.onlyBuy),
       onlyFav: bool(f.onlyFav, d.onlyFav),
       onlyQuality: false,

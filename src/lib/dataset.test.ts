@@ -7,7 +7,7 @@ const data = JSON.parse(readFileSync("public/data/stocks.json", "utf-8"));
 const METRIC_KEYS = [
   "price", "price_date", "yield", "ttm_dividend", "yield_avg", "yield_years", "yield_percentile", "increase_years", "nocut_years",
   "ma200_dev", "per", "pbr", "roe", "payout", "eps", "op_margin", "revenue_growth", "earnings_growth", "market_cap",
-  "dividend_cagr", "annual_years", "earnings_stable", "latest_loss",
+  "dividend_cagr", "annual_years", "fy_month", "earnings_stable", "latest_loss",
   "debt_to_equity", "current_ratio", "fcf", "fcf_coverage", "volatility", "avg_turnover", "per_vs_sector", "pbr_vs_sector",
   "buy_yield", "buy_price", "to_buy_pct",
   "yield_dev", "yield_pct_3y", "yield_pct_5y", "per_vs_self", "per_median", "per_hist_n", "pbr_vs_self", "pbr_median", "pbr_hist_n",
@@ -18,7 +18,7 @@ describe("public/data/stocks.json", () => {
   it("トップレベル", () => {
     expect(data).toMatchObject({ generated: expect.any(String), sample: expect.any(Boolean), stocks: expect.any(Array) });
     expect(data).toHaveProperty("mock");
-    expect(data.quality_criteria).toMatchObject({ min_nocut_years: expect.any(Number), min_increase_years: expect.any(Number) });
+    expect(data.quality_criteria).toMatchObject({ min_nocut_years: expect.any(Number), min_increase_years: expect.any(Number), max_payout: expect.any(Number), min_roe: expect.any(Number), min_market_cap_oku: expect.any(Number), min_turnover_man: expect.any(Number) });
     expect(data.stocks.length).toBeGreaterThan(0);
   });
   it("全銘柄が型どおりの形をしている", () => {

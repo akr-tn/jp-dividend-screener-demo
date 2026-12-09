@@ -35,6 +35,8 @@ export interface Metrics {
   /** 配当の年平均成長率(%)。期間不足ならnull */
   dividend_cagr: number | null;
   annual_years: number;
+  /** 決算期の末月。年別配当・連続増配・非減配は、この決算期ごとに数える(12なら暦年) */
+  fy_month: number;
   /** 純利益が全年黒字か。データ不足ならnull */
   earnings_stable: boolean | null;
   latest_loss: boolean | null;
@@ -133,7 +135,13 @@ export interface Stock {
   updated: string;
 }
 
-export interface QualityCriteria { min_nocut_years: number; min_increase_years: number }
+export interface QualityCriteria {
+  min_nocut_years: number; min_increase_years: number; max_payout: number; min_roe: number;
+  /** 時価総額の下限(億円) */
+  min_market_cap_oku: number;
+  /** 1日の平均売買代金の下限(万円) */
+  min_turnover_man: number;
+}
 
 export interface Dataset {
   generated: string;

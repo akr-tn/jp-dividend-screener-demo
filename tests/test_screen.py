@@ -78,7 +78,9 @@ def test_stats_from_frame_yield_and_streaks():
 def test_stats_from_frame_detects_cut():
     divs = {2020: 20, 2021: 22, 2022: 10, 2023: 12, 2024: 14, 2025: 16}
     s = screen.stats_from_frame(_frame(1000.0, {**divs, 2026: 18}), TODAY)
-    assert s["increase_years"] == 3 and s["nocut_years"] == 3  # 2022の減配で途切れる
+    # 2022の減配で途切れる。決算月がわからないので12通りで数え、その最大(2026年6月の配当を、決算が終わった期に入れる月の数え方)
+    assert s["increase_years"] == 4 and s["nocut_years"] == 4
+    assert s["increase_years"] < 5                                # 減配をまたいでは数えない
 
 
 def test_stats_from_frame_without_dividend_is_none():
