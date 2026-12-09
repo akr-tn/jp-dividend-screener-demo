@@ -141,9 +141,9 @@ def test_load_universe_reads_size_and_universe_meta(monkeypatch):
 
 
 def test_quality_slot_skips_illiquid_stocks():
-    cfg = {**CFG, "quality": {**CFG["quality"], "min_increase_years": 0, "min_turnover_man": 5000}}
+    cfg = {**CFG, "quality": {**CFG["quality"], "min_increase_years": 0, "min_turnover_man": 10000}}
     a, b, c = st(3.2, nocut=12), st(3.2, nocut=12), st(3.2, nocut=12)
-    a["turnover"], b["turnover"] = 6000e4, 3000e4   # bは、売買代金が足りない。cは、取れていないので除かない
+    a["turnover"], b["turnover"] = 1.5e8, 6000e4   # bは、売買代金が足りない。cは、取れていないので除かない
     quality = [r for r in screen.pick({"4444": a, "5555": b, "6666": c}, UNI, cfg) if r["reason"] == "優良"]
     assert codes(quality) == ["4444", "6666"]
 
