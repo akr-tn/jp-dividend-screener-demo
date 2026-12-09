@@ -40,6 +40,21 @@ def test_quality_slot_picks_low_yield_but_long_streak():
     assert codes(quality) == ["4444"]  # 5555は増配が少ない、6666は利回り1.0%で下限未満
 
 
+def test_high_yield_slot_requires_min_nocut_years():
+    stats = {"1111": st(8.0, nocut=2), "2222": st(5.0, nocut=5), "3333": st(4.0, nocut=9)}   # 1111は、減配が多くて利回りだけ高い
+    cfg = {**CFG, "min_nocut_years": 5, "max_stocks": 5, "quality": {**CFG["quality"], "enabled": False}}
+    assert codes(screen.pick(stats, UNI, cfg)) == ["2222", "3333"]
+    assert codes(screen.pick(stats, UNI, {**cfg, "min_nocut_years": 0})) == ["1111", "2222", "3333"]
+
+
+def test_quality_slot_without_increase_requirement_sorts_by_nocut_then_increase():
+    cfg = {**CFG, "quality": {**CFG["quality"], "min_increase_years": 0}}
+    stats = {"4444": st(2.0, inc=2, nocut=10), "5555": st(2.0, inc=1, nocut=12), "6666": st(2.0, inc=0, nocut=12),
+             "1111": st(2.0, inc=9, nocut=9)}   # 1111は非減配が足りない
+    quality = [r for r in screen.pick(stats, UNI, cfg) if r["reason"] == "優良"]
+    assert codes(quality) == ["5555", "6666", "4444"]   # 増配を問わない。非減配の長い順→同じなら増配の長い順
+
+
 def test_quality_slot_can_be_disabled():
     cfg = {**CFG, "quality": {**CFG["quality"], "enabled": False}}
     assert all(r["reason"] == "高利回り" for r in screen.pick(STATS, UNI, cfg))

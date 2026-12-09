@@ -20,7 +20,13 @@ def judge(st, cfg):
     """スクリーニング用の指標 st から、各枠の判定と理由を返す。[(枠名, 通るか, 理由)]。"""
     lo, hi = cfg["min_yield"], cfg["max_yield"]
     y = st["yield"]
-    out = [("高利回り枠", lo <= y <= hi, f"利回り {y:.2f}% (条件 {lo}〜{hi}%)")]
+    mn = cfg.get("min_nocut_years", 0)
+    why = []
+    if not (lo <= y <= hi):
+        why.append(f"利回り {y:.2f}% (条件 {lo}〜{hi}%)")
+    if st["nocut_years"] < mn:
+        why.append(f"非減配 {st['nocut_years']}年 (条件 {mn}年以上)")
+    out = [("高利回り枠", not why, "すべて満たす" if not why else " / ".join(why))]
     q = cfg.get("quality") or {}
     if q.get("enabled"):
         why = []
@@ -28,7 +34,7 @@ def judge(st, cfg):
             why.append(f"利回り {y:.2f}% (条件 {q['min_yield']}〜{hi}%)")
         if st["nocut_years"] < q["min_nocut_years"]:
             why.append(f"非減配 {st['nocut_years']}年 (条件 {q['min_nocut_years']}年以上)")
-        if st["increase_years"] < q["min_increase_years"]:
+        if st["increase_years"] < q.get("min_increase_years", 0):
             why.append(f"連続増配 {st['increase_years']}年 (条件 {q['min_increase_years']}年以上)")
         out.append(("優良枠", not why, "すべて満たす" if not why else " / ".join(why)))
     return out
@@ -99,12 +105,19 @@ def full_check(codes, cfg, today):
     uni = screen.load_universe(cfg["markets"])
     stats = screen.screen_stats([c for c, *_ in uni], today=today)
     lo, hi = cfg["min_yield"], cfg["max_yield"]
-    pool = sorted((c for c, st in stats.items() if lo <= st["yield"] <= hi), key=lambda c: -stats[c]["yield"])
+    mn = cfg.get("min_nocut_years", 0)
+    pool = sorted((c for c, st in stats.items() if lo <= st["yield"] <= hi and st["nocut_years"] >= mn),
+                  key=lambda c: -stats[c]["yield"])
     cap = cfg["max_stocks"]
     print(f"\n取れた銘柄 {len(stats)} / 全 {len(uni)}")
-    print(f"高利回り枠の候補(利回り {lo}〜{hi}%): {len(pool)}銘柄 → 上限 {cap} で足切り")
+    print(f"高利回り枠の候補(利回り {lo}〜{hi}%・非減配{mn}年以上): {len(pool)}銘柄 → 上限 {cap} で足切り")
     if len(pool) > cap:
         print(f"  足切りの利回り: {stats[pool[cap - 1]]['yield']:.2f}%(これ未満は、上限で外れる。{len(pool) - cap}銘柄が外れる)")
+    q = cfg.get("quality") or {}
+    taken = set(pool[:cap])
+    qpool = [c for c, st in stats.items() if c not in taken and q["min_yield"] <= st["yield"] <= hi
+             and st["nocut_years"] >= q["min_nocut_years"] and st["increase_years"] >= q.get("min_increase_years", 0)]
+    print(f"優良枠の候補: {len(qpool)}銘柄 → 上限 {q['max_stocks']} で足切り")
     picked = screen.pick(stats, uni, cfg)
     by = {c["code"]: c["reason"] for c in picked}
     print(f"選ばれた {len(picked)}銘柄 (高利回り {sum(v == '高利回り' for v in by.values())} / 優良 {sum(v == '優良' for v in by.values())})")

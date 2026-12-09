@@ -55,7 +55,7 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
       </div>
       {view === "quality" && (
         <p className="sub tab-note">
-          優良銘柄: 非減配{criteria.min_nocut_years}年以上・連続増配{criteria.min_increase_years}年以上(決算期ごとに数えます)で、配当性向{criteria.max_payout}%以下・ROE{criteria.min_roe}%以上・時価総額{criteria.min_market_cap_oku}億円以上・1日の売買代金{criteria.min_turnover_man}万円以上(取れない場合は除きません)、
+          優良銘柄: 非減配{criteria.min_nocut_years}年以上{criteria.min_increase_years > 0 ? `・連続増配${criteria.min_increase_years}年以上` : "(配当が同額の年は、減配に数えません。連続増配は問いません)"}(決算期ごとに数えます)で、配当性向{criteria.max_payout}%以下・ROE{criteria.min_roe}%以上・時価総額{criteria.min_market_cap_oku}億円以上・1日の売買代金{criteria.min_turnover_man}万円以上(取れない場合は除きません)、
           かつ買い時スコアの警告(直近の決算期の純利益がマイナス〈赤字〉、直近3年以内の減配など)がない銘柄です。
           機械的な目安で、将来の増配を保証するものではありません。
         </p>
