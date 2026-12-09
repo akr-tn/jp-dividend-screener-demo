@@ -7,6 +7,8 @@ import pandas as pd
 import requests
 import yfinance as yf
 
+from .metrics import annual_dividends, streaks
+
 JPX_PAGE = "https://www.jpx.co.jp/markets/statistics-equities/misc/01.html"
 JPX_URLS = [
     "https://www.jpx.co.jp/markets/statistics-equities/misc/tvdivq0000001vg2-att/data_j.xlsx",
@@ -55,23 +57,26 @@ def load_universe(markets):
             for c, n, s in zip(df["コード"], df["銘柄名"], df["33業種区分"])]
 
 
-def screen_yields(codes, batch=150, pause=3.0, today=None):
-    """{code: (price, ttm_dividend, yield%)}。バッチ取得なので数十リクエストで済む。"""
+def screen_stats(codes, batch=150, pause=3.0, today=None, period="11y"):
+    """{code: {price, ttm, yield, increase_years, nocut_years}}。
+
+    株価と配当履歴を一括取得し(150銘柄ずつ・数十リクエスト)、利回りと増配/非減配年数を概算する。
+    連続増配・非減配年数を数えるため、直近11年分(確定した10年+当年)を取る。
+    """
     today = today or date.today()
-    since = today - timedelta(days=365)
     out = {}
     for i in range(0, len(codes), batch):
         chunk = codes[i:i + batch]
         syms = [f"{c}.T" for c in chunk]
         try:
-            df = yf.download(syms, period="14mo", actions=True, group_by="ticker",
+            df = yf.download(syms, period=period, actions=True, group_by="ticker",
                              auto_adjust=False, threads=True, progress=False)
         except Exception as e:
             print(f"  batch {i} failed: {e}")
             continue
-        for c, s in zip(chunk, syms):
+        for c, sym in zip(chunk, syms):
             try:
-                out[c] = yield_from_frame(df[s], since)
+                out[c] = stats_from_frame(df[sym], today)
             except Exception:
                 pass
         print(f"  screened {min(i + batch, len(codes))}/{len(codes)}")
@@ -79,23 +84,43 @@ def screen_yields(codes, batch=150, pause=3.0, today=None):
     return {k: v for k, v in out.items() if v}
 
 
-def yield_from_frame(d, since):
-    """1銘柄分のDataFrame(Close, Dividends)から (price, ttm, yield%) を返す。"""
+def stats_from_frame(d, today):
+    """1銘柄分のDataFrame(Close, Dividends)から概算の指標を返す。配当なしなら None。"""
     close = d["Close"].dropna()
     if close.empty:
         return None
     price = float(close.iloc[-1])
     div = d["Dividends"].fillna(0)
-    ttm = float(div[div.index.date > since].sum())
+    divs = [(ts.strftime("%Y-%m-%d"), float(v)) for ts, v in div[div > 0].items()]
+    since = today - timedelta(days=365)
+    ttm = sum(a for ds, a in divs if date.fromisoformat(ds) > since)
     if price <= 0 or ttm <= 0:
         return None
-    return price, ttm, ttm / price * 100
+    inc, nocut = streaks(annual_dividends(divs, today))
+    return {"price": price, "ttm": ttm, "yield": ttm / price * 100, "increase_years": inc, "nocut_years": nocut}
 
 
-def pick(yields, universe, cfg, watch_codes=()):
-    """利回り範囲で絞り、利回り降順に上位max_stocks。ウォッチ銘柄は常に含める。"""
+def pick(stats, universe, cfg, watch_codes=()):
+    """候補を選ぶ。ウォッチ銘柄は別枠(常に表示)なので除く。
+
+    - 高利回り枠: 利回りが min_yield〜max_yield の、利回りの高い順に上位 max_stocks
+    - 優良枠(cfg["quality"]): 利回りが低めでも、非減配・連続増配の実績が長い銘柄
+      (利回り条件だけだと、増配を続けてきた優良銘柄が漏れるため)
+    両枠に当てはまる銘柄は高利回り枠として扱い、重複しない。
+    """
     meta = {c: (n, s) for c, n, s in universe}
-    rows = [(c, y) for c, (_, _, y) in yields.items() if cfg["min_yield"] <= y <= cfg["max_yield"]]
-    rows.sort(key=lambda r: -r[1])
-    picked = [c for c, _ in rows[: cfg["max_stocks"]] if c not in watch_codes]
-    return [{"code": c, "name": meta[c][0], "sector": meta[c][1]} for c in picked]
+    lo, hi = cfg["min_yield"], cfg["max_yield"]
+    high = sorted((c for c, st in stats.items() if lo <= st["yield"] <= hi), key=lambda c: -stats[c]["yield"])
+    chosen = [(c, "高利回り") for c in high[: cfg["max_stocks"]]]
+
+    q = cfg.get("quality") or {}
+    if q.get("enabled"):
+        taken = {c for c, _ in chosen}
+        pool = [c for c, st in stats.items()
+                if c not in taken and q["min_yield"] <= st["yield"] <= hi
+                and st["nocut_years"] >= q["min_nocut_years"] and st["increase_years"] >= q["min_increase_years"]]
+        pool.sort(key=lambda c: (-stats[c]["increase_years"], -stats[c]["nocut_years"], -stats[c]["yield"]))
+        chosen += [(c, "優良") for c in pool[: q["max_stocks"]]]
+
+    return [{"code": c, "name": meta[c][0], "sector": meta[c][1], "reason": why}
+            for c, why in chosen if c not in watch_codes and c in meta]

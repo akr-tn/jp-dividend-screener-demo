@@ -22,9 +22,10 @@ def candidates():
     try:
         uni = screen.load_universe(cfg["markets"])
         print(f"universe: {len(uni)} stocks")
-        ys = screen.screen_yields([c for c, _, _ in uni])
-        picked = screen.pick(ys, uni, cfg, {t["code"] for t in watch})
-        print(f"screened in: {len(picked)} (yield {cfg['min_yield']}-{cfg['max_yield']}%)")
+        stats = screen.screen_stats([c for c, _, _ in uni])
+        picked = screen.pick(stats, uni, cfg, {t["code"] for t in watch})
+        by = {w: sum(p["reason"] == w for p in picked) for w in ("高利回り", "優良")}
+        print(f"screened in: {len(picked)} (高利回り {by['高利回り']} / 優良 {by['優良']}; yield {cfg['min_yield']}-{cfg['max_yield']}%)")
         out += picked
     except Exception as e:
         print(f"SCREENING FAILED, watchlist only: {e}")

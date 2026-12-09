@@ -1,38 +1,88 @@
-from datetime import date, timedelta
+from datetime import date
 
 import pandas as pd
 
 from pipeline import screen
 
-CFG = {"min_yield": 3.5, "max_yield": 12, "max_stocks": 2}
-UNI = [("1111", "A", "銀行"), ("2222", "B", "商社"), ("3333", "C", None), ("4444", "D", None)]
+TODAY = date(2026, 12, 9)
+UNI = [(c, c * 2, "業種") for c in ("1111", "2222", "3333", "4444", "5555", "6666")]
+CFG = {
+    "min_yield": 3.5, "max_yield": 12, "max_stocks": 2,
+    "quality": {"enabled": True, "min_yield": 1.5, "min_nocut_years": 10, "min_increase_years": 3, "max_stocks": 5},
+}
 
 
-def test_pick_filters_sorts_and_limits():
-    ys = {"1111": (1000, 40, 4.0), "2222": (1000, 90, 9.0), "3333": (1000, 200, 20.0), "4444": (1000, 80, 8.0)}
-    picked = screen.pick(ys, UNI, CFG)
-    assert [p["code"] for p in picked] == ["2222", "4444"]  # 20%(特配)は除外、上位2件
-    assert picked[0]["name"] == "B" and picked[0]["sector"] == "商社"
+def st(y, inc=0, nocut=0):
+    return {"price": 1000, "ttm": y * 10, "yield": y, "increase_years": inc, "nocut_years": nocut}
 
 
-def test_pick_skips_watchlist_codes():
-    ys = {"1111": (1000, 40, 4.0), "2222": (1000, 90, 9.0)}
-    assert [p["code"] for p in screen.pick(ys, UNI, CFG, {"2222"})] == ["1111"]
+STATS = {
+    "1111": st(4.0), "2222": st(9.0), "3333": st(20.0),              # 3333: 特別配当らしい高利回りは除外
+    "4444": st(2.0, inc=12, nocut=12),                               # 利回りは低いが増配を続けた優良株
+    "5555": st(2.0, inc=1, nocut=12),                                # 非減配は長いが増配が少ない
+    "6666": st(1.0, inc=15, nocut=15),                               # 優良でも利回りが低すぎる
+}
 
 
-def test_yield_from_frame():
-    today = date(2026, 12, 9)
-    idx = pd.bdate_range(end=today, periods=300)
-    df = pd.DataFrame({"Close": 1000.0, "Dividends": 0.0}, index=idx)
-    df.iloc[-40, df.columns.get_loc("Dividends")] = 40.0
-    price, ttm, y = screen.yield_from_frame(df, today - timedelta(days=365))
-    assert (price, ttm, round(y, 2)) == (1000.0, 40.0, 4.0)
+def codes(rows):
+    return [r["code"] for r in rows]
 
 
-def test_yield_from_frame_without_dividend_is_none():
-    idx = pd.bdate_range(end=date(2026, 12, 9), periods=30)
-    df = pd.DataFrame({"Close": 1000.0, "Dividends": 0.0}, index=idx)
-    assert screen.yield_from_frame(df, date(2025, 12, 9)) is None
+def test_high_yield_slot_filters_sorts_and_limits():
+    rows = [r for r in screen.pick(STATS, UNI, CFG) if r["reason"] == "高利回り"]
+    assert codes(rows) == ["2222", "1111"]  # 20%は除外。利回りの高い順
+
+
+def test_quality_slot_picks_low_yield_but_long_streak():
+    rows = screen.pick(STATS, UNI, CFG)
+    quality = [r for r in rows if r["reason"] == "優良"]
+    assert codes(quality) == ["4444"]  # 5555は増配が少ない、6666は利回り1.0%で下限未満
+
+
+def test_quality_slot_can_be_disabled():
+    cfg = {**CFG, "quality": {**CFG["quality"], "enabled": False}}
+    assert all(r["reason"] == "高利回り" for r in screen.pick(STATS, UNI, cfg))
+
+
+def test_stock_in_both_slots_is_not_duplicated():
+    stats = {"1111": st(4.0, inc=12, nocut=12)}
+    rows = screen.pick(stats, UNI, CFG)
+    assert codes(rows) == ["1111"] and rows[0]["reason"] == "高利回り"
+
+
+def test_pick_skips_watchlist_codes_and_adds_meta():
+    rows = screen.pick(STATS, UNI, CFG, {"2222", "4444"})
+    assert codes(rows) == ["1111"]
+    assert rows[0]["name"] == "11111111" and rows[0]["sector"] == "業種"
+
+
+def _frame(price, dividends_by_year, today=TODAY):
+    """営業日の価格と、年ごとの配当(年1回・12月に支払い)を持つ DataFrame。"""
+    idx = pd.bdate_range(end=today, periods=2800)
+    df = pd.DataFrame({"Close": price, "Dividends": 0.0}, index=idx)
+    for year, amt in dividends_by_year.items():
+        day = idx[(idx.year == year) & (idx.month == 6)]
+        if len(day):
+            df.loc[day[0], "Dividends"] = amt
+    return df
+
+
+def test_stats_from_frame_yield_and_streaks():
+    divs = {y: 10 + (y - 2015) * 2 for y in range(2015, 2027)}  # 毎年増配、2026は当年(未確定)
+    s = screen.stats_from_frame(_frame(1000.0, divs), TODAY)
+    assert round(s["yield"], 2) == 3.2   # 直近12ヶ月の配当(2026年6月)32円 ÷ 1000円
+    assert s["increase_years"] >= 9 and s["nocut_years"] >= 9
+
+
+def test_stats_from_frame_detects_cut():
+    divs = {2020: 20, 2021: 22, 2022: 10, 2023: 12, 2024: 14, 2025: 16}
+    s = screen.stats_from_frame(_frame(1000.0, {**divs, 2026: 18}), TODAY)
+    assert s["increase_years"] == 3 and s["nocut_years"] == 3  # 2022の減配で途切れる
+
+
+def test_stats_from_frame_without_dividend_is_none():
+    df = pd.DataFrame({"Close": 1000.0, "Dividends": 0.0}, index=pd.bdate_range(end=TODAY, periods=30))
+    assert screen.stats_from_frame(df, TODAY) is None
 
 
 def test_find_links():
