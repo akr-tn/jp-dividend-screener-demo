@@ -74,7 +74,7 @@ export interface Metrics {
   drop_weak?: boolean | null;
   /** RSI(14日)。30以下は売られすぎの目安 */
   rsi14: number | null;
-  /** 買い時利回り(%): 履歴期間(最大10年)の月末利回りの上位30%ライン。履歴が24ヶ月未満ならnull */
+  /** 買い時利回り(%): 履歴期間(最大10年)の月末利回りの上位25%ライン(第3四分位数)。履歴が24ヶ月未満ならnull */
   buy_yield: number | null;
   /** 買い時株価(円) = 直近12ヶ月の配当 ÷ 買い時利回り */
   buy_price: number | null;

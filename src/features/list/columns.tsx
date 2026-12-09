@@ -81,7 +81,7 @@ const COLUMNS: Record<SortKey, Column> = {
     render: (s) => (
       <>
         <b>{fmt(s.metrics.yield, 2, "%")}</b>
-        {s.metrics.buy_yield != null && <div className="sub" title="過去5年の月末利回りの上位30%ライン。いまの利回りがこれ以上なら、緑で表示します">目安 {fmt(s.metrics.buy_yield, 2, "%")}</div>}
+        {s.metrics.buy_yield != null && <div className="sub" title="過去10年の月末利回りの上位25%ライン(第3四分位数)。いまの利回りがこれ以上なら、緑で表示します">目安 {fmt(s.metrics.buy_yield, 2, "%")}</div>}
       </>
     ),
   },
