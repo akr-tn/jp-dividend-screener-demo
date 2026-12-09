@@ -8,7 +8,7 @@ import requests
 import yfinance as yf
 
 from .classify import size_from_jpx
-from .metrics import annual_dividends, streaks
+from .metrics import best_streaks
 
 JPX_PAGE = "https://www.jpx.co.jp/markets/statistics-equities/misc/01.html"
 JPX_URLS = [
@@ -106,7 +106,7 @@ def stats_from_frame(d, today):
     ttm = sum(a for ds, a in divs if date.fromisoformat(ds) > since)
     if price <= 0 or ttm <= 0:
         return None
-    inc, nocut = streaks(annual_dividends(divs, today))
+    inc, nocut = best_streaks(divs, today)   # 決算月は未取得なので、12通りで数えた最大(最終判定は、取得後に決算月で行う)
     return {"price": price, "ttm": ttm, "yield": ttm / price * 100, "increase_years": inc, "nocut_years": nocut}
 
 

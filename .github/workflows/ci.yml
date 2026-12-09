@@ -16,5 +16,7 @@ jobs:
       - run: npm ci
       - run: npm run test:py    # Python: 指標計算・スコア・スクリーニング
       - run: npm run typecheck  # TypeScript 型チェック
+      # 契約テストは「今のコードが出力する形」を確かめる。コミット済みの実データ(古い形のことがある)は、ここでは使わない(CIの作業コピー上だけで置き換える)
+      - run: python -m pipeline.sample
       - run: npm test           # フロント: 並べ替え/絞り込み/整形 + stocks.json の形の契約テスト
       - run: npm run build

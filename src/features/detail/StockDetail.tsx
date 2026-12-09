@@ -73,7 +73,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
 
       <div className="two">
         <Card title={`配当利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}><LineChart points={s.yield_history} lines={yieldLines} unit="%" /></Card>
-        <Card title="1株当たり年間配当"><BarChart rows={s.annual_dividends} /></Card>
+        <Card title={`1株当たり年間配当(${m.fy_month === 12 ? "暦年" : `${m.fy_month}月期`})`}><BarChart rows={s.annual_dividends} /></Card>
       </div>
 
       <div className="two">

@@ -5,11 +5,12 @@
 利回り・株価が正しいか、優良銘柄の判定の根拠(非減配・連続増配・警告)を確かめるときに使う。
 """
 import sys
+from collections import Counter
 from datetime import date
 
 from . import rawcache
 from .config import RAW_PATH, load_screening, quality_criteria
-from .metrics import build
+from .metrics import annual_dividends, best_streaks, build, streaks
 
 
 def show(rec, fetched_on, qcfg):
@@ -42,6 +43,67 @@ REFERENCE = {
 }
 
 
+def _pct(vals, ps=(10, 25, 50, 75, 90)):
+    v = sorted(x for x in vals if x is not None)
+    if not v:
+        return "データなし"
+    return " ".join(f"p{p}={v[min(len(v) - 1, int(len(v) * p / 100))]:.3g}" for p in ps) + f"  (n={len(v)})"
+
+
+def legacy_diff(rows, qcfg):
+    """旧基準(暦年で集計・配当性向とROEの条件なし)との差: 新しく優良になった銘柄と、優良でなくなった銘柄。"""
+    c = quality_criteria(qcfg)
+    today = date.fromisoformat(max(s["metrics"]["price_date"] for _, s in rows if s["metrics"]["price_date"]))
+    added, removed = [], []
+    for rec, s in rows:
+        m = s["metrics"]
+        inc, noc = streaks(annual_dividends(rec["raw"]["dividends"], today))     # 旧: 暦年
+        old = noc >= c["min_nocut_years"] and inc >= c["min_increase_years"] and not s["signal"]["warnings"]
+        if s["quality"] and not old:
+            added.append(f"{rec['raw']['code']} {str(s['name'])[:10]}(決算{m['fy_month']}月 増配{m['increase_years']}/非減配{m['nocut_years']}、旧は{inc}/{noc})")
+        if old and not s["quality"]:
+            why = []
+            if m["increase_years"] < c["min_increase_years"] or m["nocut_years"] < c["min_nocut_years"]:
+                why.append(f"決算期で数えると増配{m['increase_years']}/非減配{m['nocut_years']}")
+            if m["payout"] is not None and m["payout"] > c["max_payout"]:
+                why.append(f"配当性向{m['payout']}%")
+            if m["roe"] is not None and m["roe"] < c["min_roe"]:
+                why.append(f"ROE{m['roe']}%")
+            removed.append(f"{rec['raw']['code']} {str(s['name'])[:10]}({', '.join(why)})")
+    print(f"\n--- 旧基準との差 ---\n新しく優良: {len(added)}銘柄")
+    for a in added:
+        print("  +", a)
+    print(f"優良でなくなった: {len(removed)}銘柄")
+    for r in removed:
+        print("  -", r)
+    print("決算月の分布(全銘柄):", dict(sorted(Counter(s["metrics"]["fy_month"] for _, s in rows).items())))
+
+
+def distributions(rows, q):
+    """E(流動性)・F(配当のキャッシュ裏付け)の条件を決めるための分布。優良の銘柄と、全体を並べる。"""
+    def col(rs, f):
+        return [f(s["metrics"]) for _, s in rs]
+    for label, rs in (("優良", q), ("全体", rows)):
+        print(f"\n--- 分布: {label} {len(rs)}銘柄 ---")
+        to = col(rs, lambda m: m["avg_turnover"])
+        print("1日の平均売買代金(円):", _pct(to))
+        print("  売買代金 <1千万:", sum(1 for x in to if x is not None and x < 1e7), " <5千万:", sum(1 for x in to if x is not None and x < 5e7),
+              " <1億:", sum(1 for x in to if x is not None and x < 1e8), " <5億:", sum(1 for x in to if x is not None and x < 5e8), " 不明:", sum(1 for x in to if x is None))
+        mc = col(rs, lambda m: m["market_cap"])
+        print("時価総額(億円):", _pct([x / 1e8 for x in mc if x]))
+        print("  時価総額 <100億:", sum(1 for x in mc if x and x < 1e10), " <300億:", sum(1 for x in mc if x and x < 3e10),
+              " <1000億:", sum(1 for x in mc if x and x < 1e11), " 不明:", sum(1 for x in mc if not x))
+        fc = col(rs, lambda m: m["fcf_coverage"])
+        print("FCFの配当カバー率(倍):", _pct(fc))
+        print("  カバー率 <0.5:", sum(1 for x in fc if x is not None and x < 0.5), " <1.0:", sum(1 for x in fc if x is not None and x < 1.0),
+              " <1.5:", sum(1 for x in fc if x is not None and x < 1.5), " 不明:", sum(1 for x in fc if x is None))
+    low = [(rec, s) for rec, s in q if (s["metrics"]["avg_turnover"] or 0) < 1e8 or (s["metrics"]["fcf_coverage"] is not None and s["metrics"]["fcf_coverage"] < 1.0)]
+    print(f"\n--- 優良のうち、売買代金1億円未満、またはFCFカバー率1倍未満: {len(low)}銘柄 ---")
+    for rec, s in sorted(low, key=lambda x: (x[1]["metrics"]["avg_turnover"] or 0)):
+        m = s["metrics"]
+        print(f"{rec['raw']['code']} {str(s['name'])[:12]:<12} 売買代金{(m['avg_turnover'] or 0) / 1e6:>7.0f}百万 時価総額{(m['market_cap'] or 0) / 1e8:>6.0f}億 FCFカバー{m['fcf_coverage'] if m['fcf_coverage'] is not None else '-'} 規模{s.get('size') or '-'}")
+
+
 def summary(cache, qcfg):
     """優良判定の全体像: 優良に入った銘柄、惜しい銘柄(非減配は十分だが連続増配が足りない)、基準の例との照合。"""
     rows = []
@@ -52,7 +114,7 @@ def summary(cache, qcfg):
     c = quality_criteria(qcfg)
     print(f"\n全 {len(rows)} 銘柄(うちウォッチ {sum(1 for r, _ in rows if r['tk'].get('watch'))})")
     print(f"優良 {len(q)} 銘柄(ウォッチ {sum(1 for r, _ in q if r['tk'].get('watch'))} / 自動選定 {sum(1 for r, _ in q if not r['tk'].get('watch'))})"
-          f"  基準: 非減配{c['min_nocut_years']}年以上・連続増配{c['min_increase_years']}年以上・警告なし")
+          f"  基準: 非減配{c['min_nocut_years']}年以上・連続増配{c['min_increase_years']}年以上・配当性向{c['max_payout']}%以下・ROE{c['min_roe']}%以上・警告なし")
 
     def line(rec, s):
         m, sg = s["metrics"], s["signal"]
@@ -69,6 +131,8 @@ def summary(cache, qcfg):
     print(f"\n--- 非減配{c['min_nocut_years']}年以上・警告なしなのに優良でない銘柄(連続増配が{c['min_increase_years']}年未満) {len(near)}銘柄 ---")
     for rec, s in sorted(near, key=lambda x: -x[1]["metrics"]["nocut_years"])[:40]:
         print(line(rec, s))
+    legacy_diff(rows, qcfg)
+    distributions(rows, q)
     print("\n--- 基準の例との照合 ---")
     by = {r["raw"]["code"]: (r, s) for r, s in rows}
     for code, name in REFERENCE.items():

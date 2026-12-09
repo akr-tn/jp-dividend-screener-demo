@@ -48,7 +48,8 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
       </div>
       {view === "quality" && (
         <p className="sub tab-note">
-          優良銘柄: 非減配{criteria.min_nocut_years}年以上・連続増配{criteria.min_increase_years}年以上で、買い時スコアの警告(赤字、配当性向100%超、直近の減配など)がない銘柄です。
+          優良銘柄: 非減配{criteria.min_nocut_years}年以上・連続増配{criteria.min_increase_years}年以上(決算期ごとに数えます)で、配当性向{criteria.max_payout}%以下・ROE{criteria.min_roe}%以上(取れない場合は除きません)、
+          かつ買い時スコアの警告(赤字、直近の減配など)がない銘柄です。
           配当の実績を重視した列で表示します。機械的な目安で、将来の増配を保証するものではありません。
         </p>
       )}

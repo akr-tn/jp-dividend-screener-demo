@@ -204,8 +204,10 @@ def test_build_reports_yield_deviation():
 
 def test_quality_criteria_defaults_and_overrides():
     from pipeline.config import quality_criteria
-    assert quality_criteria() == {"min_nocut_years": 10, "min_increase_years": 3}
-    assert quality_criteria({"enabled": True, "min_nocut_years": 7, "min_yield": 1.5}) == {"min_nocut_years": 7, "min_increase_years": 3}
+    base = {"min_nocut_years": 10, "min_increase_years": 3, "max_payout": 75.0, "min_roe": 5.0}
+    assert quality_criteria() == base
+    assert quality_criteria({"enabled": True, "min_nocut_years": 7, "min_yield": 1.5}) == {**base, "min_nocut_years": 7}
+    assert quality_criteria({"max_payout": 60, "min_roe": 8}) == {**base, "max_payout": 60.0, "min_roe": 8.0}
 
 
 def test_is_quality_needs_both_streaks_and_no_warnings():
@@ -216,12 +218,61 @@ def test_is_quality_needs_both_streaks_and_no_warnings():
     assert is_quality(7, 1, [], {"min_nocut_years": 7, "min_increase_years": 1})   # 基準は設定で変えられる
 
 
+def test_is_quality_payout_and_roe_limits():
+    from pipeline.metrics import is_quality
+    ok = dict(nocut=12, inc=5, warnings=[])
+    assert is_quality(**ok, payout=75, roe=5)                    # ちょうど基準は含む
+    assert not is_quality(**ok, payout=75.1, roe=10)             # 配当性向が高すぎる
+    assert not is_quality(**ok, payout=40, roe=4.9)              # ROEが低い
+    assert not is_quality(**ok, payout=40, roe=-8.5)             # 赤字
+    assert is_quality(**ok, payout=None, roe=None)               # 値が取れなければ、この条件では除かない
+    assert is_quality(**ok, payout=90, roe=10, cfg={"max_payout": 95})   # 設定で変えられる
+
+
+def test_fiscal_month_and_annual_dividends_by_fiscal_year():
+    from pipeline.metrics import annual_dividends, fiscal_month, streaks
+    assert fiscal_month([]) == 12 and fiscal_month(None) == 12
+    assert fiscal_month([{"period_end": "2025-03-31"}, {"period_end": "2024-03-31"}, {"period_end": "2023-06-30"}]) == 3
+    # KDDI型: 3月と9月に払う。増配は毎年あるが、暦年の合計は横ばいの年ができる(2020→2021、2023→2024)
+    divs = [("2019-09-27", 27.5), ("2020-03-30", 30), ("2020-09-29", 30), ("2021-03-30", 30), ("2021-09-29", 30),
+            ("2022-03-30", 32.5), ("2022-09-29", 32.5), ("2023-03-30", 35), ("2023-09-28", 35), ("2024-03-28", 35),
+            ("2024-09-27", 35), ("2025-03-28", 37.5), ("2025-09-29", 40), ("2026-03-30", 40), ("2026-09-29", 42)]
+    today = date(2026, 12, 9)
+    cal = annual_dividends(divs, today)                           # 暦年: 2026年(当年)は除く
+    assert cal[2020] == cal[2021] == 60 and cal[2023] == cal[2024] == 70
+    assert streaks(cal) == (1, 6)                                 # 2024が横ばいで、連続増配が1年に見える
+    fy = annual_dividends(divs, today, 3)                         # 3月決算: 9月+翌年3月が1期
+    assert fy == {2020: 57.5, 2021: 60, 2022: 62.5, 2023: 67.5, 2024: 70, 2025: 72.5, 2026: 80}
+    assert streaks(fy) == (6, 6)                                  # 毎期増配。2026年9月の配当は未確定の期(2027年3月期)なので除く
+    assert 2027 not in fy
+
+
+def test_annual_dividends_excludes_unfinished_fiscal_year():
+    from pipeline.metrics import annual_dividends
+    # 3月決算: 2024-09〜2025-03 が2025年3月期、2025-09〜2026-03 が2026年3月期
+    divs = [("2024-09-27", 8), ("2025-03-28", 10), ("2025-09-29", 10), ("2026-03-30", 12)]
+    assert annual_dividends(divs, date(2026, 3, 30), 3) == {2025: 18}                # 2026年3月期は、期末日(3/31)前で未確定
+    assert annual_dividends(divs, date(2026, 4, 1), 3) == {2025: 18, 2026: 22}       # 終わった期は入れる
+    assert annual_dividends([("2026-03-30", 5)], date(2026, 12, 9)) == {}            # 暦年: 当年は除く
+
+
+def test_build_counts_streaks_by_fiscal_year():
+    from pipeline import sample
+    raw = sample.gen("9433", "", TODAY)
+    raw["financials"] = [{"year": y, "period_end": f"{y}-03-31", "revenue": 1, "op_income": 1, "net_income": 1, "eps": 1} for y in (2023, 2024, 2025)]
+    raw["dividends"] = [(f"{y}-{m:02d}-28", 30 + (y - 2015) * 2.5 + (0 if m == 9 else 1.25)) for y in range(2015, 2027) for m in (3, 9)]
+    m = build(raw, TODAY)["metrics"]
+    assert m["fy_month"] == 3 and m["increase_years"] >= 10
+
+
 def test_build_marks_quality_and_dataset_carries_criteria(tmp_path, monkeypatch):
     import json
     from pipeline import config, sample
     stock = build(sample.gen("8058", "", TODAY), TODAY)
-    assert stock["quality"] == (stock["metrics"]["nocut_years"] >= 10 and stock["metrics"]["increase_years"] >= 3
-                                and not stock["signal"]["warnings"])
+    m = stock["metrics"]
+    assert stock["quality"] == (m["nocut_years"] >= 10 and m["increase_years"] >= 3 and not stock["signal"]["warnings"]
+                                and (m["payout"] is None or m["payout"] <= 75) and (m["roe"] is None or m["roe"] >= 5))
     monkeypatch.setattr(config, "DATA_PATH", tmp_path / "stocks.json")
     config.write_dataset([stock], TODAY, sample=True, failed=[], quality={"min_nocut_years": 8})
-    assert json.loads((tmp_path / "stocks.json").read_text())["quality_criteria"] == {"min_nocut_years": 8, "min_increase_years": 3}
+    assert json.loads((tmp_path / "stocks.json").read_text())["quality_criteria"] == {
+        "min_nocut_years": 8, "min_increase_years": 3, "max_payout": 75.0, "min_roe": 5.0}
