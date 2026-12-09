@@ -3,8 +3,6 @@ import type { Stock } from "../../types";
 import { inBuyZone, isHighDev, isStalePrice, type SortKey } from "../../lib/stocks";
 import { fmt, md, price, yen } from "../../lib/format";
 
-/** 一覧の表示切り替え。all=すべての銘柄、quality=優良銘柄(配当の実績を重視した列構成) */
-
 export interface Ctx {
   priceDate: string | null;
   favs: ReadonlySet<string>;
@@ -23,23 +21,24 @@ interface Column {
 }
 
 const COLUMNS: Record<SortKey, Column> = {
+  /** お気に入り(一番左に、単独の列)。セルのどこを押しても切り替わる(StockTable 側で処理)。ボタンは、キーボード操作と読み上げ用 */
   fav: {
-    label: "",
+    label: "★",
+    title: "お気に入り(見出しを押すと、お気に入りを上に並べ替え)",
+    cls: () => "fav-cell",
     render: (s, { favs, onToggleFav }) => {
       const fav = favs.has(s.code);
-      return <span className={"star" + (fav ? " on" : "")}
-        onClick={(e) => { e.stopPropagation(); onToggleFav(s.code); }}>{fav ? "★" : "☆"}</span>;
+      return <button type="button" className={"star-btn" + (fav ? " on" : "")} aria-pressed={fav}
+        aria-label={fav ? `${s.name}をお気に入りから外す` : `${s.name}をお気に入りに追加`}
+        onClick={(e) => { e.stopPropagation(); onToggleFav(s.code); }}>{fav ? "★" : "☆"}</button>;
     },
   },
   stock: {
     label: "銘柄",
     cls: () => "stock-cell",
-    render: (s, { favs, onToggleFav }) => {
-      const fav = favs.has(s.code);
+    render: (s) => {
       return (
         <div className="who">
-          <span className={"star" + (fav ? " on" : "")} title="お気に入り"
-            onClick={(e) => { e.stopPropagation(); onToggleFav(s.code); }}>{fav ? "★" : "☆"}</span>
           <div className="who-text">
             <div className="name-line">
               <b className="name-text" title={s.name}>{s.name}</b>
@@ -143,15 +142,15 @@ export type Layout = "simple" | "full";
 export const WIDE_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["size", "style", "inc", "nocut"]);
 
 /**
- * 表示ごとの列の並び(「すべて」と「優良銘柄」で同じ)。株価・利回りの列には、買い時の株価・利回りも、下の行に出す
+ * 表示ごとの列の並び(絞り込みの有無に関わらず同じ)。お気に入り(★)は、一番左に、単独の列。株価・利回りの列には、買い時の株価・利回りも、下の行に出す
  * (現在値と買い時の水準を、同じ場所で見比べるため)。買い時の列は、判定とスコア、下に「あと▲○%」。
  * simple: 銘柄・株価・利回り・買い時。スマホでも横にスクロールせず、買い時かどうかが一目で分かる。
  *         広い画面(1200px以上)では、規模・景気区分・連続増配・非減配の列も出す(WIDE_ONLY)
  * full: すべての列(横に長いので、コードと銘柄は左に固定する)
  */
 export const VIEW_COLUMNS: Record<Layout, SortKey[]> = {
-  simple: ["stock", "size", "style", "price", "yield", "inc", "nocut", "buy"],
-  full: ["code", "stock", "sector", "size", "style", "price", "yield", "avg", "yieldDev", "inc", "nocut", "buy"],     // PER・PBR・配当性向は詳細画面で見る
+  simple: ["fav", "stock", "size", "style", "price", "yield", "inc", "nocut", "buy"],
+  full: ["fav", "code", "stock", "sector", "size", "style", "price", "yield", "avg", "yieldDev", "inc", "nocut", "buy"],     // PER・PBR・配当性向は詳細画面で見る
 };
 
 /** 切り替えたときの初期の並び順(どちらのタブも、買い時スコア) */

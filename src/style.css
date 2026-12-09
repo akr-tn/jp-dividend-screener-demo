@@ -22,7 +22,19 @@ tbody tr{cursor:pointer;background:var(--card)}
 tbody tr:nth-child(even){background:color-mix(in srgb,var(--fg) 3.5%,var(--card))}    /* 1行おきに薄く色を付けて、目で追いやすくする */
 tbody tr:hover{background:color-mix(in srgb,var(--acc) 11%,var(--card))}
 tr:last-child td{border-bottom:0}
-.star{color:var(--mut);font-size:16px}.star.on{color:#f59e0b}
+.star-btn{display:block;margin:0 auto;border:0;background:none;padding:6px 8px;font-size:24px;line-height:1;color:var(--mut);cursor:pointer;border-radius:8px}
+.star-btn.on{color:#f59e0b}
+.star-btn:focus-visible{outline:2px solid var(--acc)}
+.fav-cell{width:44px;min-width:44px;max-width:44px;padding:0;text-align:center;cursor:pointer}   /* お気に入りは、一番左に単独の列。セルのどこを押しても切り替わる */
+th.fav-cell{font-size:16px;color:#f59e0b}
+@media(max-width:700px){
+  .fav-cell{width:32px;min-width:32px;max-width:32px}
+  .star-btn{font-size:21px;padding:6px 3px}
+  table.simple th,table.simple td{padding-left:3px;padding-right:3px}   /* ★の列が増えた分、横幅を詰める(横にスクロールしないように) */
+  table.simple th.fav-cell,table.simple td.fav-cell{padding:0}
+  table.full th.stock-cell,table.full td.stock-cell{left:32px}
+}
+td.fav-cell:hover .star-btn{color:#f59e0b}
 .badge{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid}
 .b-買い時{color:var(--good);border-color:var(--good)}.b-検討{color:var(--warn);border-color:var(--warn)}.b-様子見{color:var(--mut);border-color:var(--line)}
 button.back{border:0;background:none;color:var(--acc);cursor:pointer;font-size:14px;padding:0 0 8px}
@@ -61,7 +73,7 @@ footer{max-width:var(--page);margin:0 auto;padding:8px 16px 32px;color:var(--mut
 .layout-toggle{margin-left:auto;display:flex;align-self:center;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .tabs .layout-toggle button{padding:3px 10px;font-size:13px;margin:0;border:0;border-radius:0}
 .tabs .layout-toggle button.on{background:var(--acc);color:#fff;font-weight:600}
-.who{display:flex;align-items:flex-start;gap:6px}.who .star{line-height:1.5}
+.who{display:flex;align-items:flex-start;gap:6px}
 .who-text{min-width:0;flex:1}
 .name-line{display:flex;align-items:center;gap:6px;min-width:0}
 .name-text{min-width:0;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* 長い銘柄名は省略し、行の高さをそろえる(全体の名前は、マウスを重ねると見える) */
@@ -73,14 +85,15 @@ tbody td{height:62px}
 .nw{white-space:nowrap}
 .more-toggle{border:0;background:none;color:var(--acc);cursor:pointer;font-size:13px;padding:2px 4px}
 .stock-cell{white-space:normal;min-width:150px}
-table.full th.stock-cell,table.full td.stock-cell{position:sticky;left:0;z-index:1;background:inherit;box-shadow:1px 0 0 var(--line)}
-table.full th.stock-cell,table.full th.code-cell{background:var(--card)}
+table.full th.fav-cell,table.full td.fav-cell{position:sticky;left:0;z-index:3;background:inherit}   /* くわしく表示は、お気に入りも左に固定 */
+table.full th.stock-cell,table.full td.stock-cell{position:sticky;left:44px;z-index:1;background:inherit;box-shadow:1px 0 0 var(--line)}
+table.full th.stock-cell,table.full th.code-cell,table.full th.fav-cell{background:var(--card)}
 .code-cell{width:64px;min-width:64px;max-width:64px;white-space:nowrap}
 /* コードの列は、一番左。広い画面では、コードと銘柄の両方を左に固定する(スマホは、銘柄だけを固定) */
 @media(min-width:701px){
-  table.full th.code-cell,table.full td.code-cell{position:sticky;left:0;z-index:2;background:inherit}
+  table.full th.code-cell,table.full td.code-cell{position:sticky;left:44px;z-index:2;background:inherit}
   table.full th.code-cell{background:var(--card)}
-  table.full th.stock-cell,table.full td.stock-cell{left:64px}
+  table.full th.stock-cell,table.full td.stock-cell{left:108px}
 }
 table.simple{white-space:normal}
 .wide-only{display:none}
@@ -92,7 +105,7 @@ table.simple{white-space:normal}
 table.simple td.n,table.simple th.n{white-space:nowrap}
 .scroll-hint{display:none;margin:0 0 6px}
 @media(max-width:700px){
-  main{padding:10px 8px}
+  main{padding:10px 6px}
   .scroll-hint{display:block}
   th,td{padding:8px 5px}
   .page{--gutter:8px}
@@ -106,6 +119,12 @@ table.simple td.n,table.simple th.n{white-space:nowrap}
   .sector-part{display:none}
   tbody td{height:86px}
   .tabs button{padding:8px 10px}
+}
+@media(max-width:380px){
+  .fav-cell{width:28px;min-width:28px;max-width:28px}
+  .star-btn{font-size:19px;padding:6px 2px}
+  table.simple th,table.simple td{padding-left:2px;padding-right:2px}
+  table.full th.stock-cell,table.full td.stock-cell{left:28px}
 }
 @media(max-width:420px){
   table.simple{font-size:12px}
