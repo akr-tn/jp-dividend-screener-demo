@@ -15,6 +15,10 @@ export default function StockTable({ rows, layout, priceDate, favs, onSort, onTo
   return (
     <div className="table-wrap">
       <table className={layout}>
+        {/* 列の幅は固定にする(表示する行で幅が変わって、表が揺れないように) */}
+        <colgroup>
+          {keys.map((k) => <col key={k} className={`col-${k}` + (layout === "simple" && WIDE_ONLY.has(k) ? " wide-only" : "")} />)}
+        </colgroup>
         <thead>
           <tr>
             {keys.map((k) => {
@@ -30,7 +34,6 @@ export default function StockTable({ rows, layout, priceDate, favs, onSort, onTo
           </tr>
         </thead>
         <tbody>
-          {rows.length === 0 && <tr><td colSpan={keys.length}>該当する銘柄がありません</td></tr>}
           {rows.map((s) => (
             <tr key={s.code} onClick={() => onOpen(s.code)}>
               {keys.map((k) => {
@@ -44,6 +47,7 @@ export default function StockTable({ rows, layout, priceDate, favs, onSort, onTo
           ))}
         </tbody>
       </table>
+      {rows.length === 0 && <p className="empty">該当する銘柄がありません</p>}
     </div>
   );
 }

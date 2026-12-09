@@ -44,7 +44,7 @@ const COLUMNS: Record<SortKey, Column> = {
               <b className="name-text" title={s.name}>{s.name}</b>
               {s.quality && <span className="q-badge" title="優良銘柄(非減配・連続増配が基準以上で、警告なし)">優良</span>}
             </div>
-            <div className="sub">{s.code}{s.sector && <span className="sector-part"> · {s.sector}</span>}</div>
+            {s.sector && <div className="sub sector-part">{s.sector}</div>}
           </div>
         </div>
       );
@@ -149,7 +149,7 @@ export const WIDE_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["size", "style"
  * full: すべての列(横に長いので、コードと銘柄は左に固定する)
  */
 export const VIEW_COLUMNS: Record<Layout, SortKey[]> = {
-  simple: ["fav", "stock", "size", "style", "price", "yield", "inc", "nocut", "buy"],
+  simple: ["fav", "code", "stock", "size", "style", "price", "yield", "inc", "nocut", "buy"],
   full: ["fav", "code", "stock", "sector", "size", "style", "price", "yield", "avg", "yieldDev", "inc", "nocut", "buy"],     // PER・PBR・配当性向は詳細画面で見る
 };
 
