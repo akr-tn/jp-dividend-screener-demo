@@ -39,8 +39,10 @@ export default function ChecklistTable({ rows, onOpen }: Props) {
             <th className="pass" onClick={() => onSort("pass")} title="○の数(判定できない項目は、数えません)。押すと、並びが逆になります">
               ○の数{arrow("pass")}
             </th>
-            <th className="n guide" title="過去10年の月末利回りの上位25%ライン(第3四分位数)。「すべて」タブの目安利回りと同じです。現在の利回りがこれ以上なら、緑で表示します">目安利回り</th>
-            {HEADS.map((h, i) => <th key={i} className="h">{h}</th>)}
+            <th className="n guide" onClick={() => onSort("guide")} title="押すと、目安利回りの大きい順に並びます(もう一度押すと、逆順)。過去10年の月末利回りの上位25%ライン(第3四分位数)。「すべて」タブの目安利回りと同じです。現在の利回りがこれ以上なら、緑で表示します">目安利回り{arrow("guide")}</th>
+            {HEADS.map((h, i) => i === 0
+              ? <th key={i} className="h" onClick={() => onSort("yield")} title="押すと、現在の利回りの高い順に並びます(もう一度押すと、逆順)">{h}{arrow("yield")}</th>
+              : <th key={i} className="h">{h}</th>)}
           </tr>
         </thead>
         <tbody>
