@@ -1,0 +1,12 @@
+import pytest
+
+from pipeline import config, fetch
+
+
+@pytest.fixture(autouse=True)
+def isolate_etf(tmp_path, monkeypatch):
+    """どのテストも、米国ETFの取得(ネットワーク)と、ETFのファイル(public/data/etfs.json・cache)には触れない。
+    ETFの処理そのものを試すテスト(test_etf.py)は、必要なものを、自分で差し替える。"""
+    monkeypatch.setattr(config, "ETF_DATA_PATH", tmp_path / "etfs.json")
+    monkeypatch.setattr(config, "ETF_RAW_PATH", tmp_path / "etf_raw.json.gz")
+    monkeypatch.setattr(fetch, "run_etf", lambda: False)

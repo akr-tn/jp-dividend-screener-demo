@@ -1,0 +1,328 @@
+"""米国ETFのデータ取得・計算。etfs.json のETFを、Yahoo Finance(yfinance)から取り、public/data/etfs.json に出力する。
+
+株(日本株)とは別のデータ・別の画面。ETFには決算(PER・ROE・配当性向など)がないので、総合スコアや優良の判定は付けない。
+株価・分配金の履歴から、利回り・利回りの推移と過去比較・分配の成長・トータルリターンを計算し、
+経費率・純資産・組入上位・業種の比率などの基本情報をそのまま載せる。
+実行: python -m pipeline.etf(取得して出力)/ python -m pipeline.etf --sample(合成サンプル)
+"""
+import math
+import random
+import sys
+import time
+from datetime import date, timedelta
+
+from . import config, rawcache
+from .metrics import (PRICE_CHART_YEARS, YIELD_YEARS, annual_dividends, buy_line, deviation_score, drawdown_from_high,
+                      price_on, price_position, quantile, streaks, ttm_at, volatility, yield_history, _d)
+
+ADJ_YEARS = 6          # トータルリターン(最長5年)に使う、配当込みの株価の期間
+DESC_MAX = 700         # 説明文(英語)の最大文字数
+
+# Yahoo の業種の名前(funds_data.sector_weightings のキー) → 日本語
+SECTOR_JA = {"realestate": "不動産", "consumer_cyclical": "一般消費財", "basic_materials": "素材", "consumer_defensive": "生活必需品",
+             "technology": "情報技術", "communication_services": "通信サービス", "financial_services": "金融", "utilities": "公益事業",
+             "industrials": "資本財", "energy": "エネルギー", "healthcare": "ヘルスケア"}
+
+
+def _num(v):
+    try:
+        f = float(v)
+        return None if math.isnan(f) or math.isinf(f) else f
+    except (TypeError, ValueError):
+        return None
+
+
+def fetch(symbol, meta):
+    """1銘柄分の生データを取得する(ネットワーク)。株価が取れなければ例外。"""
+    import yfinance as yf
+    t = yf.Ticker(symbol)
+    hist = t.history(period="11y", auto_adjust=False)
+    close = hist["Close"].dropna()
+    prices = [(i.strftime("%Y-%m-%d"), round(float(c), 3)) for i, c in close.items()]
+    if not prices:
+        raise RuntimeError(f"{symbol}: 株価が取得できません")
+    adj_all = hist["Adj Close"].dropna() if "Adj Close" in hist else close
+    cut = (date.today() - timedelta(days=ADJ_YEARS * 366)).isoformat()
+    adj = [(i.strftime("%Y-%m-%d"), round(float(c), 4)) for i, c in adj_all.items() if i.strftime("%Y-%m-%d") >= cut]
+    divs = [(i.strftime("%Y-%m-%d"), float(v)) for i, v in t.dividends.items() if v > 0]
+    recent = hist[["Close", "Volume"]].dropna().tail(60)
+    avg_turnover = float((recent["Close"] * recent["Volume"]).mean()) if len(recent) else None
+    info = {}
+    try:
+        info = t.info or {}
+    except Exception as e:
+        print(f"  info skipped: {e}")
+    fund = {"top": [], "sectors": {}, "stock_pct": None, "turnover_ratio": None, "description": None}
+    try:
+        fd = t.funds_data
+        try:
+            th = fd.top_holdings
+            fund["top"] = [{"symbol": str(i), "name": str(r.get("Name") or ""), "pct": _num(r.get("Holding Percent"))}
+                           for i, r in th.iterrows()][:10]
+        except Exception as e:
+            print(f"  top holdings skipped: {e}")
+        try:
+            fund["sectors"] = {k: _num(v) for k, v in (fd.sector_weightings or {}).items() if _num(v)}
+        except Exception as e:
+            print(f"  sectors skipped: {e}")
+        try:
+            fund["stock_pct"] = _num((fd.asset_classes or {}).get("stockPosition"))
+        except Exception as e:
+            print(f"  asset classes skipped: {e}")
+        try:
+            fund["description"] = fd.description
+        except Exception:
+            pass
+        try:
+            ops = fd.fund_operations
+            fund["turnover_ratio"] = _num(ops.loc["Annual Holdings Turnover"].iloc[0])
+        except Exception:
+            pass
+    except Exception as e:
+        print(f"  funds_data skipped: {e}")
+    keys = ("longName", "shortName", "category", "fundFamily", "legalType", "currency", "totalAssets", "navPrice", "yield",
+            "netExpenseRatio", "annualReportExpenseRatio", "beta3Year", "fundInceptionDate", "ytdReturn")
+    return {"symbol": symbol, "meta": meta, "prices": prices, "adj": adj, "dividends": divs, "avg_turnover": avg_turnover,
+            "info": {k: info.get(k) for k in keys}, "fund": fund}
+
+
+def fetch_retry(symbol, meta, tries=3):
+    for n in range(tries):
+        try:
+            return fetch(symbol, meta)
+        except Exception as e:
+            print(f"  retry {symbol} ({n + 1}/{tries}): {e}")
+            time.sleep(5 * (n + 1))
+    raise RuntimeError(f"{symbol}: gave up")
+
+
+# ---------- 計算 ----------
+
+def full_year_dividends(divs, today):
+    """暦年ごとの分配金の合計。終わっていない年と、運用の途中から始まった最初の年(分配の回数が少ない年)は除く。"""
+    annual = annual_dividends(divs, today, 12)
+    if len(annual) < 2:
+        return annual
+    cnt = {}
+    for ds, _ in divs:
+        y = _d(ds).year
+        cnt[y] = cnt.get(y, 0) + 1
+    ys = sorted(annual)
+    rest = sorted(cnt[y] for y in ys[1:])
+    typical = rest[len(rest) // 2]
+    if cnt.get(ys[0], 0) < typical:     # 最初の年は、途中から分配が始まっただけ(増配に見えてしまう)
+        annual.pop(ys[0])
+    return annual
+
+
+def cagr(annual, years):
+    """直近の確定年を基準にした、分配の年平均成長率(%)。years年前の年が無い(または分配がゼロ)なら None。"""
+    ys = sorted(annual)
+    if not ys:
+        return None
+    last = ys[-1]
+    base = last - years
+    if base not in annual or annual[base] <= 0 or annual[last] <= 0:
+        return None
+    return round(((annual[last] / annual[base]) ** (1 / years) - 1) * 100, 2)
+
+
+def total_return(adj, today, years):
+    """配当込みの株価でみた、年率のリターン(%)。years=1 のときは、そのままの騰落率。履歴が足りなければ None。"""
+    if not adj:
+        return None
+    at = (today - timedelta(days=int(365.25 * years))).isoformat()
+    if adj[0][0] > (_d(at) + timedelta(days=14)).isoformat():
+        return None
+    base = price_on(adj, at) or adj[0][1]
+    if not base or base <= 0:
+        return None
+    r = adj[-1][1] / base
+    return round((r ** (1 / years) - 1) * 100, 1)
+
+
+def price_return_1y(prices, today):
+    at = (today - timedelta(days=365)).isoformat()
+    if prices[0][0] > (_d(at) + timedelta(days=14)).isoformat():
+        return None
+    base = price_on(prices, at) or prices[0][1]
+    return round((prices[-1][1] / base - 1) * 100, 1) if base else None
+
+
+def max_drawdown(prices, days=252 * 5):
+    """直近5年の、高値からの最大下落率(%、0以下)。"""
+    px = [p[1] for p in prices[-days:]]
+    if len(px) < 120:
+        return None
+    peak, worst = px[0], 0.0
+    for v in px:
+        peak = max(peak, v)
+        worst = min(worst, v / peak - 1)
+    return round(worst * 100, 1)
+
+
+def build(raw, today=None):
+    today = today or date.today()
+    meta, info, fund = raw["meta"], raw.get("info") or {}, raw.get("fund") or {}
+    prices, divs = [tuple(p) for p in raw["prices"]], [tuple(d) for d in raw["dividends"]]
+    adj = [tuple(p) for p in raw.get("adj") or []]
+    price = prices[-1][1]
+    ttm = round(ttm_at(divs, _d(prices[-1][0])), 4)
+    cur_yield = round(ttm / price * 100, 2) if price and ttm else None
+    yh = yield_history(prices, divs, YIELD_YEARS)
+    vals = [v for _, v in yh]
+    by, bp, to_buy = buy_line(vals, ttm, price)
+    annual = full_year_dividends(divs, today)
+    inc, nocut = streaks(annual)
+    last_two = sorted(annual)[-2:]
+    div_chg = round((annual[last_two[1]] / annual[last_two[0]] - 1) * 100, 1) if len(last_two) == 2 and annual[last_two[0]] > 0 else None
+    n12 = sum(1 for ds, _ in divs if _d(ds) > today - timedelta(days=365))
+    er = info.get("netExpenseRatio")
+    if er is None and info.get("annualReportExpenseRatio") is not None:
+        er = _num(info["annualReportExpenseRatio"]) * 100
+    ymap = info.get("yield")
+    inception = info.get("fundInceptionDate")
+    if isinstance(inception, (int, float)):
+        inception = date.fromtimestamp(inception).isoformat()
+    start = _d(prices[0][0])
+    chart_from = (today - timedelta(days=int(PRICE_CHART_YEARS * 365.25))).isoformat()
+    recent = [p for p in prices if p[0] >= chart_from]
+    weekly = recent[::5] + ([recent[-1]] if recent and (len(recent) - 1) % 5 else [])   # 5営業日ごと(株の画面と同じ)
+    sectors = sorted(({"label": SECTOR_JA.get(k, k), "pct": round(v * 100, 1)} for k, v in (fund.get("sectors") or {}).items()),
+                     key=lambda x: -x["pct"])
+    desc = (fund.get("description") or "").strip()
+    return {
+        "symbol": raw["symbol"], "name": meta.get("name") or info.get("longName") or raw["symbol"], "name_en": info.get("longName") or info.get("shortName"),
+        "group": meta.get("group"), "category": info.get("category"), "family": info.get("fundFamily"), "currency": info.get("currency") or "USD",
+        "inception": inception, "history_start": prices[0][0], "history_years": round((today - start).days / 365.25, 1),
+        "description": desc[:DESC_MAX] + ("…" if len(desc) > DESC_MAX else "") if desc else None,
+        "metrics": {
+            "price": price, "price_date": prices[-1][0], "ttm_dividend": ttm or None, "yield": cur_yield,
+            "yield_yahoo": None if ymap is None else round(_num(ymap) * 100, 2) if _num(ymap) is not None and _num(ymap) < 1 else _num(ymap),
+            "yield_avg": round(sum(vals) / len(vals), 2) if vals else None, "yield_years": YIELD_YEARS if len(vals) >= 24 else None,
+            "yield_dev": deviation_score(vals, cur_yield), "buy_yield": by, "buy_price": bp, "to_buy_pct": to_buy,
+            "div_cagr_3y": cagr(annual, 3), "div_cagr_5y": cagr(annual, 5), "div_chg_last": div_chg,
+            "increase_years": inc, "nocut_years": nocut, "payments_12m": n12,
+            "ret_1y": total_return(adj, today, 1), "ret_3y": total_return(adj, today, 3), "ret_5y": total_return(adj, today, 5),
+            "price_ret_1y": price_return_1y(prices, today), "volatility": volatility(prices),
+            "drawdown_3y": drawdown_from_high(prices), "max_drawdown_5y": max_drawdown(prices), "price_pos": price_position(prices),
+            "expense_ratio": None if er is None else round(_num(er), 3), "aum": _num(info.get("totalAssets")), "nav": _num(info.get("navPrice")),
+            "avg_turnover": raw.get("avg_turnover"), "beta": _num(info.get("beta3Year")), "stock_pct": None if fund.get("stock_pct") is None else round(fund["stock_pct"] * 100, 1),
+            "turnover_ratio": None if fund.get("turnover_ratio") is None else round(fund["turnover_ratio"] * 100, 0),
+        },
+        "yield_history": yh,
+        "price_history": weekly,
+        "annual_dividends": [{"year": y, "dividend": round(v, 3)} for y, v in annual.items()][-10:],
+        "top_holdings": [{"symbol": h["symbol"], "name": h["name"], "pct": None if h["pct"] is None else round(h["pct"] * 100, 1)} for h in fund.get("top") or []],
+        "sectors": sectors,
+    }
+
+
+# ---------- 取得と出力 ----------
+
+def refresh_raw(etfs):
+    records, failed = [], []
+    for e in etfs:
+        try:
+            print("fetch", e["symbol"])
+            records.append({"tk": {"code": e["symbol"], **e}, "raw": fetch_retry(e["symbol"], e)})
+        except Exception as ex:
+            print("  FAILED", ex)
+            failed.append(e["symbol"])
+        time.sleep(1.5)
+    return records, failed
+
+
+def reuse_raw(cache, etfs):
+    """保存済みの生データを、今の etfs.json に合わせる。(records, 取得が必要な追加分)を返す。外されたETFは除く。"""
+    by = {r["tk"]["code"]: r for r in cache["records"] if r["raw"].get("prices")}
+    records, missing = [], []
+    for e in etfs:
+        r = by.get(e["symbol"])
+        if r:
+            records.append({"tk": {"code": e["symbol"], **e}, "raw": {**r["raw"], "meta": e}})   # 名前・グループは、今の etfs.json を使う
+        else:
+            missing.append(e)
+    return records, missing
+
+
+def run(refresh: bool, today=None):
+    """ETFのデータを作って出力する。(取得した=キャッシュを保存すべき)かどうかを返す。失敗しても、株のデータには影響させない。"""
+    cfg = config.load_etfs()
+    etfs, groups = cfg["etfs"], cfg["groups"]
+    cache = None if refresh else rawcache.load(config.ETF_RAW_PATH)
+    if cache is not None:
+        records, missing = reuse_raw(cache, etfs)
+        failed, fetched_on, changed = [c for c in dict.fromkeys(cache["failed"]) if any(e["symbol"] == c for e in etfs)], cache["fetched_on"], False
+        missing = [e for e in missing if e["symbol"] not in failed]
+        print(f"ETF REUSE: {len(records)} from raw cache of {fetched_on}" + (f", fetching {len(missing)} newly added" if missing else ""))
+        if missing:
+            added, new_failed = refresh_raw(missing)
+            records += added
+            failed = list(dict.fromkeys(failed + new_failed))
+            changed = bool(added)
+    else:
+        if not refresh:
+            print("ETF RAW CACHE MISS: full fetch")
+        records, failed = refresh_raw(etfs)
+        fetched_on, changed = date.today(), True
+    if not records:
+        print("ETF: no data fetched; keeping previous file")
+        return False
+    if changed:
+        rawcache.save(config.ETF_RAW_PATH, records, failed, fetched_on)
+    order = {e["symbol"]: i for i, e in enumerate(etfs)}
+    out = sorted((build(r["raw"], fetched_on) for r in records), key=lambda x: order.get(x["symbol"], 999))
+    config.write_etf_dataset(out, fetched_on, sample=False, failed=failed, groups=groups)
+    print(f"ETF ok {len(out)}, failed {failed}")
+    return changed
+
+
+# ---------- 合成サンプル(動作確認用) ----------
+
+def gen(symbol, meta, today):
+    rnd = random.Random(symbol)
+    px, start = rnd.uniform(30, 160), today - timedelta(days=11 * 365)
+    prices, adj, d, p = [], [], start, px
+    while d <= today:
+        if d.weekday() < 5:
+            p *= math.exp(rnd.gauss(0.0003, 0.01))
+            prices.append((d.isoformat(), round(p, 3)))
+        d += timedelta(days=1)
+    rate, grow = rnd.uniform(0.02, 0.08), rnd.choice([0.0, 0.02, 0.05, 0.08])
+    divs, y = [], today.year - 11
+    amt = prices[0][1] * rate
+    while y <= today.year:
+        for mth in (3, 6, 9, 12):
+            ds = date(y, mth, 20)
+            if ds <= today:
+                divs.append((ds.isoformat(), round(amt / 4, 3)))
+        amt *= 1 + grow + rnd.uniform(-0.01, 0.02)
+        y += 1
+    cut = (today - timedelta(days=ADJ_YEARS * 366)).isoformat()
+    adj = [(d_, round(v * (1 + 0.00015) ** i, 4)) for i, (d_, v) in enumerate(prices) if d_ >= cut]
+    sectors = {k: rnd.random() for k in ("technology", "financial_services", "healthcare", "energy", "utilities", "consumer_defensive")}
+    tot = sum(sectors.values())
+    return {"symbol": symbol, "meta": meta, "prices": prices, "adj": adj, "dividends": divs, "avg_turnover": rnd.uniform(2e7, 4e9),
+            "info": {"longName": f"{symbol} (synthetic sample)", "category": "Large Value", "fundFamily": "Sample", "currency": "USD",
+                     "totalAssets": rnd.uniform(1e9, 1e11), "netExpenseRatio": round(rnd.uniform(0.03, 0.6), 2), "beta3Year": round(rnd.uniform(0.5, 1.1), 2),
+                     "fundInceptionDate": int(rnd.uniform(1.2e9, 1.6e9))},
+            "fund": {"top": [{"symbol": s, "name": f"Sample Corp {s}", "pct": round(rnd.uniform(0.01, 0.06), 4)} for s in ("AAA", "BBB", "CCC", "DDD", "EEE")],
+                     "sectors": {k: v / tot for k, v in sectors.items()}, "stock_pct": 0.99, "turnover_ratio": 0.2,
+                     "description": "This is a synthetic sample fund used only to check the screen. It does not describe a real fund."}}
+
+
+def main(mock=False):
+    """合成のサンプルデータを出力する。mock=True は更新ジョブの動作確認用(画面に「モック」の帯を出す)。"""
+    today = date.today()
+    cfg = config.load_etfs()
+    out = [build(gen(e["symbol"], e, today), today) for e in cfg["etfs"]]
+    config.write_etf_dataset(out, today, sample=True, failed=[], groups=cfg["groups"], mock=mock)
+    print("etf sample", len(out))
+
+
+if __name__ == "__main__":
+    if "--sample" in sys.argv:
+        main()
+    else:
+        run(refresh=True)

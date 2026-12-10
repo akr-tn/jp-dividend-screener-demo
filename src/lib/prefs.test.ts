@@ -27,6 +27,12 @@ describe("normalizePrefs", () => {
     expect(p).toEqual({ ...fallback, filters: { ...defaultFilters } });
   });
 
+  it("米国ETFのタブ(view: etf)も、残す。知らない値は、すべてに戻す", () => {
+    expect(normalizePrefs({ view: "etf" }, fallback, isKey).view).toBe("etf");
+    expect(normalizePrefs({ view: "watch" }, fallback, isKey).view).toBe("watch");
+    expect(normalizePrefs({ view: "crypto" }, fallback, isKey).view).toBe("all");
+  });
+
   it("layout は full(と、以前の legacy)以外なら simple(かんたん)にする", () => {
     expect(normalizePrefs({ layout: "legacy" }, fallback, isKey).layout).toBe("full");   // 廃止した「従来」は、くわしくにする
     expect(normalizePrefs({ layout: "full" }, fallback, isKey).layout).toBe("full");

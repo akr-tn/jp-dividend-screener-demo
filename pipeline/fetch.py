@@ -6,7 +6,7 @@ import sys
 import time
 from datetime import date
 
-from . import rawcache, sample, screen
+from . import etf, rawcache, sample, screen
 from .config import RAW_PATH, load_screening, load_tickers, write_dataset
 from .metrics import build
 from .relative import annotate
@@ -120,14 +120,25 @@ def set_output(**kv):
                 f.write(f"{k}={str(v).lower()}\n")
 
 
+def run_etf():
+    """米国ETFのデータを作る(株とは別のデータ)。失敗しても、株のデータは出す。キャッシュを保存すべきなら True。"""
+    try:
+        return etf.run(refresh=resolve_mode() == "refresh")
+    except Exception as e:
+        print(f"ETF FAILED (keeping the previous etfs.json): {e}")
+        return False
+
+
 def main():
     cfg = load_screening()
     if resolve_mock(cfg):
         # 動作確認用: JPX・Yahooへは接続せず、合成のサンプルデータで画面と公開だけを確認する(1分ほどで終わる)
         print("MOCK MODE: skipping JPX/Yahoo fetch; using synthetic sample data")
         sample.main(mock=True)
+        etf.main(mock=True)
         return
     quality = cfg.get("quality")
+    etf_changed = run_etf()   # ETFは数分で終わる。株の取得の前に済ませる(株の取得が途中で止まっても、ETFは出す)
     cache = rawcache.load(RAW_PATH) if resolve_mode() == "reuse" else None
     if cache is not None:
         records, missing = reuse_raw(cache, load_tickers())
@@ -147,6 +158,7 @@ def main():
         records, failed = refresh_raw(candidates())
         fetched_on, changed = date.today(), True
     if not records:
+        set_output(save_cache=etf_changed)
         sys.exit("no data fetched; keeping previous file")
     if changed:
         rawcache.save(RAW_PATH, records, failed, fetched_on)
@@ -154,7 +166,7 @@ def main():
     stocks = [build(with_current_meta(r), fetched_on, quality=quality) for r in records]
     annotate(stocks)  # 業種内の相対評価(全銘柄が揃ってから)
     write_dataset(stocks, fetched_on, sample=False, failed=failed, quality=quality)
-    set_output(save_cache=changed)
+    set_output(save_cache=changed or etf_changed)
     print(f"ok {len(stocks)} stocks, failed {failed}")
 
 

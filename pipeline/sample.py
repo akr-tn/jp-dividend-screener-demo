@@ -5,6 +5,7 @@ import math
 import random
 from datetime import date, timedelta
 
+from . import etf
 from .config import load_screening, load_tickers, write_dataset
 from .metrics import build
 from .relative import annotate
@@ -83,6 +84,7 @@ def main(mock=False):
     stocks = [build(gen(t["code"], t.get("policy", ""), today, t.get("name")), today, quality=quality) for t in tickers]
     annotate(stocks)
     write_dataset(stocks, today, sample=True, failed=[], quality=quality, mock=mock)
+    etf.main(mock=mock)
     for s in stocks:
         m = s["metrics"]
         print(s["code"], s["name"], m["yield"], m["increase_years"], m["nocut_years"], s["signal"]["score"], s["signal"]["label"])

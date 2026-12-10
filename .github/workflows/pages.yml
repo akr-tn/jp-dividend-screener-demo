@@ -34,7 +34,9 @@ jobs:
       - id: raw
         uses: actions/cache/restore@v6
         with:
-          path: cache/raw.json.gz
+          path: |
+            cache/raw.json.gz
+            cache/etf_raw.json.gz
           key: raw-data-${{ github.run_id }}
           restore-keys: raw-data-
       - id: fetch   # 失敗時は同梱のサンプルデータのまま。キャッシュがなければ自動で全取得する
@@ -48,7 +50,9 @@ jobs:
       - if: steps.fetch.outputs.save_cache == 'true'
         uses: actions/cache/save@v6
         with:
-          path: cache/raw.json.gz
+          path: |
+            cache/raw.json.gz
+            cache/etf_raw.json.gz
           key: raw-data-${{ github.run_id }}
       - run: npm ci
       - run: npm run build   # 型チェック + Vite ビルド(dist/ に出力)
@@ -59,12 +63,13 @@ jobs:
       - name: 実データを main に保存
         if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         run: |
-          python -c "import json,sys; d=json.load(open('public/data/stocks.json')); sys.exit(0 if not d['sample'] and not d.get('mock') else 1)" \
-            || { echo "実データではないのでコミットしません"; exit 0; }
+          # 株(stocks.json)と米国ETF(etfs.json)を、それぞれ実データのときだけコミットする
+          real() { python -c "import json,sys; d=json.load(open('$1')); sys.exit(0 if not d['sample'] and not d.get('mock') else 1)"; }
+          real public/data/stocks.json && git add public/data/stocks.json
+          real public/data/etfs.json && git add public/data/etfs.json
+          git diff --cached --quiet && { echo "実データではない、または変更なしなので、コミットしません"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data/stocks.json
-          git diff --cached --quiet && { echo "変更なし"; exit 0; }
           git commit -q -m "データ更新: $(date -u +%Y-%m-%d)"
           for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
           echo "::warning::実データのコミットに失敗しました(公開自体は成功しています)"

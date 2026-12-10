@@ -1,0 +1,190 @@
+import json
+from datetime import date, timedelta
+
+import pytest
+
+from pipeline import config, etf, fetch, rawcache
+from pipeline.fetch import run_etf as real_run_etf   # conftest が差し替える前の、本物
+
+TODAY = date(2026, 12, 10)
+META = {"symbol": "TST", "name": "テストETF", "group": "高配当"}
+
+
+def raw_etf(price=100.0, quarterly=1.0, years=11, grow=0.0, start_partial=False, info=None):
+    """一定の株価・四半期ごとの分配のETF。grow は、毎年の分配の増え方(割合)。"""
+    start = TODAY - timedelta(days=years * 365)
+    prices, d = [], start
+    while d <= TODAY:
+        if d.weekday() < 5:
+            prices.append((d.isoformat(), price))
+        d += timedelta(days=1)
+    divs, amt = [], quarterly
+    first = start.year + (0 if not start_partial else 0)
+    for y in range(first, TODAY.year + 1):
+        for m in (3, 6, 9, 12):
+            ds = date(y, m, 20)
+            if start < ds <= TODAY:
+                if start_partial and y == first and m < 12:
+                    continue          # 最初の年は、12月の1回だけ分配された
+                divs.append((ds.isoformat(), round(amt, 4)))
+        amt *= 1 + grow
+    return {"symbol": "TST", "meta": META, "prices": prices, "adj": prices[-1500:], "dividends": divs,
+            "avg_turnover": 1e8, "info": info or {}, "fund": {"top": [], "sectors": {}, "stock_pct": None}}
+
+
+def test_yield_and_streaks_for_steady_growth():
+    out = etf.build(raw_etf(grow=0.05), TODAY)
+    m = out["metrics"]
+    assert m["price"] == 100.0 and m["payments_12m"] == 4
+    assert m["yield"] == round(m["ttm_dividend"] / 100 * 100, 2)
+    assert m["increase_years"] >= 8 and m["nocut_years"] >= 8
+    assert m["div_cagr_5y"] == pytest.approx(5.0, abs=0.3) and m["div_cagr_3y"] == pytest.approx(5.0, abs=0.3)
+    assert out["annual_dividends"][-1]["year"] == 2025          # 終わっていない今年(2026)は入れない
+    assert [a["year"] for a in out["annual_dividends"]] == sorted(a["year"] for a in out["annual_dividends"])
+    assert out["metrics"]["buy_yield"] is not None and out["yield_history"]
+
+
+def test_flat_distributions_are_not_increases_but_not_cuts():
+    m = etf.build(raw_etf(grow=0.0), TODAY)["metrics"]
+    assert m["increase_years"] == 0 and m["nocut_years"] >= 8
+    assert m["div_cagr_5y"] == 0.0
+
+
+def test_first_partial_year_is_not_counted_as_an_increase():
+    divs = [("2016-12-20", 1.0)] + [(f"{y}-{m:02d}-20", 1.0) for y in range(2017, 2026) for m in (3, 6, 9, 12)]
+    annual = etf.full_year_dividends(divs, TODAY)
+    assert 2016 not in annual and min(annual) == 2017 and annual[2017] == 4.0
+    # 今年(終わっていない)も入らない
+    assert 2026 not in etf.full_year_dividends(divs + [("2026-03-20", 1.0)], TODAY)
+
+
+def test_cagr_needs_the_base_year_and_positive_values():
+    assert etf.cagr({2020: 1.0, 2021: 1.1, 2022: 1.21, 2023: 1.331}, 3) == pytest.approx(10.0, abs=0.01)
+    assert etf.cagr({2022: 1.0, 2023: 1.1}, 5) is None
+    assert etf.cagr({2020: 0.0, 2023: 1.0}, 3) is None
+    assert etf.cagr({}, 3) is None
+
+
+def test_total_return_is_annualised_and_needs_enough_history():
+    adj = [((TODAY - timedelta(days=d)).isoformat(), 100 * 1.1 ** ((1095 - d) / 365)) for d in range(1095, -1, -5)]
+    adj.append((TODAY.isoformat(), 100 * 1.1 ** 3))
+    assert etf.total_return(adj, TODAY, 3) == pytest.approx(10.0, abs=0.3)
+    assert etf.total_return(adj, TODAY, 5) is None            # 5年分の履歴がない
+    assert etf.total_return([], TODAY, 1) is None
+
+
+def test_yahoo_fields_are_normalised():
+    info = {"yield": 0.0229, "netExpenseRatio": 0.04, "totalAssets": 99e9, "longName": "Vanguard X", "fundInceptionDate": 1163116800}
+    m = etf.build(raw_etf(info=info), TODAY)
+    assert m["metrics"]["yield_yahoo"] == 2.29 and m["metrics"]["expense_ratio"] == 0.04
+    assert m["metrics"]["aum"] == 99e9 and m["name_en"] == "Vanguard X" and m["name"] == "テストETF"
+    assert m["inception"].startswith("2006-11")
+    # 経費率が、年次報告の割合(0.0004)でだけ取れたときは、%に直す
+    m2 = etf.build(raw_etf(info={"annualReportExpenseRatio": 0.0004}), TODAY)["metrics"]
+    assert m2["expense_ratio"] == 0.04
+    assert etf.build(raw_etf(), TODAY)["metrics"]["expense_ratio"] is None
+
+
+def test_sectors_and_holdings_are_converted():
+    raw = raw_etf()
+    raw["fund"] = {"top": [{"symbol": "AVGO", "name": "Broadcom", "pct": 0.061095}], "stock_pct": 0.9972, "turnover_ratio": 0.11,
+                   "sectors": {"technology": 0.1638, "financial_services": 0.2045, "weird_new": 0.01}, "description": "x" * 900}
+    out = etf.build(raw, TODAY)
+    assert out["top_holdings"] == [{"symbol": "AVGO", "name": "Broadcom", "pct": 6.1}]
+    assert [s["label"] for s in out["sectors"]] == ["金融", "情報技術", "weird_new"]      # 多い順。知らない業種は、そのまま
+    assert out["metrics"]["stock_pct"] == 99.7 and out["metrics"]["turnover_ratio"] == 11
+    assert len(out["description"]) == etf.DESC_MAX + 1 and out["description"].endswith("…")
+
+
+def test_sample_dataset_has_every_configured_etf(tmp_path):
+    etf.main()
+    out = json.loads(config.ETF_DATA_PATH.read_text())
+    cfg = config.load_etfs()
+    assert out["sample"] is True and [e["symbol"] for e in out["etfs"]] == [e["symbol"] for e in cfg["etfs"]]
+    assert {e["group"] for e in out["etfs"]} <= {g["name"] for g in cfg["groups"]}
+
+
+def test_etfs_json_is_consistent():
+    cfg = config.load_etfs()
+    syms = [e["symbol"] for e in cfg["etfs"]]
+    assert len(syms) == len(set(syms)) and all(s.isalpha() and s.isupper() for s in syms)
+    assert {e["group"] for e in cfg["etfs"]} == {g["name"] for g in cfg["groups"]}
+
+
+# ---- 取得・キャッシュ ----
+
+def fake_fetch(failing=()):
+    calls = []
+
+    def f(symbol, meta, tries=3):
+        calls.append(symbol)
+        if symbol in failing:
+            raise RuntimeError("no data")
+        raw = raw_etf()
+        raw["symbol"], raw["meta"] = symbol, meta
+        return raw
+    return f, calls
+
+
+def test_run_fetches_writes_and_reuses_the_cache(monkeypatch):
+    monkeypatch.setattr(etf.time, "sleep", lambda s: None)
+    f, calls = fake_fetch(failing={"HDV"})
+    monkeypatch.setattr(etf, "fetch_retry", f)
+    cfg = config.load_etfs()
+    assert etf.run(refresh=True, today=TODAY) is True                 # 取得した → キャッシュを保存すべき
+    out = json.loads(config.ETF_DATA_PATH.read_text())
+    assert out["failed"] == ["HDV"] and "HDV" not in [e["symbol"] for e in out["etfs"]]
+    assert len(out["etfs"]) == len(cfg["etfs"]) - 1 and out["sample"] is False and out["mock"] is False
+    assert config.ETF_RAW_PATH.exists() and len(calls) == len(cfg["etfs"])
+    # 2回目(再計算だけ): ネットワークには、繋がない。失敗したETFも、取り直さない
+    f2, calls2 = fake_fetch()
+    monkeypatch.setattr(etf, "fetch_retry", f2)
+    assert etf.run(refresh=False, today=TODAY) is False
+    assert calls2 == []
+    assert json.loads(config.ETF_DATA_PATH.read_text())["failed"] == ["HDV"]
+
+
+def test_reuse_fetches_only_newly_added_etfs_and_drops_removed(monkeypatch):
+    monkeypatch.setattr(etf.time, "sleep", lambda s: None)
+    f, _ = fake_fetch()
+    monkeypatch.setattr(etf, "fetch_retry", f)
+    base = config.load_etfs()
+    small = {"groups": base["groups"], "etfs": base["etfs"][:3]}
+    monkeypatch.setattr(config, "load_etfs", lambda: small)
+    etf.run(refresh=True, today=TODAY)
+    bigger = {"groups": base["groups"], "etfs": [{**base["etfs"][0], "name": "改名"}] + base["etfs"][2:5]}   # 2番目を外し、3つ足す
+    monkeypatch.setattr(config, "load_etfs", lambda: bigger)
+    f2, calls2 = fake_fetch()
+    monkeypatch.setattr(etf, "fetch_retry", f2)
+    assert etf.run(refresh=False, today=TODAY) is True               # 新しく足した分を取ったので、保存する
+    out = json.loads(config.ETF_DATA_PATH.read_text())
+    syms = [e["symbol"] for e in out["etfs"]]
+    assert syms == [e["symbol"] for e in bigger["etfs"]] and base["etfs"][1]["symbol"] not in syms
+    assert sorted(calls2) == sorted(e["symbol"] for e in base["etfs"][3:5])
+    assert out["etfs"][0]["name"] == "改名"                           # 名前は、今の etfs.json
+
+
+def test_run_keeps_the_previous_file_when_nothing_is_fetched(monkeypatch):
+    monkeypatch.setattr(etf.time, "sleep", lambda s: None)
+    config.ETF_DATA_PATH.write_text('{"keep": true}')
+    f, _ = fake_fetch(failing={e["symbol"] for e in config.load_etfs()["etfs"]})
+    monkeypatch.setattr(etf, "fetch_retry", f)
+    assert etf.run(refresh=True, today=TODAY) is False
+    assert json.loads(config.ETF_DATA_PATH.read_text()) == {"keep": True}
+    assert not config.ETF_RAW_PATH.exists()
+
+
+def test_etf_failure_never_breaks_the_stock_job(monkeypatch):
+    def boom(refresh, today=None):
+        raise RuntimeError("yahoo is down")
+    monkeypatch.setattr(etf, "run", boom)
+    assert real_run_etf() is False
+
+
+def test_fetch_main_runs_etf_in_mock_mode_without_network(monkeypatch):
+    monkeypatch.setattr(etf, "fetch_retry", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no network")))
+    monkeypatch.setattr(config, "DATA_PATH", config.ETF_DATA_PATH.parent / "stocks.json")
+    monkeypatch.setenv("USE_MOCK", "true")
+    fetch.main()
+    out = json.loads(config.ETF_DATA_PATH.read_text())
+    assert out["mock"] is True and out["sample"] is True and len(out["etfs"]) > 0
