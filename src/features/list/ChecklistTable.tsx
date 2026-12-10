@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import type { ChecklistItem, Stock } from "../../types";
 import { fmt } from "../../lib/format";
-import { inBuyZone } from "../../lib/stocks";
+import { groupScore, inBuyZone } from "../../lib/stocks";
+import { labelText } from "../../lib/wording";
 import { defaultWatchDir, passCount, sortWatch, type WatchSortDir, type WatchSortKey } from "../../lib/watch";
 
 /** ウォッチ銘柄の分析用チェックリスト(10項目)。総合スコアとは別で、採点には使わない。 */
@@ -11,6 +12,15 @@ const GROUPS: { title: string; span: number }[] = [
   { title: "財務健全性(3)", span: 3 },
 ];
 const HEADS = ["利回り\n3.75%以上", "PBR\n0.5〜1.5倍", "配当方針・\n減配なし", "配当の\n継続力", "売上高\n上昇", "営業利益率\n10%以上", "EPS・BPS\n上昇", "自己資本比率\n50%以上", "流動比率\n200%以上", "現金等の割合\n高く上昇"];
+
+/** 「すべて」タブと同じ、参考の指標(総合スコアとは別に、チェックリストの隣で見られるようにする) */
+const REF: { key: "value" | "stability" | "growth"; label: string; title: string }[] = [
+  { key: "value", label: "割安度", title: "割安度(0〜100)。利回りの水準・過去との比較・PER・PBR・株価位置・タイミング" },
+  { key: "stability", label: "安定性", title: "安定性(0〜100)。非減配・配当性向・黒字・有利子負債・自己資本比率・フリーCF・株価の変動" },
+  { key: "growth", label: "成長性", title: "成長性(0〜100)。配当・売上・利益・EPSの成長、連続増配、ROE・営業利益率" },
+];
+/** 70以上は緑、50未満は赤(「すべて」タブと同じ) */
+const scCls = (v: number | null) => (v == null ? "" : v >= 70 ? "sc-hi" : v < 50 ? "sc-lo" : "");
 
 const mark = (c: ChecklistItem) => (c.ok === true ? "○" : c.ok === false ? "×" : "-");
 
@@ -32,6 +42,7 @@ export default function ChecklistTable({ rows, onOpen }: Props) {
           <tr className="grp">
             <th colSpan={4}></th>
             {GROUPS.map((g) => <th key={g.title} colSpan={g.span} className="g">{g.title}</th>)}
+            <th colSpan={4} className="g" title="「すべて」タブと同じ指標です。10項目のチェックとは別の、参考の数字です">参考(すべてタブと同じ)</th>
           </tr>
           <tr>
             <th className="code-cell" onClick={() => onSort("code")} title="押すと、コード順に並びます(もう一度押すと、逆順)">コード{arrow("code")}</th>
@@ -41,6 +52,8 @@ export default function ChecklistTable({ rows, onOpen }: Props) {
             </th>
             <th className="n guide" onClick={() => onSort("yield")} title="押すと、現在の利回りの高い順に並びます(もう一度押すと、逆順)。下段の「目安」は、過去10年の月末利回りの上位25%ライン(第3四分位数)で、「すべて」タブの目安利回りと同じです。現在の利回りが目安以上なら、緑で表示します">利回り{arrow("yield")}</th>
             {HEADS.map((h, i) => <th key={i} className="h">{h}</th>)}
+            {REF.map((r, i) => <th key={r.key} className={`n ref${i === 0 ? " first" : ""}`} title={r.title}>{r.label}</th>)}
+            <th className="n ref" title="総合スコアと判定(割安度・安定性・成長性を合わせた点数)。⚠は、スコアに上限がかかる警告があること">総合</th>
           </tr>
         </thead>
         <tbody>
@@ -67,6 +80,11 @@ export default function ChecklistTable({ rows, onOpen }: Props) {
                     </td>
                   );
                 })}
+                {REF.map((r, i) => { const v = groupScore(s, r.key); return <td key={r.key} className={`n ref${i === 0 ? " first" : ""} ${scCls(v)}`}>{v == null ? "-" : v}</td>; })}
+                <td className="n ref">
+                  {s.signal.warnings.length > 0 && <span className="warn-mark" title={s.signal.warnings.join("\n")}>⚠</span>}
+                  <span className={`badge b-${s.signal.label}`}>{labelText(s.signal.label)}</span> <b>{s.signal.score}</b>
+                </td>
               </tr>
             );
           })}
