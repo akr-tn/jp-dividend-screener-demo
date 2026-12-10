@@ -57,7 +57,7 @@ export default function ChecklistTable({ rows, onOpen }: Props) {
                 </td>
                 <td className={`n guide${inBuyZone(s) ? " in-zone" : ""}`}>
                   <b>{fmt(s.metrics.buy_yield, 2, "%")}</b>
-                  <div className="sub">いま {fmt(s.metrics.yield, 2, "%")}</div>
+                  <div className="sub">現在 {fmt(s.metrics.yield, 2, "%")}</div>
                 </td>
                 {Array.from({ length: 10 }, (_, i) => {
                   const c = s.checklist?.[i];
