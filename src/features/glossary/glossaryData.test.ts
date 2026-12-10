@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { QualityCriteria } from "../../types";
 import { buildGlossary, filterGlossary } from "./glossaryData";
@@ -53,4 +54,36 @@ describe("filterGlossary", () => {
     expect(both.length).toBeLessThan(ids("配当").length);
   });
   it("当てはまるものがなければ、空", () => expect(filterGlossary(secs, "zzzz")).toEqual([]));
+});
+
+describe("元のデータ(source / fields)", () => {
+  const secs = buildGlossary(criteria);
+  const terms = secs.flatMap((s) => s.terms);
+  const code = ["pipeline/yahoo.py", "pipeline/etf.py"].map((f) => readFileSync(f, "utf-8")).join("\n");
+
+  it("「データの出どころ」以外の、すべての項目に、元のデータが書いてある", () => {
+    for (const s of secs.filter((x) => x.id !== "sources")) {
+      for (const t of s.terms) expect(t.source, `${t.id} の元のデータ`).toBeTruthy();
+    }
+  });
+  it("書いてあるYahooの項目名は、取得のコード(yahoo.py・etf.py)に、実際にある", () => {
+    const seen = new Set<string>();
+    for (const t of terms) for (const f of t.fields ?? []) seen.add(f);
+    expect(seen.size).toBeGreaterThan(20);
+    for (const f of seen) expect(code.includes(f), `${f} が、取得のコードにない`).toBe(true);
+  });
+  it("SOURCES に、存在しない項目のIDを、書いていない(書き間違いで、説明が出なくなるのを防ぐ)", () => {
+    const text = readFileSync("src/features/glossary/glossaryData.ts", "utf-8");
+    const block = text.slice(text.indexOf("const SOURCES"), text.indexOf("/**\n * 指標の説明。"));
+    const ids = [...block.matchAll(/^\s+"?([a-z0-9-]+)"?: \{ source:/gm)].map((m) => m[1]);
+    expect(ids.length).toBeGreaterThan(40);
+    const known = new Set(terms.map((t) => t.id));
+    for (const id of ids) expect(known.has(id), `SOURCES の ${id} に、対応する項目がない`).toBe(true);
+  });
+  it("元のデータの文章でも、検索できる(項目名・Yahooの項目名)", () => {
+    const ids = (q: string) => filterGlossary(secs, q).flatMap((s) => s.terms.map((t) => t.id));
+    expect(ids("trailingPE")).toContain("per");
+    expect(ids("returnOnEquity")).toContain("roe");
+    expect(ids("貸借対照表")).toContain("equity-ratio");
+  });
 });
