@@ -187,7 +187,8 @@ flowchart LR
 ## 米国ETF
 一覧の「米国ETF」タブは、VYM・HDV・SPYD・SCHD など、米国の主要な配当ETFを見比べる画面です。**日本株とは別のデータ**(`public/data/etfs.json`)で、ETFを選ぶのは `etfs.json` です。
 
-- **グループ**(`etfs.json` の `groups`): 高配当(VYM・HDV・SPYD・DVY・SPHD・FDVV・DIV)/ 増配・配当成長(SCHD・VIG・DGRO・NOBL・SDY・DGRW・VIGI)/ カバードコール・インカム(JEPI・JEPQ・QYLD・XYLD・RYLD・DIVO)/ 不動産(VNQ・SCHH・XLRE)/ 海外高配当(VYMI・SCHY・IDV・DEM)/ 債券・優先株(BND・LQD・HYG・PFF・TLT)/ 市場全体(比較用。VOO・VTI・QQQ)。性質が違うので、グループで絞り込めます。
+- **グループ**(`etfs.json` の `groups`): 高配当(VYM・HDV・SPYD・DVY・SPHD・FDVV・DIV)/ 増配・配当成長(SCHD・VIG・DGRO・NOBL・SDY・DGRW・VIGI)/ カバードコール・インカム(JEPI・JEPQ・QYLD・XYLD・RYLD・DIVO)/ 不動産(VNQ・SCHH・XLRE)/ 海外高配当(VYMI・SCHY・IDV・DEM)/ 債券・優先株(BND・AGG・LQD・HYG・PFF・PFFD・TLT・EDV)/ 金(ゴールド。GLD・IAU・GLDM・SGOL)/ 市場全体(比較用。VOO・VTI・QQQ)。性質が違うので、グループで絞り込めます。
+- **金(分配金なし)**: 金の現物のETFは、配当も利息も出さないので、**利回り・目安・分配の成長・連続増配・非減配は「-」**(一覧は「分配金なし」)にします。「利回りが目安以上のみ」や、最低利回りを入れた絞り込みでは、外れます。株価・リターン(円建ても)・経費率・純資産は、ほかのETFと同じに見られます。
 - **決算がないので、総合スコアと優良の判定は付けません**。PER・ROE・配当性向・自己資本比率などの財務指標は出しません。
 - **一覧の列**: 株価(ドル)、利回り(下段に目安)、経費率、分配の成長(年率。5年がなければ3年)、連続増配、非減配、リターン(1年・3年年率)、純資産。見出しを押すと並び替わります。絞り込みは、ティッカー・名称、グループ、最低利回り、「利回りが目安以上のみ」です。
 - **利回り**: 直近12か月の分配金の合計 ÷ 株価(ドル建て・税引前)。分配金には、元本の払い戻しが含まれる場合があります(カバードコールのETFに多い)。Yahooが出している利回りは、詳細に参考として載せます。

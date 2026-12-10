@@ -28,7 +28,8 @@ describe("public/data/etfs.json", () => {
       expect(seen.has(e.symbol), `${e.symbol} の重複`).toBe(false);
       seen.add(e.symbol);
       expect(e.metrics.price).toBeGreaterThan(0);
-      expect(e.yield_history.length).toBeGreaterThan(0);
+      if (e.group === "金(ゴールド)") expect(e.yield_history, `${e.symbol} は分配金なし`).toEqual([]);   // 金は、分配金が出ないので、利回りの推移がない
+      else expect(e.yield_history.length, `${e.symbol} の利回りの推移`).toBeGreaterThan(0);
       expect(e.price_history.length).toBeGreaterThan(0);
       for (const a of e.annual_dividends) expect(a).toMatchObject({ year: expect.any(Number), dividend: expect.any(Number) });
       for (const h of e.top_holdings) expect(h).toMatchObject({ symbol: expect.any(String), name: expect.any(String) });
