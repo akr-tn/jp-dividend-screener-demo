@@ -30,6 +30,7 @@ describe("normalizePrefs", () => {
   it("米国ETFのタブ(view: etf)も、残す。知らない値は、すべてに戻す", () => {
     expect(normalizePrefs({ view: "etf" }, fallback, isKey).view).toBe("etf");
     expect(normalizePrefs({ view: "watch" }, fallback, isKey).view).toBe("watch");
+    expect(normalizePrefs({ view: "glossary" }, fallback, isKey).view).toBe("glossary");
     expect(normalizePrefs({ view: "crypto" }, fallback, isKey).view).toBe("all");
   });
 
