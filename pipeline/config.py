@@ -6,6 +6,9 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_PATH = ROOT / "public" / "data" / "stocks.json"
 TICKERS_PATH = ROOT / "tickers.json"
 SCREENING_PATH = ROOT / "screening.json"
+ETFS_PATH = ROOT / "etfs.json"                       # 米国ETFの一覧(コード・名前・グループ)
+ETF_DATA_PATH = ROOT / "public" / "data" / "etfs.json"
+ETF_RAW_PATH = ROOT / "cache" / "etf_raw.json.gz"    # 米国ETFの生データ(株とは別に保存。Actionsのキャッシュで引き継ぐ)
 RAW_PATH = ROOT / "cache" / "raw.json.gz"   # 取得した生データ(Gitには含めず、Actionsのキャッシュで引き継ぐ)
 
 
@@ -39,3 +42,16 @@ def write_dataset(stocks: list[dict], generated, sample: bool, failed: list[str]
     out = {"generated": generated.isoformat(), "sample": sample, "mock": mock, "failed": failed,
            "quality_criteria": quality_criteria(quality), "stocks": stocks}
     DATA_PATH.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+
+
+def load_etfs() -> dict:
+    """etfs.json: {"groups": [{name, note}], "etfs": [{symbol, name, group}]}。"""
+    return json.loads(ETFS_PATH.read_text())
+
+
+def write_etf_dataset(etfs: list[dict], generated, sample: bool, failed: list[str], groups: list[dict],
+                      mock: bool = False) -> None:
+    """米国ETFのデータを public/data/etfs.json に出力する。sample/mock の意味は write_dataset と同じ。"""
+    out = {"generated": generated.isoformat(), "sample": sample, "mock": mock, "failed": failed,
+           "groups": groups, "etfs": etfs}
+    ETF_DATA_PATH.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))

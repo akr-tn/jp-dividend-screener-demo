@@ -1,0 +1,209 @@
+{
+ "groups": [
+  {
+   "name": "高配当",
+   "note": "利回りを重視。構成銘柄の配当利回りが高いものを集めたETF"
+  },
+  {
+   "name": "増配・配当成長",
+   "note": "配当を増やし続けてきた企業、または配当の成長を重視するETF"
+  },
+  {
+   "name": "カバードコール・インカム",
+   "note": "オプションの売りで分配金を高めたETF。利回りが高い一方、値上がりは限られ、分配金も変わりやすい"
+  },
+  {
+   "name": "不動産(REIT)",
+   "note": "不動産投資信託(REIT)に投資するETF。利益の大半を分配する仕組み"
+  },
+  {
+   "name": "海外高配当",
+   "note": "米国以外の高配当株に投資するETF(為替・海外の源泉税の影響がある)"
+  },
+  {
+   "name": "債券・優先株",
+   "note": "債券や優先株に投資するETF。分配金は利息が中心で、株の配当とは性質が違う"
+  },
+  {
+   "name": "市場全体(比較用)",
+   "note": "配当ETFと見比べるための、市場全体に投資するETF"
+  }
+ ],
+ "etfs": [
+  {
+   "symbol": "VYM",
+   "name": "バンガード・米国高配当株式ETF",
+   "group": "高配当"
+  },
+  {
+   "symbol": "HDV",
+   "name": "iシェアーズ・コア米国高配当株ETF",
+   "group": "高配当"
+  },
+  {
+   "symbol": "SPYD",
+   "name": "SPDRポートフォリオS&P500高配当株式ETF",
+   "group": "高配当"
+  },
+  {
+   "symbol": "DVY",
+   "name": "iシェアーズ・セレクト・ディビデンドETF",
+   "group": "高配当"
+  },
+  {
+   "symbol": "SPHD",
+   "name": "インベスコS&P500高配当低ボラティリティETF",
+   "group": "高配当"
+  },
+  {
+   "symbol": "FDVV",
+   "name": "フィデリティ高配当株ETF",
+   "group": "高配当"
+  },
+  {
+   "symbol": "DIV",
+   "name": "グローバルX スーパーディビデンド米国ETF",
+   "group": "高配当"
+  },
+  {
+   "symbol": "SCHD",
+   "name": "シュワブ米国配当株ETF",
+   "group": "増配・配当成長"
+  },
+  {
+   "symbol": "VIG",
+   "name": "バンガード・米国増配株式ETF",
+   "group": "増配・配当成長"
+  },
+  {
+   "symbol": "DGRO",
+   "name": "iシェアーズ・コア配当成長ETF",
+   "group": "増配・配当成長"
+  },
+  {
+   "symbol": "NOBL",
+   "name": "プロシェアーズS&P500配当貴族ETF",
+   "group": "増配・配当成長"
+  },
+  {
+   "symbol": "SDY",
+   "name": "SPDR S&P配当ETF",
+   "group": "増配・配当成長"
+  },
+  {
+   "symbol": "DGRW",
+   "name": "ウィズダムツリー米国株クオリティ配当成長ファンド",
+   "group": "増配・配当成長"
+  },
+  {
+   "symbol": "VIGI",
+   "name": "バンガード・米国除く世界増配株式ETF",
+   "group": "増配・配当成長"
+  },
+  {
+   "symbol": "JEPI",
+   "name": "JPモルガン・エクイティ・プレミアム・インカムETF",
+   "group": "カバードコール・インカム"
+  },
+  {
+   "symbol": "JEPQ",
+   "name": "JPモルガン・ナスダック・エクイティ・プレミアム・インカムETF",
+   "group": "カバードコール・インカム"
+  },
+  {
+   "symbol": "QYLD",
+   "name": "グローバルX NASDAQ100・カバード・コールETF",
+   "group": "カバードコール・インカム"
+  },
+  {
+   "symbol": "XYLD",
+   "name": "グローバルX S&P500・カバード・コールETF",
+   "group": "カバードコール・インカム"
+  },
+  {
+   "symbol": "RYLD",
+   "name": "グローバルX ラッセル2000・カバード・コールETF",
+   "group": "カバードコール・インカム"
+  },
+  {
+   "symbol": "DIVO",
+   "name": "アンフィールド・エンハンスト配当インカムETF",
+   "group": "カバードコール・インカム"
+  },
+  {
+   "symbol": "VNQ",
+   "name": "バンガード・米国不動産ETF",
+   "group": "不動産(REIT)"
+  },
+  {
+   "symbol": "SCHH",
+   "name": "シュワブ米国REIT ETF",
+   "group": "不動産(REIT)"
+  },
+  {
+   "symbol": "XLRE",
+   "name": "不動産セレクト・セクターSPDRファンド",
+   "group": "不動産(REIT)"
+  },
+  {
+   "symbol": "VYMI",
+   "name": "バンガード・米国除く世界高配当株式ETF",
+   "group": "海外高配当"
+  },
+  {
+   "symbol": "SCHY",
+   "name": "シュワブ国際配当株ETF",
+   "group": "海外高配当"
+  },
+  {
+   "symbol": "IDV",
+   "name": "iシェアーズ・インターナショナル・セレクト・ディビデンドETF",
+   "group": "海外高配当"
+  },
+  {
+   "symbol": "DEM",
+   "name": "ウィズダムツリー新興国高配当ファンド",
+   "group": "海外高配当"
+  },
+  {
+   "symbol": "BND",
+   "name": "バンガード・米国トータル債券市場ETF",
+   "group": "債券・優先株"
+  },
+  {
+   "symbol": "LQD",
+   "name": "iシェアーズ米ドル建て投資適格社債ETF",
+   "group": "債券・優先株"
+  },
+  {
+   "symbol": "HYG",
+   "name": "iシェアーズ米ドル建てハイイールド社債ETF",
+   "group": "債券・優先株"
+  },
+  {
+   "symbol": "PFF",
+   "name": "iシェアーズ米国優先株ETF",
+   "group": "債券・優先株"
+  },
+  {
+   "symbol": "TLT",
+   "name": "iシェアーズ米国20年超国債ETF",
+   "group": "債券・優先株"
+  },
+  {
+   "symbol": "VOO",
+   "name": "バンガードS&P500 ETF",
+   "group": "市場全体(比較用)"
+  },
+  {
+   "symbol": "VTI",
+   "name": "バンガード・トータル・ストック・マーケットETF",
+   "group": "市場全体(比較用)"
+  },
+  {
+   "symbol": "QQQ",
+   "name": "インベスコQQQトラスト",
+   "group": "市場全体(比較用)"
+  }
+ ]
+}

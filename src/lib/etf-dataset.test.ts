@@ -1,0 +1,38 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+// Python(pipeline.etf)が出力する etfs.json と、src/types.ts の型(Etf)が食い違っていないかの契約テスト
+const data = JSON.parse(readFileSync("public/data/etfs.json", "utf-8"));
+
+const METRIC_KEYS = [
+  "price", "price_date", "ttm_dividend", "yield", "yield_yahoo", "yield_avg", "yield_years", "yield_dev",
+  "buy_yield", "buy_price", "to_buy_pct", "div_cagr_3y", "div_cagr_5y", "div_chg_last", "increase_years", "nocut_years", "payments_12m",
+  "ret_1y", "ret_3y", "ret_5y", "price_ret_1y", "volatility", "drawdown_3y", "max_drawdown_5y", "price_pos",
+  "expense_ratio", "aum", "nav", "avg_turnover", "beta", "stock_pct", "turnover_ratio",
+];
+
+describe("public/data/etfs.json", () => {
+  it("トップレベル", () => {
+    expect(data).toMatchObject({ generated: expect.any(String), sample: expect.any(Boolean), mock: expect.any(Boolean), failed: expect.any(Array), groups: expect.any(Array), etfs: expect.any(Array) });
+    expect(data.etfs.length).toBeGreaterThan(0);
+    for (const g of data.groups) expect(g).toMatchObject({ name: expect.any(String), note: expect.any(String) });
+  });
+  it("全ETFが型どおりの形をしている", () => {
+    const groups = new Set(data.groups.map((g: { name: string }) => g.name));
+    const seen = new Set<string>();
+    for (const e of data.etfs) {
+      expect(e).toMatchObject({ symbol: expect.any(String), name: expect.any(String), group: expect.any(String), currency: expect.any(String), history_years: expect.any(Number) });
+      for (const k of ["name_en", "category", "family", "inception", "description"]) expect(e, `${e.symbol}.${k}`).toHaveProperty(k);
+      for (const k of METRIC_KEYS) expect(e.metrics, `${e.symbol}.metrics.${k}`).toHaveProperty(k);
+      expect(groups.has(e.group), `${e.symbol} のグループ`).toBe(true);
+      expect(seen.has(e.symbol), `${e.symbol} の重複`).toBe(false);
+      seen.add(e.symbol);
+      expect(e.metrics.price).toBeGreaterThan(0);
+      expect(e.yield_history.length).toBeGreaterThan(0);
+      expect(e.price_history.length).toBeGreaterThan(0);
+      for (const a of e.annual_dividends) expect(a).toMatchObject({ year: expect.any(Number), dividend: expect.any(Number) });
+      for (const h of e.top_holdings) expect(h).toMatchObject({ symbol: expect.any(String), name: expect.any(String) });
+      for (const s of e.sectors) expect(s).toMatchObject({ label: expect.any(String), pct: expect.any(Number) });
+    }
+  });
+});

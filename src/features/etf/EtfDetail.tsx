@@ -1,0 +1,142 @@
+import type { ReactNode } from "react";
+import type { Etf, EtfDataset } from "../../types";
+import { bigUsd, fmt, md, usd, ymd } from "../../lib/format";
+import { etfInZone } from "../../lib/etf";
+import type { RefLine } from "../../components/charts/LineChart";
+import BarChart from "../../components/charts/BarChart";
+import LineChart from "../../components/charts/LineChart";
+
+function Kpi({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="kpi"><div className="l">{label}</div><div className="v">{children}</div></div>;
+}
+
+function Card({ title, children }: { title: string; children: ReactNode }) {
+  return <div className="card"><h3>{title}</h3>{children}</div>;
+}
+
+const signed = (v: number | null | undefined, d = 1): string => (v == null ? "-" : (v > 0 ? "+" : "") + v.toFixed(d) + "%");
+
+interface Props {
+  /** 読み込み中は null */
+  etfs: EtfDataset | null;
+  error: string | null;
+  symbol: string;
+  onBack: () => void;
+}
+
+export default function EtfDetail({ etfs, error, symbol, onBack }: Props) {
+  const e = etfs?.etfs.find((x) => x.symbol === symbol);
+  return (
+    <section>
+      <button className="back" onClick={onBack}>← 一覧へ</button>
+      {error ? <p className="empty">{error}</p>
+        : !etfs ? <p className="empty">読み込み中…</p>
+        : !e ? <p className="empty">{symbol} のデータが見つかりません(一覧から外れたか、取得に失敗しています)</p>
+        : <Body e={e} data={etfs} />}
+    </section>
+  );
+}
+
+function Body({ e, data }: { e: Etf; data: EtfDataset }) {
+  const m = e.metrics;
+  const group = data.groups.find((g) => g.name === e.group);
+  const lines: RefLine[] = [];
+  if (m.yield_avg != null) lines.push({ value: m.yield_avg, label: "平均" });
+  if (m.buy_yield != null) lines.push({ value: m.buy_yield, label: "目安ライン", color: "var(--good)", left: true });
+  const sectorMax = Math.max(1, ...e.sectors.map((s) => s.pct));
+  return (
+    <>
+      {data.sample && !data.mock && <p className="etf-sample">⚠ このETFのデータは合成サンプルです(実在のETFの実績ではありません)。</p>}
+      <div className="head">
+        <h2>{e.name} <span className="sub">{e.symbol} {e.currency}</span></h2>
+        <div className="tags">
+          <span className="tag">{e.group}</span>
+          {e.category && <span className="tag" title="Yahoo Financeの分類(英語)">{e.category}</span>}
+          {e.family && <span className="tag" title="運用会社">{e.family}</span>}
+          {etfInZone(e) && <span className="c-badge c-increase" title="現在の利回りが、過去10年の月末利回りの上位25%ライン(目安)以上です。割安とは限りません">利回り 目安以上</span>}
+        </div>
+      </div>
+      {e.name_en && <p className="sub" lang="en">{e.name_en}</p>}
+
+      <div className="grid" style={{ margin: "12px 0" }}>
+        <Kpi label={`株価(${md(m.price_date)}時点)`}>{usd(m.price)}</Kpi>
+        <Kpi label="利回り(直近12か月)">{fmt(m.yield, 2, "%")}</Kpi>
+        <Kpi label="年間の分配金(直近12か月)">{m.ttm_dividend == null ? "-" : usd(m.ttm_dividend)}</Kpi>
+        <Kpi label="目安利回り">{fmt(m.buy_yield, 2, "%")}</Kpi>
+        <Kpi label="目安株価">{m.buy_price == null ? "-" : usd(m.buy_price)}</Kpi>
+        <Kpi label="目安まで">{m.to_buy_pct == null ? "-" : m.to_buy_pct <= 0 ? "目安以上" : `あと▲${m.to_buy_pct.toFixed(1)}%`}</Kpi>
+        <Kpi label="利回り偏差値">{m.yield_dev == null ? "-" : `${fmt(m.yield_dev, 0)}(50=過去平均)`}</Kpi>
+        <Kpi label={`平均利回り(${m.yield_years ?? "-"}年)`}>{fmt(m.yield_avg, 2, "%")}</Kpi>
+        <Kpi label="Yahooの利回り(参考)">{fmt(m.yield_yahoo, 2, "%")}</Kpi>
+        <Kpi label="分配の成長(年率・5年)">{signed(m.div_cagr_5y)}</Kpi>
+        <Kpi label="分配の成長(年率・3年)">{signed(m.div_cagr_3y)}</Kpi>
+        <Kpi label="直近の年の分配の変化">{signed(m.div_chg_last)}</Kpi>
+        <Kpi label="連続増配">{m.increase_years}年</Kpi>
+        <Kpi label="非減配">{m.nocut_years}年</Kpi>
+        <Kpi label="年間の分配回数">{m.payments_12m}回</Kpi>
+        <Kpi label="リターン(1年)">{signed(m.ret_1y)}</Kpi>
+        <Kpi label="リターン(3年・年率)">{signed(m.ret_3y)}</Kpi>
+        <Kpi label="リターン(5年・年率)">{signed(m.ret_5y)}</Kpi>
+        <Kpi label="株価の変化(1年・分配金なし)">{signed(m.price_ret_1y)}</Kpi>
+        <Kpi label="株価の変動(年率)">{fmt(m.volatility, 0, "%")}</Kpi>
+        <Kpi label="高値からの下落(3年)">{fmt(m.drawdown_3y, 1, "%")}</Kpi>
+        <Kpi label="最大下落(5年)">{fmt(m.max_drawdown_5y, 1, "%")}</Kpi>
+        <Kpi label="株価位置(10年レンジ)">{m.price_pos == null ? "-" : `下から${m.price_pos}%`}</Kpi>
+        <Kpi label="ベータ(3年)">{fmt(m.beta, 2)}</Kpi>
+        <Kpi label="経費率">{fmt(m.expense_ratio, 2, "%")}</Kpi>
+        <Kpi label="純資産">{bigUsd(m.aum)}</Kpi>
+        <Kpi label="1日平均売買代金">{bigUsd(m.avg_turnover)}</Kpi>
+        <Kpi label="株式の比率">{fmt(m.stock_pct, 1, "%")}</Kpi>
+        <Kpi label="保有銘柄の入れ替え(年)">{fmt(m.turnover_ratio, 0, "%")}</Kpi>
+        <Kpi label="運用開始">{ymd(e.inception)}</Kpi>
+        <Kpi label={`株価の履歴(${ymd(e.history_start)}〜)`}>{`${e.history_years}年`}</Kpi>
+      </div>
+
+      {group && <Card title={`グループ: ${group.name}`}><p style={{ margin: 0 }}>{group.note}</p></Card>}
+
+      <div className="two">
+        <Card title={`利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}><LineChart points={e.yield_history} lines={lines} unit="%" /></Card>
+        <Card title="年間の分配金(暦年・ドル)"><BarChart rows={e.annual_dividends} digits={2} /></Card>
+      </div>
+      <div className="two">
+        <Card title="株価推移(ドル)"><LineChart points={e.price_history} /></Card>
+        <Card title="業種の比率">
+          {e.sectors.length === 0 ? <span className="sub">データなし</span> : (
+            <div className="cats">
+              {e.sectors.map((s) => (
+                <div key={s.label} className="cat">
+                  <span className="cat-l">{s.label}</span>
+                  <div className="bar"><i style={{ width: `${(s.pct / sectorMax) * 100}%` }} /></div>
+                  <span className="cat-v">{s.pct.toFixed(1)}%</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+
+      <div className="two">
+        <Card title="組入上位(最大10銘柄)">
+          {e.top_holdings.length === 0 ? <span className="sub">データなし</span> : (
+            <table className="fin etf-hold">
+              <thead><tr><th>ティッカー</th><th>名称</th><th className="n">比率</th></tr></thead>
+              <tbody>{e.top_holdings.map((h) => (
+                <tr key={h.symbol}><td>{h.symbol}</td><td lang="en">{h.name}</td><td className="n">{fmt(h.pct, 1, "%")}</td></tr>
+              ))}</tbody>
+            </table>
+          )}
+        </Card>
+        {e.description && (
+          <Card title="ファンドの概要(英語)">
+            <p className="biz" lang="en" translate="yes">{e.description}</p>
+            <p className="biz-note">Yahoo Financeの英文の説明です(日本語の説明は取得できません)。日本語で読むには、ブラウザの翻訳機能が使えます。</p>
+          </Card>
+        )}
+      </div>
+      <p className="sub">
+        ETFには決算がないので、総合スコアや優良の判定は付けていません。利回りは、直近12か月の分配金 ÷ 株価(ドル建て・税引前)です。
+        リターンは、分配金を再投資したとして計算した過去の実績で、将来を保証しません。為替と米国の源泉税(通常10%)は含みません。投資は自己責任で。
+      </p>
+    </>
+  );
+}
