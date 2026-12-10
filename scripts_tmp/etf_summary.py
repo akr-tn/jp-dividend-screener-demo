@@ -11,7 +11,7 @@ for e in d["etfs"]:
 print("fx", d.get("fx"))
 for e in d["etfs"]:
     j = e.get("jpy")
-    if e["symbol"] in ("VYM", "SCHD", "PFFD", "AGG", "EDV", "QQQ"):
+    if e["symbol"] in ("GLD", "IAU", "GLDM", "SGOL"):
         m = e["metrics"]
         print(e["symbol"], "USD ret1/3/5", m["ret_1y"], m["ret_3y"], m["ret_5y"], "| JPY ret1/3/5", None if not j else (j["ret_1y"], j["ret_3y"], j["ret_5y"]),
               "| ttm$", m["ttm_dividend"], "ttm¥", None if not j else j["ttm_dividend"], "| price", m["price"], "yen pts", None if not j else len(j["price_history"]))
