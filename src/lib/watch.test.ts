@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import type { Stock } from "../types";
+import { defaultWatchDir, passCount, sortWatch } from "./watch";
+
+const mk = (code: string, name: string, oks: (boolean | null)[]): Stock =>
+  ({ code, name, checklist: oks.map((ok, i) => ({ n: i + 1, label: "", ok, value: "", note: "" })) }) as unknown as Stock;
+
+const A = mk("8058", "三菱商事", [true, true, true]);
+const B = mk("285A", "キオクシアホールディングス", [true, false, null]);
+const C = mk("1332", "ニッスイ", [true, true, false]);
+const D = mk("9432", "NTT", [true, true, true]);
+const rows = [A, B, C, D];
+const codes = (xs: Stock[]) => xs.map((s) => s.code);
+
+describe("ウォッチタブの並べ替え", () => {
+  it("○の数は、判定できない項目と×を数えない", () => {
+    expect([A, B, C].map(passCount)).toEqual([3, 1, 2]);
+    expect(passCount({ code: "x", name: "x" } as Stock)).toBe(0);     // 古いデータ(チェックリストなし)
+  });
+  it("コード順(4桁の文字列順。英字入りは、その位置に入る)。逆順にもできる", () => {
+    expect(codes(sortWatch(rows, "code", 1))).toEqual(["1332", "285A", "8058", "9432"]);
+    expect(codes(sortWatch(rows, "code", -1))).toEqual(["9432", "8058", "285A", "1332"]);
+  });
+  it("銘柄名は、五十音順(かなを漢字より前、英字は、かなより前に置く照合)", () => {
+    const r = codes(sortWatch(rows, "name", 1));
+    expect(r.indexOf("9432")).toBeLessThan(r.indexOf("285A"));          // NTT(英字)が、先頭側
+    expect(r.indexOf("285A")).toBeLessThan(r.indexOf("1332"));          // キオクシア < ニッスイ
+    expect(codes(sortWatch(rows, "name", -1))).toEqual([...r].reverse());
+  });
+  it("○の数は、多い順が初期。同じ数は、コード順で揺れない", () => {
+    expect(defaultWatchDir("pass")).toBe(-1);
+    expect(defaultWatchDir("code")).toBe(1);
+    expect(codes(sortWatch(rows, "pass", -1))).toEqual(["8058", "9432", "1332", "285A"]);
+    expect(codes(sortWatch(rows, "pass", 1))).toEqual(["285A", "1332", "8058", "9432"]);
+  });
+  it("元の配列を、書き換えない", () => {
+    const before = codes(rows);
+    sortWatch(rows, "code", 1);
+    expect(codes(rows)).toEqual(before);
+  });
+});

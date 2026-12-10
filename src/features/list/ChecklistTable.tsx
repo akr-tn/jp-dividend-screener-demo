@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { ChecklistItem, Stock } from "../../types";
 import { fmt } from "../../lib/format";
 import { inBuyZone } from "../../lib/stocks";
+import { defaultWatchDir, passCount, sortWatch, type WatchSortDir, type WatchSortKey } from "../../lib/watch";
 
 /** ウォッチ銘柄の分析用チェックリスト(10項目)。総合スコアとは別で、採点には使わない。 */
 const GROUPS: { title: string; span: number }[] = [
@@ -11,8 +12,6 @@ const GROUPS: { title: string; span: number }[] = [
 ];
 const HEADS = ["利回り\n3.75%以上", "PBR\n0.5〜1.5倍", "配当方針・\n減配なし", "配当の\n継続力", "売上高\n上昇", "営業利益率\n10%以上", "EPS・BPS\n上昇", "自己資本比率\n50%以上", "流動比率\n200%以上", "現金等の割合\n高く上昇"];
 
-export const passCount = (s: Stock): number => (s.checklist ?? []).filter((c) => c.ok === true).length;
-
 const mark = (c: ChecklistItem) => (c.ok === true ? "○" : c.ok === false ? "×" : "-");
 
 interface Props {
@@ -21,11 +20,10 @@ interface Props {
 }
 
 export default function ChecklistTable({ rows, onOpen }: Props) {
-  const [dir, setDir] = useState<1 | -1>(-1);   // -1=合格数の多い順
-  const sorted = useMemo(
-    () => [...rows].sort((a, b) => (passCount(b) - passCount(a)) * -dir || (b.metrics.yield ?? 0) - (a.metrics.yield ?? 0)),
-    [rows, dir],
-  );
+  const [sort, setSort] = useState<{ key: WatchSortKey; dir: WatchSortDir }>({ key: "pass", dir: -1 });   // 初めは、○の多い順
+  const sorted = useMemo(() => sortWatch(rows, sort.key, sort.dir), [rows, sort]);
+  const onSort = (key: WatchSortKey) => setSort((p) => (p.key === key ? { key, dir: p.dir === 1 ? -1 : 1 } : { key, dir: defaultWatchDir(key) }));
+  const arrow = (key: WatchSortKey) => (sort.key === key ? (sort.dir === 1 ? " ▲" : " ▼") : "");
   const hasData = rows.some((s) => s.checklist);
   return (
     <div className="table-wrap">
@@ -36,10 +34,10 @@ export default function ChecklistTable({ rows, onOpen }: Props) {
             {GROUPS.map((g) => <th key={g.title} colSpan={g.span} className="g">{g.title}</th>)}
           </tr>
           <tr>
-            <th className="code-cell">コード</th>
-            <th className="stock-cell">銘柄</th>
-            <th className="pass" onClick={() => setDir(dir === 1 ? -1 : 1)} title="○の数(判定できない項目は、数えません)。押すと、並びが逆になります">
-              ○の数{dir === -1 ? " ▼" : " ▲"}
+            <th className="code-cell" onClick={() => onSort("code")} title="押すと、コード順に並びます(もう一度押すと、逆順)">コード{arrow("code")}</th>
+            <th className="stock-cell" onClick={() => onSort("name")} title="押すと、銘柄名の五十音順に並びます(もう一度押すと、逆順)">銘柄{arrow("name")}</th>
+            <th className="pass" onClick={() => onSort("pass")} title="○の数(判定できない項目は、数えません)。押すと、並びが逆になります">
+              ○の数{arrow("pass")}
             </th>
             <th className="n guide" title="過去10年の月末利回りの上位25%ライン(第3四分位数)。「すべて」タブの目安利回りと同じです。現在の利回りがこれ以上なら、緑で表示します">目安利回り</th>
             {HEADS.map((h, i) => <th key={i} className="h">{h}</th>)}
