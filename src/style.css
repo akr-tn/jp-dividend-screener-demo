@@ -242,3 +242,7 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .gl-where{font-weight:400;font-size:11px;color:var(--mut);border:1px solid var(--line);border-radius:4px;padding:0 5px}
 .gl-sum{margin:0 0 4px;font-size:14px}
 .gl-body{margin:0 0 4px;font-size:13px;color:var(--mut);line-height:1.6}
+.gl-src{margin:6px 0 0;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--acc) 7%,var(--card));font-size:12px;line-height:1.6}
+.gl-src b{color:var(--acc);margin-right:4px}
+.gl-fields{display:flex;flex-wrap:wrap;gap:3px 5px;margin-top:3px}
+.gl-fields code{font-size:11px;padding:0 5px;border-radius:4px;background:var(--card);border:1px solid var(--line);color:var(--mut)}

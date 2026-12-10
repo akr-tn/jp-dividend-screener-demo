@@ -11,6 +11,10 @@ export interface Term {
   where?: string;
   /** 検索で、ほかの言い方でも見つかるように */
   aka?: string[];
+  /** 元にしているデータと、計算の流れ(buildGlossary が、SOURCES から入れる) */
+  source?: string;
+  /** 元のデータの、Yahoo(yfinance)での項目名。pipeline/yahoo.py・etf.py に、実際にあるものだけ(テストで確認) */
+  fields?: string[];
 }
 
 export interface Section {
@@ -21,11 +25,103 @@ export interface Section {
 }
 
 /**
+ * 各項目の「元のデータ」。取得のコード(pipeline/yahoo.py・etf.py)と、計算のコード(pipeline/metrics.py)を見て書いています。
+ * 「Yahooの値」は、Yahoo Finance(yfinance)が出している値をそのまま使うもの。「計算」は、取得した株価・配当・決算から、このアプリで出すものです。
+ */
+const SOURCES: Record<string, { source: string; fields?: string[] }> = {
+  yield: { source: "計算。配当金の履歴(1回ごと)と、株価の履歴(配当調整なしの終値)から、直近12か月の配当の合計 ÷ 現在の株価を出します。Yahooが出している利回りの値は、使っていません。", fields: ["dividends", "Close"] },
+  "yield-avg": { source: "計算。月末ごとの利回り(その月末までの12か月の配当 ÷ その月末の株価)を、10年分(株価は、利回りの計算のため、11年分を取得)出して、平均します。詳細の「Yahooの5年平均利回り」だけは、Yahooの値(参考表示で、採点には使いません)です。", fields: ["dividends", "Close", "fiveYearAvgDividendYield"] },
+  "yield-pos": { source: "計算。上の月末の利回りの履歴のなかで、現在の利回りが、直近3年・5年・10年の何番目にあたるか(順位)を出します。", fields: ["dividends", "Close"] },
+  "yield-dev": { source: "計算。上の月末の利回りの履歴(10年)の、平均と標準偏差から出します。", fields: ["dividends", "Close"] },
+  "buy-yield": { source: "計算。上の月末の利回りの履歴を、高い順に並べたときの、上位25%のライン(75パーセンタイル)です。24か月分(2年)以上の履歴があるときだけ出します。", fields: ["dividends", "Close"] },
+  "buy-price": { source: "計算。直近12か月の配当(配当金の履歴の合計)と、目安利回りから出します。", fields: ["dividends"] },
+  payout: { source: "Yahooの値(Yahooが出している配当性向)。", fields: ["payoutRatio"] },
+  nocut: { source: "計算。配当金の履歴を、決算期ごとに合計します。決算月は、損益計算書の期末日から決めます(取れなければ、暦年)。終わっていない期は、数えません。", fields: ["dividends"] },
+  increase: { source: "計算。上と同じ、決算期ごとの配当の合計を、前の期と比べます。", fields: ["dividends"] },
+  "div-cagr": { source: "計算。決算期ごとの配当の合計の、最初と最後から出す年平均成長率です。ETFは、暦年ごとの分配金の合計で、5年(なければ3年)です。", fields: ["dividends"] },
+  "fcf-cover": { source: "Yahooの値(フリーキャッシュフロー)を、計算で、配当の総額(直近12か月の1株配当 × 発行済み株式数)と比べます。", fields: ["freeCashflow", "sharesOutstanding", "dividends"] },
+  policy: { source: "手動管理。tickers.json の policy に、会社の公表資料を見て書いたメモです(自動では取れません)。" },
+
+  per: { source: "Yahooの値(株価収益率。直近12か月の実績の1株利益で計算されたもの)。", fields: ["trailingPE"] },
+  pbr: { source: "Yahooの値(Yahooが計算した、株価純資産倍率)。", fields: ["priceToBook"] },
+  "self-ratio": { source: "計算。現在のPER(PBR)は、Yahooの値。過去は、決算期末の株価 ÷ その期の1株利益(PBRは、1株純資産=貸借対照表の自己資本 ÷ 発行済み株式数)で出し、その中央値と比べます。1株利益が取れない期は、純利益 ÷ 発行済み株式数で補います。取れる決算が、直近4〜5期だけなので、概算です。", fields: ["trailingPE", "priceToBook", "Diluted EPS", "Net Income", "Stockholders Equity", "Ordinary Shares Number", "Close"] },
+  "sector-rel": { source: "計算。上のPER・PBR(Yahooの値)を、JPXの業種(東証33業種)ごとに集めて、中央値と比べます。", fields: ["trailingPE", "priceToBook"] },
+  "price-pos": { source: "計算。株価の履歴(10年分の終値)の、安値〜高値のなかでの位置です。", fields: ["Close"] },
+  drawdown: { source: "計算。株価の履歴(直近3年分の終値)の、最高値からの下落率です。", fields: ["Close"] },
+  ma200: { source: "計算。株価の履歴の、直近200営業日の終値の平均と、現在の株価を比べます。", fields: ["Close"] },
+  rsi: { source: "計算。株価の履歴の、直近14営業日の終値の上げ下げから出します。", fields: ["Close"] },
+  pos52: { source: "計算。株価の履歴の、直近約250営業日(1年)の終値の、安値〜高値のなかでの位置です(終値ベースで、日中の高値・安値ではありません)。", fields: ["Close"] },
+
+  roe: { source: "Yahooの値(Yahooが出している、自己資本利益率)。", fields: ["returnOnEquity"] },
+  "op-margin": { source: "Yahooの値(Yahooが出している、営業利益率)。", fields: ["operatingMargins"] },
+  eps: { source: "損益計算書の「希薄化後EPS」。日本株ではほぼ取れないので、取れない期は、損益計算書の純利益 ÷ 貸借対照表の発行済み株式数で補います。成長率は、取れた直近4〜5期の、最初と最後から出す計算です。BPSは、貸借対照表の自己資本 ÷ 発行済み株式数。", fields: ["Diluted EPS", "Net Income", "Ordinary Shares Number", "Stockholders Equity"] },
+  growth: { source: "Yahooの値(売上の成長率・利益の成長率)。Yahooが出している、直近の決算の前年比の成長率で、取り方はYahoo任せです。ウォッチの「売上高」は、損益計算書の売上高(Total Revenue)の、直近の決算期の推移です。", fields: ["revenueGrowth", "earningsGrowth", "Total Revenue"] },
+  loss: { source: "損益計算書の純利益(Net Income)の、直近の決算期の値です。取れた期が3期以上のときだけ判定します。", fields: ["Net Income"] },
+
+  "equity-ratio": { source: "貸借対照表の、自己資本(Stockholders Equity。なければ Common Stock Equity)÷ 総資産(Total Assets)。取れる直近の決算の値で、計算です。", fields: ["Stockholders Equity", "Common Stock Equity", "Total Assets"] },
+  de: { source: "Yahooの値(有利子負債 ÷ 自己資本、%)。", fields: ["debtToEquity"] },
+  current: { source: "Yahooの値(流動比率。流動資産 ÷ 流動負債)。", fields: ["currentRatio"] },
+  "cash-ratio": { source: "貸借対照表の項目(現金・短期投資、利益剰余金、流動資産、負債合計、投資有価証券)と、キャッシュフロー計算書の配当の支払額(なければ、1株配当 × 発行済み株式数)を、チェックリストの基準で計算します。「調整後利益剰余金」は取れないので、利益剰余金で代用しています。", fields: ["Cash Cash Equivalents And Short Term Investments", "Retained Earnings", "Current Assets", "Total Liabilities Net Minority Interest", "Cash Dividends Paid"] },
+
+  vol: { source: "計算。株価の履歴の、直近約250営業日の日次の値動き(終値の対数リターン)の標準偏差を、年率に直したものです。", fields: ["Close"] },
+  turnover: { source: "計算。株価の履歴の、直近60営業日の「終値 × 出来高」の平均です(単位は円)。", fields: ["Close", "Volume"] },
+  mcap: { source: "Yahooの値(時価総額)。", fields: ["marketCap"] },
+  size: { source: "JPXの上場銘柄一覧(data_j.xlsx)の「規模区分」。区分のない銘柄だけ、Yahooの時価総額から目安を出します。", fields: ["marketCap"] },
+  style: { source: "JPXの上場銘柄一覧の業種(東証33業種)を、pipeline/classify.py の対応表で分けます。個別の指定は、tickers.json の style(手動管理)。" },
+
+  score: { source: "上に書いた指標(Yahooの値と、計算した値)を、pipeline/scoring.py の基準で採点します。取れなかった指標は、採点の対象から外れます。" },
+  label: { source: "総合スコアと、上の条件(安定性・成長性の点数、過去比較、時価総額)から決めます。" },
+  warning: { source: "配当性向・利回り・直近の純利益・減配の履歴・売買代金(いずれも、上に書いた元のデータ)から決めます。" },
+  quality: { source: "非減配・利回り・配当性向・ROE・時価総額・売買代金(いずれも、上に書いた元のデータ)と、警告の有無から決めます。基準の数字は、screening.json です。" },
+  cause: { source: "決算期ごとの配当の合計(配当金の履歴)、株価の履歴、損益計算書の純利益から、計算します。", fields: ["dividends", "Close", "Net Income"] },
+  checklist: { source: "貸借対照表・損益計算書・キャッシュフロー計算書の項目(Yahoo)と、配当の履歴、手動の配当方針から、pipeline/checklist.py の基準で判定します。", fields: ["Total Revenue", "Operating Income", "Retained Earnings"] },
+
+  "etf-yield": { source: "計算。分配金の履歴と、株価の履歴(配当調整なしの終値)から出します。Yahooの利回りの値は、詳細に参考として出すだけです。", fields: ["dividends", "Close", "yield"] },
+  "etf-growth": { source: "計算。分配金の履歴を、暦年ごとに合計します。", fields: ["dividends"] },
+  "etf-return": { source: "計算。株価の履歴のうち、配当調整後の終値(Adj Close。分配金を再投資したとみなした価格)の、騰落率です。", fields: ["Adj Close"] },
+  "etf-expense": { source: "Yahooの値(経費率・純資産)。経費率は、netExpenseRatio(なければ annualReportExpenseRatio)です。", fields: ["netExpenseRatio", "annualReportExpenseRatio", "totalAssets"] },
+  "etf-jpy": { source: "Yahooの為替(円/ドル)の日次の終値(11年分)を使って、計算で換算します。", fields: ["JPY=X"] },
+};
+
+/**
  * 指標の説明。数字の目安は、採点のコード(pipeline/scoring.py)と、README の「総合スコア」に合わせています。
  * 優良銘柄の基準だけは、データ(screening.json)の値をそのまま使います(基準を変えても、説明が古くならないように)。
  */
 export function buildGlossary(c: QualityCriteria): Section[] {
-  return [
+  const secs: Section[] = [
+    {
+      id: "sources",
+      title: "データの出どころ",
+      lead: "このアプリのデータは、すべて無料で取れる、JPX・Yahoo Finance・手動の3つの出どころから集めています(Yahooは、株価・配当と、決算・指標に分けて説明します)。指標ごとの「元のデータ」は、下の各項目に書いています(「Yahooの値」=Yahooが出している値をそのまま、「計算」=取得した株価・配当・決算から、このアプリで出す値)。",
+      terms: [
+        {
+          id: "src-jpx", name: "JPXの上場銘柄一覧", aka: ["JPX", "東証", "data_j"],
+          summary: "日本取引所グループが公開している、上場銘柄の一覧(Excel)。",
+          body: ["銘柄コード・銘柄名・市場区分・業種(東証33業種)・規模区分(TOPIX)を取ります。スクリーニングの対象(ETF・REITなどを除く、普通の株)を決めるのに使います。"],
+          where: "銘柄の選定・業種・規模",
+        },
+        {
+          id: "src-price", name: "Yahoo Finance: 株価・配当の履歴", aka: ["yfinance", "Yahoo", "株価履歴"],
+          summary: "yfinance(Yahoo Financeの非公式なライブラリ)で取る、過去11年の日次の株価と、配当金の履歴。",
+          body: ["株価は、配当調整をしない終値と、出来高です。利回り・利回りの推移・目安・株価位置・移動平均・RSI・変動・売買代金・連続増配などを、ここから計算します。ETFは、配当調整後の終値も取り、リターンの計算に使います。"],
+          where: "利回り・タイミング・安定性",
+        },
+        {
+          id: "src-fin", name: "Yahoo Finance: 決算(損益・貸借対照表・キャッシュフロー)と指標", aka: ["決算", "財務諸表", "info"],
+          summary: "直近4〜5期の決算の項目と、Yahooが計算済みで出している指標(PER・PBR・ROEなど)。",
+          body: ["日本株では、取れる決算が、直近4〜5期だけです。そのため、過去との比較や、成長率は、その範囲の概算です。金融業(銀行・保険など)は、取れない項目が多く、その項目は採点の対象から外れます。",
+                 "取れなかった項目は、「-」で表示し、採点の対象外にします(0点には、しません)。"],
+          where: "割安度・安定性・成長性",
+        },
+        {
+          id: "src-manual", name: "手動で管理する情報", aka: ["tickers.json", "手動"],
+          summary: "自動では取れないので、リポジトリのファイルに、手で書いている情報。",
+          body: ["ウォッチする銘柄と、配当方針のメモ・景気区分の個別指定(tickers.json)、絞り込み・優良の基準(screening.json)、米国ETFの一覧(etfs.json)です。",
+                 "Yahooは、非公式のデータ源です。仕様の変更・取得の制限・誤りや遅れがありえます。数字は、会社の公表資料(決算短信など)と、見比べてください。"],
+          where: "ウォッチ・ETF・絞り込み",
+        },
+      ],
+    },
     {
       id: "dividend",
       title: "配当・利回り",
@@ -371,6 +467,7 @@ export function buildGlossary(c: QualityCriteria): Section[] {
       ],
     },
   ];
+  return secs.map((s) => ({ ...s, terms: s.terms.map((t) => ({ ...t, ...SOURCES[t.id] })) }));
 }
 
 /** 検索語(空白区切り・すべて含む)で、項目を絞る。見出し・一言・本文・別名が対象。大文字小文字は区別しない */
@@ -381,7 +478,7 @@ export function filterGlossary(sections: Section[], query: string): Section[] {
     .map((s) => ({
       ...s,
       terms: s.terms.filter((t) => {
-        const hay = [t.name, t.summary, ...t.body, ...(t.aka ?? []), s.title].join("\n").toLowerCase();
+        const hay = [t.name, t.summary, ...t.body, ...(t.aka ?? []), t.source ?? "", ...(t.fields ?? []), s.title].join("\n").toLowerCase();
         return words.every((w) => hay.includes(w));
       }),
     }))
