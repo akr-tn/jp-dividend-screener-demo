@@ -30,7 +30,7 @@ def test_best_case_is_100_with_all_eight_categories():
     assert (sig["score"], sig["label"], sig["warnings"]) == (100, "買い時", [])
     assert [c["key"] for c in sig["categories"]] == [
         "yield", "valuation", "timing", "stability", "health", "market", "growth", "quality"]
-    assert sum(c["max"] for c in sig["categories"]) == 96
+    assert sum(c["max"] for c in sig["categories"]) == 95
     assert all(c["score"] == c["max"] for c in sig["categories"])
 
 
@@ -108,7 +108,7 @@ def test_valuation_has_largest_weight_and_past_comparison_rules():
     val = next(c for c in sig["categories"] if c["key"] == "valuation")
     yld = next(c for c in sig["categories"] if c["key"] == "yield")
     tim = next(c for c in sig["categories"] if c["key"] == "timing")
-    assert (yld["max"], val["max"], tim["max"]) == (16, 13, 7)   # 割安度36 = 利回り16 + 株価の割安度13 + タイミング7
+    assert (yld["max"], val["max"], tim["max"]) == (15, 13, 7)   # 割安度35 = 利回り15 + 株価の割安度13 + タイミング7
     texts = " ".join(r["text"] for r in sig["reasons"] if r["category"] in ("yield", "valuation"))
     for needle in ("利回りの水準", "利回りの位置", "PERは自身の過去", "PBRは自身の過去", "株価位置"):
         assert needle in texts
@@ -190,7 +190,7 @@ def test_streak_weights_are_small_and_do_not_reward_long_streaks_more():
 def test_weights_add_up_to_100_by_group():
     from pipeline.scoring import GROUP_NOMINAL, GROUPS, RULES, WEIGHTS
     assert set(WEIGHTS) == {f.__name__ for f in RULES}          # すべてのルールに配点がある
-    assert sum(WEIGHTS.values()) == 96 and sum(GROUP_NOMINAL.values()) == 96
+    assert sum(WEIGHTS.values()) == 95 and sum(GROUP_NOMINAL.values()) == 95
     sig = buy_signal(GOOD)
     cat = {c["key"]: c["max"] for c in sig["categories"]}
     for key, _, cats in GROUPS:
@@ -275,4 +275,4 @@ def test_timing_and_market_are_separate_viewpoints_and_group_totals_hold():
     cat = {c["key"]: c["max"] for c in buy_signal(GOOD)["categories"]}
     assert cat["health"] == 8 and cat["market"] == 4 and cat["stability"] == 18   # 安定性30 = 18 + 8 + 4
     assert sum(cat[c] for c in dict((k, c) for k, _, c in GROUPS)["stability"]) == GROUP_NOMINAL["stability"] == 30
-    assert sum(cat[c] for c in dict((k, c) for k, _, c in GROUPS)["value"]) == GROUP_NOMINAL["value"] == 36
+    assert sum(cat[c] for c in dict((k, c) for k, _, c in GROUPS)["value"]) == GROUP_NOMINAL["value"] == 35
