@@ -1,11 +1,22 @@
 """Yahoo Finance(yfinance)から1銘柄分の生データを取得する。"""
 import time
+from datetime import datetime, timedelta, timezone
 
 import yfinance as yf
+
+JST = timezone(timedelta(hours=9))
 
 
 def pct(v):
     return None if v is None else round(v * 100, 2)
+
+
+def iso_date(ts):
+    """Yahoo の UNIX 秒 → 日本時間の日付(YYYY-MM-DD)。"""
+    try:
+        return datetime.fromtimestamp(float(ts), JST).date().isoformat() if ts else None
+    except (TypeError, ValueError, OSError):
+        return None
 
 
 class NoDataError(Exception):
@@ -48,6 +59,19 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
         balance.sort(key=lambda r: r["period_end"])
     except Exception as e:
         print(f"  balance sheet skipped: {e}")
+    cashflow = []
+    try:
+        cf = t.cashflow
+        g = lambda col, k: (None if k not in cf.index or cf.at[k, col] != cf.at[k, col] else float(cf.at[k, col]))
+        for col in cf.columns:
+            div, iss = g(col, "Cash Dividends Paid"), g(col, "Net Common Stock Issuance")
+            cashflow.append({"period_end": col.strftime("%Y-%m-%d"), "op_cf": g(col, "Operating Cash Flow"),
+                             "div_paid": None if div is None else abs(div),               # 支払いは負の値で返るので、正にそろえる
+                             "buyback": None if iss is None else max(0.0, -iss),          # 株式の純発行がマイナス=自社株買い
+                             "capex": g(col, "Capital Expenditure")})
+        cashflow.sort(key=lambda r: r["period_end"])
+    except Exception as e:
+        print(f"  cashflow skipped: {e}")
     return {
         "code": code, "name": name or info.get("longName") or info.get("shortName") or code,
         "sector": sector or info.get("sector"), "size": size, "style": style, "policy": policy, "prices": prices, "dividends": divs,
@@ -64,8 +88,16 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
             # 財務健全性・キャッシュの裏付け(金融業は None になりやすく、その場合は採点対象外)
             "debt_to_equity": info.get("debtToEquity"), "current_ratio": info.get("currentRatio"),
             "fcf": info.get("freeCashflow"), "shares": info.get("sharesOutstanding"),
+            # 参考情報(採点には使わない)
+            "fwd_per": info.get("forwardPE"), "fwd_eps": info.get("epsForward"),
+            "yield5y_avg": info.get("fiveYearAvgDividendYield"),     # Yahoo が計算した5年平均の配当利回り(%)
+            "ex_div_date": iso_date(info.get("exDividendDate")),
+            "earnings_date": iso_date(info.get("earningsTimestampStart") or info.get("earningsTimestamp")),
+            "inst_pct": pct(info.get("heldPercentInstitutions")),
+            "target_mean": info.get("targetMeanPrice"), "target_n": info.get("numberOfAnalystOpinions"),
+            "rec_key": info.get("recommendationKey"),
         },
-        "financials": fin, "balance": balance,
+        "financials": fin, "balance": balance, "cashflow": cashflow,
     }
 
 

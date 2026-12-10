@@ -160,6 +160,8 @@ export interface Stock {
   industry_en?: string | null;
   website?: string | null;
   employees?: number | null;
+  /** 採点には使わない参考情報(予想PER・次の権利落ち日・配当の現金支払い・アナリスト目標など)。古いデータには無い */
+  extras?: Extras;
   metrics: Metrics;
   signal: Signal;
   annual_dividends: AnnualDividend[];
@@ -167,6 +169,23 @@ export interface Stock {
   price_history: Point[];
   financials: Financial[];
   updated: string;
+}
+
+export interface Extras {
+  fwd_per: number | null; fwd_eps: number | null;
+  /** Yahooが計算した5年平均の配当利回り(%) */
+  yield_avg5_yahoo: number | null;
+  /** 今日以降の日付だけ(過去の日付は null) */
+  ex_div_date: string | null; next_earnings: string | null;
+  /** 機関投資家の保有比率(%) */
+  inst_pct: number | null;
+  /** アナリスト3人以上のときだけ */
+  target_mean: number | null; target_n: number | null; target_gap: number | null; rec_key: string | null;
+  cf_year: string | null; op_cf: number | null; div_paid: number | null; buyback: number | null;
+  /** 営業CF ÷ 配当の現金支払い(倍) */
+  cash_div_cover: number | null;
+  /** (配当+自社株買い) ÷ 純利益(%) */
+  total_return: number | null;
 }
 
 export interface QualityCriteria {
