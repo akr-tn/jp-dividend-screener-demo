@@ -1,4 +1,5 @@
-import type { Etf } from "../types";
+import type { Etf, EtfDataset } from "../types";
+import { bigJpy, bigUsd, jpy, usd } from "./format";
 
 export type EtfSortKey =
   | "symbol" | "name" | "price" | "yield" | "buyYield" | "expense" | "cagr" | "inc" | "nocut" | "ret1" | "ret3" | "aum";
@@ -13,16 +14,37 @@ export interface EtfFilters {
   onlyZone: boolean;
 }
 
+/** 金額の表示: ドル、または円(最新の為替で換算) */
+export type Ccy = "usd" | "jpy";
+
 export interface EtfPrefs extends EtfFilters {
   sortKey: EtfSortKey;
   sortDir: EtfSortDir;
+  ccy: Ccy;
+}
+
+/** 金額を、ドルか円で表示するための道具(円のときは、最新の円/ドルで換算) */
+export interface Money {
+  ccy: Ccy;
+  rate: number;
+  price: (v: number | null | undefined) => string;
+  big: (v: number | null | undefined) => string;
+}
+
+/** 円で見られるのは、為替が取れているときだけ。取れていなければ、ドルのまま */
+export function makeMoney(ds: Pick<EtfDataset, "fx"> | null, ccy: Ccy): Money {
+  const rate = ds?.fx?.rate;
+  if (ccy === "jpy" && rate) {
+    return { ccy, rate, price: (v) => (v == null ? "-" : jpy(v * rate)), big: (v) => (v == null ? "-" : bigJpy(v * rate)) };
+  }
+  return { ccy: "usd", rate: 1, price: usd, big: bigUsd };
 }
 
 export const ETF_PREFS_KEY = "etf-prefs-v1";
-export const defaultEtfPrefs: EtfPrefs = { query: "", group: "", minYield: 0, onlyZone: false, sortKey: "yield", sortDir: -1 };
+export const defaultEtfPrefs: EtfPrefs = { query: "", group: "", minYield: 0, onlyZone: false, sortKey: "yield", sortDir: -1, ccy: "usd" };
 
 type Value = number | string | null;
-const accessors: Record<EtfSortKey, (e: Etf) => Value> = {
+const accessors: Record<EtfSortKey, (e: Etf, ccy: Ccy) => Value> = {
   symbol: (e) => e.symbol,
   name: (e) => e.name,
   price: (e) => e.metrics.price,
@@ -32,8 +54,8 @@ const accessors: Record<EtfSortKey, (e: Etf) => Value> = {
   cagr: (e) => e.metrics.div_cagr_5y ?? e.metrics.div_cagr_3y,
   inc: (e) => e.metrics.increase_years,
   nocut: (e) => e.metrics.nocut_years,
-  ret1: (e) => e.metrics.ret_1y,
-  ret3: (e) => e.metrics.ret_3y,
+  ret1: (e, c) => (c === "jpy" && e.jpy ? e.jpy.ret_1y : e.metrics.ret_1y),
+  ret3: (e, c) => (c === "jpy" && e.jpy ? e.jpy.ret_3y : e.metrics.ret_3y),
   aum: (e) => e.metrics.aum,
 };
 export const etfSortKeys = Object.keys(accessors) as EtfSortKey[];
@@ -57,10 +79,10 @@ export function filterEtfs(etfs: Etf[], f: EtfFilters): Etf[] {
 }
 
 /** 値が取れていないETFは、昇順・降順のどちらでも最後。同じ値のときは、ティッカー順 */
-export function sortEtfs(etfs: Etf[], key: EtfSortKey, dir: EtfSortDir): Etf[] {
+export function sortEtfs(etfs: Etf[], key: EtfSortKey, dir: EtfSortDir, ccy: Ccy = "usd"): Etf[] {
   const get = accessors[key];
   return [...etfs].sort((a, b) => {
-    const x = get(a), y = get(b);
+    const x = get(a, ccy), y = get(b, ccy);
     if (x == null || y == null) return x == null && y == null ? a.symbol.localeCompare(b.symbol) : x == null ? 1 : -1;
     return (x > y ? 1 : x < y ? -1 : 0) * dir || a.symbol.localeCompare(b.symbol);
   });
@@ -79,5 +101,6 @@ export function normalizeEtfPrefs(raw: unknown, fallback: EtfPrefs = defaultEtfP
     onlyZone: typeof r.onlyZone === "boolean" ? r.onlyZone : fallback.onlyZone,
     sortKey: isEtfSortKey(r.sortKey) ? r.sortKey : fallback.sortKey,
     sortDir: r.sortDir === 1 || r.sortDir === -1 ? r.sortDir : fallback.sortDir,
+    ccy: r.ccy === "jpy" || r.ccy === "usd" ? r.ccy : fallback.ccy,
   };
 }

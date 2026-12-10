@@ -188,3 +188,65 @@ def test_fetch_main_runs_etf_in_mock_mode_without_network(monkeypatch):
     fetch.main()
     out = json.loads(config.ETF_DATA_PATH.read_text())
     assert out["mock"] is True and out["sample"] is True and len(out["etfs"]) > 0
+
+
+# ---------- 円建て ----------
+
+def fx_rates(rate=100.0, end="2026-12-08", days=4000):
+    d0 = date.fromisoformat(end)
+    return [((d0 - timedelta(days=days - i)).isoformat(), rate + i * 0.01) for i in range(days + 1)]
+
+
+def test_fx_picks_the_rate_of_the_day_or_the_day_before():
+    fx = etf.Fx([("2026-01-05", 150.0), ("2026-01-07", 152.0)])
+    assert fx.at("2026-01-05") == 150.0 and fx.at("2026-01-06") == 150.0 and fx.at("2026-01-09") == 152.0
+    assert fx.at("2025-12-01") == 150.0                    # それより前は、いちばん古い値
+    assert fx.last == ("2026-01-07", 152.0)
+
+
+def test_build_adds_yen_series_with_the_rate_of_each_day():
+    raw = raw_etf(price=100.0, quarterly=1.0)
+    plain = etf.build(raw, TODAY)
+    assert plain["jpy"] is None                            # 為替がなければ、円の欄は作らない
+    flat = etf.build(raw, TODAY, etf.Fx([("2000-01-01", 100.0)]))
+    assert flat["jpy"]["price_history"][-1][1] == pytest.approx(plain["price_history"][-1][1] * 100, rel=1e-3)
+    assert flat["jpy"]["ttm_dividend"] == pytest.approx(plain["metrics"]["ttm_dividend"] * 100, rel=1e-3)
+    assert flat["jpy"]["ret_1y"] == pytest.approx(plain["metrics"]["ret_1y"], abs=0.1)      # 為替が動かなければ、円でもドルでも同じ
+    weak = etf.build(raw, TODAY, etf.Fx(fx_rates()))       # 円安が進んだ(100円→140円)ので、円建てのほうがよい
+    assert weak["jpy"]["ret_3y"] > weak["metrics"]["ret_3y"]
+    assert [a["year"] for a in weak["jpy"]["annual_dividends"]] == [a["year"] for a in weak["annual_dividends"]]
+
+
+def test_run_writes_fx_caches_it_and_survives_a_fx_failure(monkeypatch):
+    monkeypatch.setattr(etf.time, "sleep", lambda s: None)
+    f, _ = fake_fetch()
+    monkeypatch.setattr(etf, "fetch_retry", f)
+    monkeypatch.setattr(etf, "fetch_fx_retry", lambda *a, **k: fx_rates(end=TODAY.isoformat()))
+    etf.run(refresh=True, today=TODAY)
+    out = json.loads(config.ETF_DATA_PATH.read_text())
+    assert out["fx"]["pair"] == "USDJPY" and out["fx"]["date"] == TODAY.isoformat() and out["etfs"][0]["jpy"]["ret_1y"] is not None
+    # 2回目: 為替も保存済みを使う(取り直さない)
+    monkeypatch.setattr(etf, "fetch_fx_retry", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no refetch")))
+    assert etf.run(refresh=False, today=TODAY) is False
+    assert json.loads(config.ETF_DATA_PATH.read_text())["fx"]["rate"] == out["fx"]["rate"]
+    # 為替が取れなければ、円の欄だけなくして、ETFの出力は続ける
+    config.ETF_RAW_PATH.unlink()
+    monkeypatch.setattr(etf, "fetch_fx_retry", lambda *a, **k: None)
+    etf.run(refresh=True, today=TODAY)
+    out = json.loads(config.ETF_DATA_PATH.read_text())
+    assert out["fx"] is None and out["etfs"][0]["jpy"] is None and len(out["etfs"]) > 0
+
+
+def test_a_cache_saved_before_fx_existed_gets_fx_added(monkeypatch):
+    monkeypatch.setattr(etf.time, "sleep", lambda s: None)
+    f, _ = fake_fetch()
+    monkeypatch.setattr(etf, "fetch_retry", f)
+    etf.run(refresh=True, today=TODAY)                       # 為替なしのキャッシュ(これまでの形)
+    monkeypatch.setattr(etf, "fetch_fx_retry", lambda *a, **k: fx_rates(end=TODAY.isoformat()))
+    assert etf.run(refresh=False, today=TODAY) is True       # 為替だけ取って、キャッシュを保存し直す
+    assert json.loads(config.ETF_DATA_PATH.read_text())["fx"] is not None
+
+
+def test_new_etfs_are_configured():
+    syms = {e["symbol"] for e in config.load_etfs()["etfs"]}
+    assert {"PFFD", "AGG", "EDV"} <= syms

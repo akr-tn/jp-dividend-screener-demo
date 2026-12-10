@@ -35,4 +35,19 @@ describe("public/data/etfs.json", () => {
       for (const s of e.sectors) expect(s).toMatchObject({ label: expect.any(String), pct: expect.any(Number) });
     }
   });
+  it("円建て(fx と各ETFの jpy)は、そろっているか、どちらもないか", () => {
+    expect(data).toHaveProperty("fx");
+    if (data.fx === null) {
+      for (const e of data.etfs) expect(e.jpy, `${e.symbol}.jpy`).toBeNull();
+      return;
+    }
+    expect(data.fx).toMatchObject({ pair: "USDJPY", date: expect.any(String), rate: expect.any(Number) });
+    expect(data.fx.rate).toBeGreaterThan(50);
+    for (const e of data.etfs) {
+      expect(e.jpy, `${e.symbol}.jpy`).not.toBeNull();
+      expect(e.jpy.price_history.length, `${e.symbol} 円の株価推移`).toBe(e.price_history.length);
+      expect(e.jpy.annual_dividends.map((a: { year: number }) => a.year)).toEqual(e.annual_dividends.map((a: { year: number }) => a.year));
+      for (const k of ["ttm_dividend", "ret_1y", "ret_3y", "ret_5y"]) expect(e.jpy, `${e.symbol}.jpy.${k}`).toHaveProperty(k);
+    }
+  });
 });

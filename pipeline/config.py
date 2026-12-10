@@ -50,8 +50,8 @@ def load_etfs() -> dict:
 
 
 def write_etf_dataset(etfs: list[dict], generated, sample: bool, failed: list[str], groups: list[dict],
-                      mock: bool = False) -> None:
+                      mock: bool = False, fx: dict | None = None) -> None:
     """米国ETFのデータを public/data/etfs.json に出力する。sample/mock の意味は write_dataset と同じ。"""
     out = {"generated": generated.isoformat(), "sample": sample, "mock": mock, "failed": failed,
-           "groups": groups, "etfs": etfs}
+           "fx": fx, "groups": groups, "etfs": etfs}
     ETF_DATA_PATH.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
