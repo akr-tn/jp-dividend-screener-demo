@@ -41,7 +41,7 @@ export default function ChecklistTable({ rows, onOpen }: Props) {
             <th className="pass" onClick={() => setDir(dir === 1 ? -1 : 1)} title="○の数(判定できない項目は、数えません)。押すと、並びが逆になります">
               ○の数{dir === -1 ? " ▼" : " ▲"}
             </th>
-            <th className="n guide" title="過去10年の月末利回りの上位25%ライン(第3四分位数)。「すべて」タブの目安利回りと同じです。いまの利回りがこれ以上なら、緑で表示します">目安利回り</th>
+            <th className="n guide" title="過去10年の月末利回りの上位25%ライン(第3四分位数)。「すべて」タブの目安利回りと同じです。現在の利回りがこれ以上なら、緑で表示します">目安利回り</th>
             {HEADS.map((h, i) => <th key={i} className="h">{h}</th>)}
           </tr>
         </thead>
