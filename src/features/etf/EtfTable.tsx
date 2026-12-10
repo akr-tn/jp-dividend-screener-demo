@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import type { Etf } from "../../types";
-import { bigUsd, fmt, usd } from "../../lib/format";
-import { etfInZone, type EtfSortDir, type EtfSortKey } from "../../lib/etf";
+import { fmt } from "../../lib/format";
+import { etfInZone, type EtfSortDir, type EtfSortKey, type Money } from "../../lib/etf";
+
+/** 円のときは、円建てのリターン(為替を含む)。為替が取れていなければ、ドル建て */
+const ret = (e: Etf, m: Money, k: "ret_1y" | "ret_3y"): number | null => (m.ccy === "jpy" && e.jpy ? e.jpy[k] : e.metrics[k]);
 
 const signed = (v: number | null | undefined, d = 1): string => (v == null ? "-" : (v > 0 ? "+" : "") + v.toFixed(d) + "%");
 
@@ -13,8 +16,10 @@ interface Col {
   /** 見出しと、すべての行に付けるクラス */
   cls?: string;
   /** 行ごとに変わるクラス(緑・赤など) */
-  rowCls?: (e: Etf) => string;
-  render: (e: Etf) => ReactNode;
+  rowCls?: (e: Etf, m: Money) => string;
+  render: (e: Etf, m: Money) => ReactNode;
+  /** 円のときの、見出しの説明(なければ title) */
+  titleJpy?: string;
 }
 
 const COLS: Col[] = [
@@ -25,7 +30,7 @@ const COLS: Col[] = [
       <span className="sub sector-line">{e.group}</span>
     </>
   ) },
-  { key: "price", label: "株価", title: "ドル建ての株価(終値)", numeric: true, render: (e) => usd(e.metrics.price) },
+  { key: "price", label: "株価", title: "ドル建ての株価(終値)", titleJpy: "円に換算した株価(終値 × 最新の円/ドル)", numeric: true, render: (e, m) => m.price(e.metrics.price) },
   { key: "yield", label: "利回り", numeric: true,
     title: "直近12か月の分配金の合計 ÷ 株価(税引前)。下段の「目安」は、過去10年の月末利回りの上位25%ライン。現在の利回りが目安以上なら、緑で表示します",
     rowCls: (e) => (etfInZone(e) ? "in-zone" : ""),
@@ -39,11 +44,13 @@ const COLS: Col[] = [
     } },
   { key: "inc", label: "連続増配", title: "分配金(暦年の合計)が、前の年より増え続けている年数(終わっていない今年は数えない)", numeric: true, render: (e) => `${e.metrics.increase_years}年` },
   { key: "nocut", label: "非減配", title: "分配金(暦年の合計)が、前の年より減っていない年数", numeric: true, render: (e) => `${e.metrics.nocut_years}年` },
-  { key: "ret1", label: "リターン1年", title: "分配金を再投資したとして計算した、1年の騰落率(トータルリターン)。過去の実績で、将来を保証しません", numeric: true,
-    rowCls: (e) => ((e.metrics.ret_1y ?? 0) < 0 ? "neg" : ""), render: (e) => signed(e.metrics.ret_1y) },
-  { key: "ret3", label: "リターン3年", title: "分配金を再投資したとして計算した、3年間の年率リターン", numeric: true,
-    rowCls: (e) => ((e.metrics.ret_3y ?? 0) < 0 ? "neg" : ""), render: (e) => signed(e.metrics.ret_3y) },
-  { key: "aum", label: "純資産", title: "ETFの運用資産の総額(ドル)。大きいほど、売買しやすく、なくなりにくい", numeric: true, render: (e) => bigUsd(e.metrics.aum) },
+  { key: "ret1", label: "リターン1年", title: "分配金を再投資したとして計算した、1年の騰落率(トータルリターン)。過去の実績で、将来を保証しません",
+    titleJpy: "円で見た、分配金込みの1年の騰落率。ドルで買った時点と今の為替の差(為替差損益)を含みます。過去の実績で、将来を保証しません", numeric: true,
+    rowCls: (e, m) => ((ret(e, m, "ret_1y") ?? 0) < 0 ? "neg" : ""), render: (e, m) => signed(ret(e, m, "ret_1y")) },
+  { key: "ret3", label: "リターン3年", title: "分配金を再投資したとして計算した、3年間の年率リターン",
+    titleJpy: "円で見た、分配金込みの3年間の年率リターン(為替差損益を含む)", numeric: true,
+    rowCls: (e, m) => ((ret(e, m, "ret_3y") ?? 0) < 0 ? "neg" : ""), render: (e, m) => signed(ret(e, m, "ret_3y")) },
+  { key: "aum", label: "純資産", title: "ETFの運用資産の総額(ドル)。大きいほど、売買しやすく、なくなりにくい", titleJpy: "ETFの運用資産の総額(最新の為替で円に換算)。大きいほど、売買しやすく、なくなりにくい", numeric: true, render: (e, m) => m.big(e.metrics.aum) },
 ];
 
 interface Props {
@@ -51,17 +58,18 @@ interface Props {
   sortKey: EtfSortKey;
   sortDir: EtfSortDir;
   onSort: (k: EtfSortKey) => void;
+  money: Money;
   onOpen: (symbol: string) => void;
 }
 
-export default function EtfTable({ rows, sortKey, sortDir, onSort, onOpen }: Props) {
+export default function EtfTable({ rows, sortKey, sortDir, onSort, money, onOpen }: Props) {
   return (
     <div className="table-wrap">
       <table className="etf">
         <thead>
           <tr>
             {COLS.map((c) => (
-              <th key={c.key} className={`${c.numeric ? "n " : ""}${c.cls ?? ""}`} title={c.title} onClick={() => onSort(c.key)}>
+              <th key={c.key} className={`${c.numeric ? "n " : ""}${c.cls ?? ""}`} title={money.ccy === "jpy" && c.titleJpy ? c.titleJpy : c.title} onClick={() => onSort(c.key)}>
                 {c.label}{sortKey === c.key ? (sortDir === 1 ? " ▲" : " ▼") : ""}
               </th>
             ))}
@@ -70,7 +78,7 @@ export default function EtfTable({ rows, sortKey, sortDir, onSort, onOpen }: Pro
         <tbody>
           {rows.map((e) => (
             <tr key={e.symbol} onClick={() => onOpen(e.symbol)}>
-              {COLS.map((c) => <td key={c.key} className={`${c.numeric ? "n " : ""}${c.cls ?? ""} ${c.rowCls?.(e) ?? ""}`}>{c.render(e)}</td>)}
+              {COLS.map((c) => <td key={c.key} className={`${c.numeric ? "n " : ""}${c.cls ?? ""} ${c.rowCls?.(e, money) ?? ""}`}>{c.render(e, money)}</td>)}
             </tr>
           ))}
         </tbody>

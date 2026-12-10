@@ -220,3 +220,10 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
   table.chk th.code-cell,table.chk td.code-cell{position:static;width:52px;min-width:52px;padding-left:8px;padding-right:4px}   /* 狭い画面では、コードは横に流れ、銘柄だけを左に固定する */
   table.chk th.stock-cell,table.chk td.stock-cell{left:0;min-width:120px;max-width:130px;white-space:normal}
 }
+
+/* 金額の通貨(ドル/円)の切り替え。ふたつ並んだボタンで、選んでいるほうを塗る */
+.ccy-switch{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.ccy-switch button{border:0;background:var(--card);color:var(--fg);padding:5px 12px;font-size:13px;cursor:pointer}
+.ccy-switch button+button{border-left:1px solid var(--line)}
+.ccy-switch button.on{background:var(--acc);color:#fff}
+.ccy-switch button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}

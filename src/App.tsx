@@ -43,7 +43,7 @@ export default function App() {
       )}
       <main>
         {etfSymbol !== null
-          ? <EtfDetail etfs={etfs} error={etfError} symbol={etfSymbol} onBack={() => go("")} />
+          ? <EtfDetail etfs={etfs} error={etfError} symbol={etfSymbol} ccy={etfPrefs.ccy} onCcy={(c) => setEtfPrefs({ ...etfPrefs, ccy: c })} onBack={() => go("")} />
           : data && (stock
             ? <StockDetail stock={stock} onBack={() => go("")} />
             : <StockList stocks={data.stocks} criteria={data.quality_criteria} priceDate={priceDate} prefs={prefs} onPrefs={setPrefs} favs={favs} onToggleFav={toggleFav} onOpen={go}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Etf, EtfMetrics } from "../types";
-import { defaultEtfDir, defaultEtfPrefs, etfInZone, filterEtfs, normalizeEtfPrefs, sortEtfs } from "./etf";
+import { defaultEtfDir, defaultEtfPrefs, etfInZone, filterEtfs, makeMoney, normalizeEtfPrefs, sortEtfs } from "./etf";
 
 const mk = (symbol: string, group: string, m: Partial<EtfMetrics>, name = symbol): Etf => ({
   symbol, name, name_en: `${symbol} Fund`, group, category: null, family: null, currency: "USD", inception: null,
@@ -9,7 +9,7 @@ const mk = (symbol: string, group: string, m: Partial<EtfMetrics>, name = symbol
     buy_yield: null, buy_price: null, to_buy_pct: null, div_cagr_3y: null, div_cagr_5y: null, div_chg_last: null, increase_years: 0, nocut_years: 0,
     payments_12m: 4, ret_1y: null, ret_3y: null, ret_5y: null, price_ret_1y: null, volatility: null, drawdown_3y: null, max_drawdown_5y: null,
     price_pos: null, expense_ratio: null, aum: null, nav: null, avg_turnover: null, beta: null, stock_pct: null, turnover_ratio: null, ...m },
-  yield_history: [], price_history: [], annual_dividends: [], top_holdings: [], sectors: [],
+  yield_history: [], price_history: [], annual_dividends: [], jpy: null, top_holdings: [], sectors: [],
 });
 
 const A = mk("VYM", "高配当", { yield: 2.3, expense_ratio: 0.04, to_buy_pct: 12, div_cagr_5y: 4 }, "バンガード・米国高配当株式ETF");
@@ -57,8 +57,26 @@ describe("ETFの並べ替え", () => {
 describe("normalizeEtfPrefs", () => {
   it("使える値は残し、使えない値は初期値に戻す", () => {
     expect(normalizeEtfPrefs({ query: "x", group: "REIT", minYield: 3, onlyZone: true, sortKey: "expense", sortDir: 1 }))
-      .toEqual({ query: "x", group: "REIT", minYield: 3, onlyZone: true, sortKey: "expense", sortDir: 1 });
+      .toEqual({ query: "x", group: "REIT", minYield: 3, onlyZone: true, sortKey: "expense", sortDir: 1, ccy: "usd" });
+    expect(normalizeEtfPrefs({ ccy: "jpy" }).ccy).toBe("jpy");
+    expect(normalizeEtfPrefs({ ccy: "eur" }).ccy).toBe("usd");
     expect(normalizeEtfPrefs(null)).toBe(defaultEtfPrefs);
     expect(normalizeEtfPrefs({ query: 3, group: null, minYield: -1, onlyZone: "yes", sortKey: "gone", sortDir: 5 })).toEqual(defaultEtfPrefs);
+  });
+});
+
+describe("makeMoney(ドル・円の表示)", () => {
+  const fx = { pair: "USDJPY", date: "2026-12-08", rate: 150 };
+  it("円のときは、最新の為替で換算する", () => {
+    const m = makeMoney({ fx }, "jpy");
+    expect(m.ccy).toBe("jpy");
+    expect(m.price(100)).toBe("¥15,000");
+    expect(m.big(1e11)).toBe("15.0兆円");       // 1000億ドル × 150円
+    expect(m.price(null)).toBe("-");
+  });
+  it("ドルのとき、または為替が取れていないときは、ドルのまま", () => {
+    expect(makeMoney({ fx }, "usd").price(100)).toBe("$100.00");
+    expect(makeMoney({ fx: null }, "jpy").ccy).toBe("usd");
+    expect(makeMoney(null, "jpy").price(100)).toBe("$100.00");
   });
 });

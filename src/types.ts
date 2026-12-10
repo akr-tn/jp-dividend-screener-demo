@@ -249,9 +249,19 @@ export interface Etf {
   description: string | null;
   metrics: EtfMetrics;
   yield_history: Point[]; price_history: Point[]; annual_dividends: AnnualDividend[];
+  /** 円建て(その日の為替で換算した実績)。為替が取れなかった回は null */
+  jpy: EtfJpy | null;
   top_holdings: EtfHolding[]; sectors: EtfSector[];
 }
 export interface EtfGroup { name: string; note: string }
+/** 円建ての実績。株価・分配金は、その日(払った日)の円/ドルで換算している */
+export interface EtfJpy {
+  ttm_dividend: number | null;
+  price_history: Point[]; annual_dividends: AnnualDividend[];
+  ret_1y: number | null; ret_3y: number | null; ret_5y: number | null;
+}
+/** 円/ドルの為替(1ドルが何円か)。最新の値 */
+export interface EtfFx { pair: string; date: string; rate: number }
 export interface EtfDataset {
-  generated: string; sample: boolean; mock: boolean; failed: string[]; groups: EtfGroup[]; etfs: Etf[];
+  generated: string; sample: boolean; mock: boolean; failed: string[]; fx: EtfFx | null; groups: EtfGroup[]; etfs: Etf[];
 }

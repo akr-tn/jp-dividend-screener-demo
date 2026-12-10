@@ -5,6 +5,7 @@
 経費率・純資産・組入上位・業種の比率などの基本情報をそのまま載せる。
 実行: python -m pipeline.etf(取得して出力)/ python -m pipeline.etf --sample(合成サンプル)
 """
+import bisect
 import math
 import random
 import sys
@@ -86,6 +87,45 @@ def fetch(symbol, meta):
             "info": {k: info.get(k) for k in keys}, "fund": fund}
 
 
+FX_CODE = "JPY=X"      # 円/ドルの為替(1ドルが何円か)。Yahooのコード
+
+
+def fetch_fx():
+    """円/ドルの日次の終値(11年分)を取得する(ネットワーク)。取れなければ例外。"""
+    import yfinance as yf
+    close = yf.Ticker(FX_CODE).history(period="11y")["Close"].dropna()
+    rates = [(i.strftime("%Y-%m-%d"), round(float(c), 3)) for i, c in close.items() if c > 0]
+    if not rates:
+        raise RuntimeError("円/ドルの為替が取得できません")
+    return rates
+
+
+def fetch_fx_retry(tries=3):
+    for n in range(tries):
+        try:
+            return fetch_fx()
+        except Exception as e:
+            print(f"  retry fx ({n + 1}/{tries}): {e}")
+            time.sleep(5 * (n + 1))
+    return None
+
+
+class Fx:
+    """日付から、その日(なければ直前)の円/ドルを引く。"""
+
+    def __init__(self, rates):
+        self.rates = sorted((d, r) for d, r in rates)
+        self.dates = [d for d, _ in self.rates]
+
+    def at(self, ds):
+        i = bisect.bisect_right(self.dates, ds) - 1
+        return self.rates[max(i, 0)][1]      # それより前の日付は、いちばん古い値で代用する
+
+    @property
+    def last(self):
+        return self.rates[-1]
+
+
 def fetch_retry(symbol, meta, tries=3):
     for n in range(tries):
         try:
@@ -161,7 +201,8 @@ def max_drawdown(prices, days=252 * 5):
     return round(worst * 100, 1)
 
 
-def build(raw, today=None):
+def build(raw, today=None, fx=None):
+    """fx: Fx(円/ドル)。渡すと、円建ての株価の推移・分配金・リターンも作る(為替の変動を含む実績)。"""
     today = today or date.today()
     meta, info, fund = raw["meta"], raw.get("info") or {}, raw.get("fund") or {}
     prices, divs = [tuple(p) for p in raw["prices"]], [tuple(d) for d in raw["dividends"]]
@@ -191,6 +232,19 @@ def build(raw, today=None):
     sectors = sorted(({"label": SECTOR_JA.get(k, k), "pct": round(v * 100, 1)} for k, v in (fund.get("sectors") or {}).items()),
                      key=lambda x: -x["pct"])
     desc = (fund.get("description") or "").strip()
+    jpy = None
+    if fx:
+        ttm_jpy = sum(v * fx.at(ds) for ds, v in divs if today - timedelta(days=365) < _d(ds) <= _d(prices[-1][0]))
+        adj_jpy = [(ds, p * fx.at(ds)) for ds, p in adj]
+        by_year = {}
+        for ds, v in divs:
+            by_year[_d(ds).year] = by_year.get(_d(ds).year, 0) + v * fx.at(ds)
+        jpy = {
+            "ttm_dividend": round(ttm_jpy, 1) if ttm_jpy else None,
+            "price_history": [[ds, round(p * fx.at(ds), 1)] for ds, p in weekly],
+            "annual_dividends": [{"year": y, "dividend": round(by_year.get(y, 0), 1)} for y in annual][-10:],
+            "ret_1y": total_return(adj_jpy, today, 1), "ret_3y": total_return(adj_jpy, today, 3), "ret_5y": total_return(adj_jpy, today, 5),
+        }
     return {
         "symbol": raw["symbol"], "name": meta.get("name") or info.get("longName") or raw["symbol"], "name_en": info.get("longName") or info.get("shortName"),
         "group": meta.get("group"), "category": info.get("category"), "family": info.get("fundFamily"), "currency": info.get("currency") or "USD",
@@ -215,6 +269,7 @@ def build(raw, today=None):
         "annual_dividends": [{"year": y, "dividend": round(v, 3)} for y, v in annual.items()][-10:],
         "top_holdings": [{"symbol": h["symbol"], "name": h["name"], "pct": None if h["pct"] is None else round(h["pct"] * 100, 1)} for h in fund.get("top") or []],
         "sectors": sectors,
+        "jpy": jpy,
     }
 
 
@@ -251,6 +306,9 @@ def run(refresh: bool, today=None):
     cfg = config.load_etfs()
     etfs, groups = cfg["etfs"], cfg["groups"]
     cache = None if refresh else rawcache.load(config.ETF_RAW_PATH)
+    fx_rates = None
+    if cache is not None:
+        fx_rates = next((r["raw"]["fx"] for r in cache["records"] if r["tk"]["code"] == FX_CODE and r["raw"].get("fx")), None)
     if cache is not None:
         records, missing = reuse_raw(cache, etfs)
         failed, fetched_on, changed = [c for c in dict.fromkeys(cache["failed"]) if any(e["symbol"] == c for e in etfs)], cache["fetched_on"], False
@@ -269,11 +327,17 @@ def run(refresh: bool, today=None):
     if not records:
         print("ETF: no data fetched; keeping previous file")
         return False
+    if fx_rates is None:                       # 為替は、保存済みになければ取り直す(失敗しても、ETFの出力は続け、円の表示だけなくす)
+        fx_rates = fetch_fx_retry()
+        changed = changed or fx_rates is not None
     if changed:
-        rawcache.save(config.ETF_RAW_PATH, records, failed, fetched_on)
+        saved = records + ([{"tk": {"code": FX_CODE}, "raw": {"fx": fx_rates}}] if fx_rates else [])
+        rawcache.save(config.ETF_RAW_PATH, saved, failed, fetched_on)
+    fx = Fx(fx_rates) if fx_rates else None
     order = {e["symbol"]: i for i, e in enumerate(etfs)}
-    out = sorted((build(r["raw"], fetched_on) for r in records), key=lambda x: order.get(x["symbol"], 999))
-    config.write_etf_dataset(out, fetched_on, sample=False, failed=failed, groups=groups)
+    out = sorted((build(r["raw"], fetched_on, fx) for r in records), key=lambda x: order.get(x["symbol"], 999))
+    config.write_etf_dataset(out, fetched_on, sample=False, failed=failed, groups=groups,
+                             fx={"pair": "USDJPY", "date": fx.last[0], "rate": fx.last[1]} if fx else None)
     print(f"ETF ok {len(out)}, failed {failed}")
     return changed
 
@@ -316,8 +380,16 @@ def main(mock=False):
     """合成のサンプルデータを出力する。mock=True は更新ジョブの動作確認用(画面に「モック」の帯を出す)。"""
     today = date.today()
     cfg = config.load_etfs()
-    out = [build(gen(e["symbol"], e, today), today) for e in cfg["etfs"]]
-    config.write_etf_dataset(out, today, sample=True, failed=[], groups=cfg["groups"], mock=mock)
+    rnd, rate, rates, d = random.Random("fx"), 110.0, [], today - timedelta(days=11 * 365)
+    while d <= today:                       # 合成の為替(110円→150円あたりを、ゆるく往復)
+        if d.weekday() < 5:
+            rate = min(160.0, max(95.0, rate * math.exp(rnd.gauss(0.0002, 0.004))))
+            rates.append((d.isoformat(), round(rate, 3)))
+        d += timedelta(days=1)
+    fx = Fx(rates)
+    out = [build(gen(e["symbol"], e, today), today, fx) for e in cfg["etfs"]]
+    config.write_etf_dataset(out, today, sample=True, failed=[], groups=cfg["groups"], mock=mock,
+                             fx={"pair": "USDJPY", "date": fx.last[0], "rate": fx.last[1]})
     print("etf sample", len(out))
 
 
