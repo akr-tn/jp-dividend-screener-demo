@@ -137,14 +137,15 @@ table.simple td.n,table.simple th.n{white-space:nowrap}
   table.simple{font-size:13px}
   table.simple .name-line{align-items:flex-start;flex-wrap:wrap;gap:2px 4px}
   .name-text{max-width:none;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}
-  .sector-part{display:none}
+  table.simple td .sub.sector-part{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}   /* スマホでも、業種を、銘柄名の下に1行で出す(長いときは…で省略) */
+  .name-line:has(.c-badge + .c-badge) .name-text,.name-line:has(.q-badge + .c-badge) .name-text{-webkit-line-clamp:1}   /* バッジが2つ以上ある銘柄は、銘柄名を1行にして、行の高さを揃える */
   .col-fav{width:32px}
   table.simple .col-code{width:42px}
   table.simple .col-price,table.simple .col-yield{width:66px}
   table.simple .col-buy{width:90px}
   table.simple td .sub{white-space:normal;line-height:1.25}   /* 狭い列でも、買い時の値が切れないように、折り返す */
   table.simple td:last-child{white-space:normal}
-  tbody td{height:86px}
+  tbody td{height:92px}
   .tabs button{padding:8px 10px}
 }
 @media(max-width:380px){
