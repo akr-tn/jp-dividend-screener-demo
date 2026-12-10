@@ -33,15 +33,12 @@ describe("ウォッチタブの並べ替え", () => {
     expect(codes(sortWatch(rows, "pass", -1))).toEqual(["8058", "9432", "1332", "285A"]);
     expect(codes(sortWatch(rows, "pass", 1))).toEqual(["285A", "1332", "8058", "9432"]);
   });
-  it("利回り順(現在の利回り・目安利回り)。取れない銘柄は、昇順・降順のどちらでも最後", () => {
+  it("利回り順(現在の利回り)。取れない銘柄は、昇順・降順のどちらでも最後", () => {
     const P = mk("1111", "P", [], 3.2, 4.0), Q = mk("2222", "Q", [], 5.1, 3.5), N = mk("3333", "N", [], null, null), R = mk("4444", "R", [], 4.4, 5.0);
     const xs = [P, Q, N, R];
     expect(defaultWatchDir("yield")).toBe(-1);
-    expect(defaultWatchDir("guide")).toBe(-1);
     expect(codes(sortWatch(xs, "yield", -1))).toEqual(["2222", "4444", "1111", "3333"]);
     expect(codes(sortWatch(xs, "yield", 1))).toEqual(["1111", "4444", "2222", "3333"]);
-    expect(codes(sortWatch(xs, "guide", -1))).toEqual(["4444", "1111", "2222", "3333"]);
-    expect(codes(sortWatch(xs, "guide", 1))).toEqual(["2222", "1111", "4444", "3333"]);
   });
   it("元の配列を、書き換えない", () => {
     const before = codes(rows);
