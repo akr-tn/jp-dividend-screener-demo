@@ -1,0 +1,47 @@
+"""採点には使わない参考情報(予想PER・次の権利落ち日・配当の現金支払い・総還元性向・アナリスト目標など)。
+
+Yahoo の `info` と、年次のキャッシュフロー計算書から作る。取れなかった項目は None(画面では「-」)。
+古い取得済みデータ(これらの項目が無い)でも動くように、すべて .get で読む。
+"""
+
+MIN_ANALYSTS = 3     # 目標株価は、アナリストが3人以上のときだけ表示する(1〜2人の予想は偏りやすい)
+
+
+def _num(v):
+    return v if isinstance(v, (int, float)) and v == v else None
+
+
+def latest_cashflow(raw):
+    """最新の決算期のキャッシュフロー(営業CF・配当の支払額・自社株買い・設備投資)。無ければ None。"""
+    rows = [r for r in raw.get("cashflow") or [] if r.get("period_end")]
+    return max(rows, key=lambda r: r["period_end"]) if rows else None
+
+
+def build_extras(raw, today, px):
+    f = raw.get("fundamentals") or {}
+    cf = latest_cashflow(raw)
+    op_cf = div_paid = buyback = cover = total_return = None
+    if cf:
+        op_cf, div_paid, buyback = _num(cf.get("op_cf")), _num(cf.get("div_paid")), _num(cf.get("buyback"))
+        if op_cf is not None and div_paid and div_paid > 0:
+            cover = round(op_cf / div_paid, 2)
+        ni = next((_num(x.get("net_income")) for x in raw.get("financials") or []
+                   if x.get("period_end") == cf["period_end"]), None)
+        if ni and ni > 0 and div_paid is not None:
+            total_return = round((div_paid + (buyback or 0)) / ni * 100, 1)
+    n, target = _num(f.get("target_n")), _num(f.get("target_mean"))
+    if not n or n < MIN_ANALYSTS or not target:
+        target = None
+    iso = today.isoformat()
+    future = lambda d: d if d and d >= iso else None   # 過去の日付は「次の」ではないので出さない
+    return {
+        "fwd_per": _num(f.get("fwd_per")), "fwd_eps": _num(f.get("fwd_eps")),
+        "yield_avg5_yahoo": _num(f.get("yield5y_avg")),
+        "ex_div_date": future(f.get("ex_div_date")), "next_earnings": future(f.get("earnings_date")),
+        "inst_pct": _num(f.get("inst_pct")),
+        "target_mean": target, "target_n": int(n) if target else None,
+        "target_gap": round((target / px - 1) * 100, 1) if target and px else None,
+        "rec_key": f.get("rec_key") if target else None,
+        "cf_year": cf["period_end"][:4] if cf else None, "op_cf": op_cf, "div_paid": div_paid, "buyback": buyback,
+        "cash_div_cover": cover, "total_return": total_return,
+    }

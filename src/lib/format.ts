@@ -9,5 +9,8 @@ export const price = (v: number | null | undefined): string =>
 
 export const oku = (v: number | null | undefined): string => (v == null ? "-" : (v / 1e8).toFixed(2) + "億円");
 
+/** "2027-03-30" -> "2027/03/30" */
+export const ymd = (iso: string | null | undefined): string => (iso ? iso.replace(/-/g, "/") : "-");
+
 /** "2026-12-08" -> "12/08" */
 export const md = (iso: string | null | undefined): string => (iso ? iso.slice(5).replace("-", "/") : "-");

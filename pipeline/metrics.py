@@ -7,6 +7,7 @@ from bisect import bisect_right
 
 from .classify import resolve_size, style_for
 from .config import quality_criteria
+from .extras import build_extras
 from .scoring import buy_signal
 
 
@@ -454,6 +455,7 @@ def build(raw, today=None, quality=None):
                               m.get("market_cap"), raw.get("avg_turnover"), m.get("yield")),
         "policy": raw.get("policy", ""), "metrics": m,
         **profile_fields(raw.get("profile")),
+        "extras": build_extras(raw, today, px),
         "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],
         "yield_history": yh, "price_history": weekly,

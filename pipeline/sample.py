@@ -46,7 +46,11 @@ def gen(code, policy, today, name=None):
          "revenue_growth": round(rnd.uniform(-5, 12), 1), "earnings_growth": round(rnd.uniform(-15, 20), 1),
          "market_cap": int(rnd.uniform(2, 20) * 1e12),
          "debt_to_equity": round(rnd.uniform(10, 250), 1), "current_ratio": round(rnd.uniform(0.8, 2.5), 2),
-         "fcf": rnd.uniform(-0.1, 1.5) * 3e11, "shares": rnd.uniform(5e8, 4e9)}
+         "fcf": rnd.uniform(-0.1, 1.5) * 3e11, "shares": rnd.uniform(5e8, 4e9),
+         "fwd_per": round(rnd.uniform(7, 24), 1), "fwd_eps": round(prices[-1][1] / 13, 1),
+         "yield5y_avg": round(rnd.uniform(2, 5), 2), "ex_div_date": f"{today.year + 1}-03-30",
+         "earnings_date": f"{today.year + 1}-02-04", "inst_pct": round(rnd.uniform(15, 60), 1),
+         "target_mean": round(prices[-1][1] * rnd.uniform(0.9, 1.3), 1), "target_n": rnd.randint(1, 12), "rec_key": "buy"}
     rev = rnd.uniform(3, 15) * 1e12
     fin = []
     eps0, eps_g = rnd.uniform(150, 400), rnd.uniform(-0.06, 0.12)   # EPSは、年ごとに、ある程度なめらかに増減する
@@ -59,6 +63,9 @@ def gen(code, policy, today, name=None):
             "prices": prices, "dividends": divs, "fundamentals": f,
             "balance": [{"period_end": x["period_end"], "equity": 1e11 * rnd.uniform(0.8, 1.4) * (1 + 0.04 * i),
                          "shares": 1e8, "assets": 1e11 * rnd.uniform(1.6, 5.0)} for i, x in enumerate(fin)],
+            "cashflow": [{"period_end": x["period_end"], "op_cf": x["net_income"] * rnd.uniform(0.8, 2.2),
+                          "div_paid": x["net_income"] * rnd.uniform(0.2, 0.6), "buyback": x["net_income"] * rnd.uniform(0, 0.3),
+                          "capex": -x["net_income"] * 0.4} for x in fin],
             "avg_turnover": rnd.uniform(5e6, 5e9), "financials": fin,
             "profile": {"business": f"{name or NAMES.get(code, code)} is a synthetic sample company used only to check the screen. "
                                     "It operates several business segments, sells products and services in Japan and overseas, and pays a regular dividend.",

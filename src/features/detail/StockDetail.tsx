@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Stock } from "../../types";
-import { fmt, md, oku, price, yen } from "../../lib/format";
+import { fmt, md, oku, price, yen, ymd } from "../../lib/format";
 import { causeBadges, labelText } from "../../lib/wording";
 import type { RefLine } from "../../components/charts/LineChart";
 import BarChart from "../../components/charts/BarChart";
@@ -14,6 +14,34 @@ function Kpi({ label, children }: { label: string; children: ReactNode }) {
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return <div className="card"><h3>{title}</h3>{children}</div>;
+}
+
+const REC: Record<string, string> = { strong_buy: "強い買い", buy: "買い", hold: "中立", underperform: "やや売り", sell: "売り" };
+
+/** 採点には使わない参考情報。取れた項目だけを並べる。 */
+function Extras({ s }: { s: Stock }) {
+  const x = s.extras!;
+  const items: [string, string | null][] = [
+    ["次の権利落ち日", x.ex_div_date ? ymd(x.ex_div_date) : null],
+    ["次回の決算発表(予定)", x.next_earnings ? ymd(x.next_earnings) : null],
+    ["予想PER", x.fwd_per == null ? null : `${fmt(x.fwd_per, 1)}(実績 ${fmt(s.metrics.per, 1)})`],
+    ["予想EPS", x.fwd_eps == null ? null : price(x.fwd_eps)],
+    ["Yahooの5年平均利回り", x.yield_avg5_yahoo == null ? null : `${fmt(x.yield_avg5_yahoo, 2, "%")}(いま ${fmt(s.metrics.yield, 2, "%")})`],
+    [`営業CFの配当カバー(${x.cf_year ?? "-"}期)`, x.cash_div_cover == null ? null : fmt(x.cash_div_cover, 1, "倍")],
+    ["配当の現金支払い", x.div_paid == null ? null : yen(x.div_paid)],
+    ["自社株買い", x.buyback == null ? null : x.buyback > 0 ? yen(x.buyback) : "なし"],
+    ["総還元性向(配当+自社株買い)", x.total_return == null ? null : fmt(x.total_return, 0, "%")],
+    ["機関投資家の保有比率", x.inst_pct == null ? null : fmt(x.inst_pct, 0, "%")],
+    [`アナリスト目標株価(${x.target_n ?? "-"}人)`, x.target_mean == null ? null
+      : `${price(Math.round(x.target_mean))}(いまの株価より ${x.target_gap != null && x.target_gap >= 0 ? "+" : ""}${fmt(x.target_gap, 0, "%")}${x.rec_key && REC[x.rec_key] ? `・${REC[x.rec_key]}` : ""})`],
+  ];
+  if (items.every(([, v]) => v == null)) return null;
+  return (
+    <Card title="参考情報(総合スコアには使っていません)">
+      <div className="grid">{items.map(([l, v]) => <Kpi key={l} label={l}>{v ?? "-"}</Kpi>)}</div>
+      <p className="biz-note">Yahoo Financeの値です。予想・目標株価は、アナリストの予想で、当たる保証はありません。日付は変わることがあります。</p>
+    </Card>
+  );
 }
 
 export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack: () => void }) {
@@ -77,6 +105,8 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
           <div className="sub" style={{ marginTop: 6 }}>tickers.json で手動管理。最新はIR資料で確認してください。</div>
         </Card>
       </div>
+
+      {s.extras && <Extras s={s} />}
 
       {s.business && (
         <Card title="事業の概要(英語)">
