@@ -1,21 +1,30 @@
 import { useDataset } from "./hooks/useDataset";
+import { useEtfPrefs } from "./hooks/useEtfPrefs";
+import { useEtfs } from "./hooks/useEtfs";
 import { useFavorites } from "./hooks/useFavorites";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { useListPrefs } from "./hooks/useListPrefs";
 import { latestPriceDate } from "./lib/stocks";
 import StockList from "./features/list/StockList";
 import StockDetail from "./features/detail/StockDetail";
+import EtfDetail from "./features/etf/EtfDetail";
+
+/** ETFの詳細は、URLのハッシュを #etf:VYM の形にする(株の詳細は #8058)。株のコードとは、重ならない */
+const ETF_ROUTE = "etf:";
 
 export default function App() {
   const { data, error } = useDataset();
   const [code, go] = useHashRoute();
   const [favs, toggleFav] = useFavorites();
   const [prefs, setPrefs] = useListPrefs();   // 一覧の絞り込み・並び順。詳細から戻っても残す
-  const stock = data?.stocks.find((s) => s.code === code);
+  const [etfPrefs, setEtfPrefs] = useEtfPrefs();
+  const etfSymbol = code.startsWith(ETF_ROUTE) ? code.slice(ETF_ROUTE.length) : null;   // #etf:VYM はETFの詳細
+  const { etfs, etfError } = useEtfs(prefs.view === "etf" || etfSymbol !== null);       // ETFのタブか詳細を開くまで、読み込まない
+  const stock = etfSymbol === null ? data?.stocks.find((s) => s.code === code) : undefined;
   const priceDate = data ? latestPriceDate(data.stocks) : null;
 
   return (
-    <div className={"page " + (stock ? "detail" : "list")}>
+    <div className={"page " + (stock || etfSymbol !== null ? "detail" : "list")}>
       <header>
         <h1>JP Dividend Screener (Demo)</h1>
         <span id="meta">
@@ -33,9 +42,12 @@ export default function App() {
         </div>
       )}
       <main>
-        {data && (stock
-          ? <StockDetail stock={stock} onBack={() => go("")} />
-          : <StockList stocks={data.stocks} criteria={data.quality_criteria} priceDate={priceDate} prefs={prefs} onPrefs={setPrefs} favs={favs} onToggleFav={toggleFav} onOpen={go} />)}
+        {etfSymbol !== null
+          ? <EtfDetail etfs={etfs} error={etfError} symbol={etfSymbol} onBack={() => go("")} />
+          : data && (stock
+            ? <StockDetail stock={stock} onBack={() => go("")} />
+            : <StockList stocks={data.stocks} criteria={data.quality_criteria} priceDate={priceDate} prefs={prefs} onPrefs={setPrefs} favs={favs} onToggleFav={toggleFav} onOpen={go}
+                etfs={etfs} etfError={etfError} etfPrefs={etfPrefs} onEtfPrefs={setEtfPrefs} onOpenEtf={(sym) => go(ETF_ROUTE + sym)} />)}
       </main>
       <footer>
         データは Yahoo Finance(yfinance)由来で、遅延・誤りを含む場合があります。配当方針は手動管理です。総合スコアは機械的な目安で、過去の検証でも、割安度の指標が、その後の値上がりを示したわけではありません。投資助言ではなく、投資は自己責任で。

@@ -183,6 +183,9 @@ table.chk th.h{text-align:center;font-size:11px;white-space:pre-line;line-height
 table.chk th.pass,table.chk td.pass{text-align:center;white-space:nowrap}
 table.chk th.guide,table.chk td.guide{text-align:right;white-space:nowrap;min-width:84px}
 table.chk td.guide .sub{font-size:11px}
+table.chk th.ref,table.chk td.ref{text-align:right;white-space:nowrap;min-width:56px}
+table.chk th.ref{font-size:12px;cursor:default}
+table.chk .ref.first{border-left:1px solid var(--line)}
 table.chk th.code-cell,table.chk td.code-cell{position:sticky;left:0;z-index:2;background:var(--card);width:64px;min-width:64px;white-space:nowrap;color:var(--mut)}
 table.chk th.stock-cell,table.chk td.stock-cell{position:sticky;left:64px;z-index:2;background:var(--card);min-width:150px;box-shadow:1px 0 0 var(--line)}
 table.chk .sector-line{display:block;font-size:11px;line-height:1.3;margin-top:2px}
@@ -196,6 +199,23 @@ table.chk td.c.na{color:var(--mut)}
 table.chk tbody tr{cursor:pointer}
 table.chk tbody tr:hover td{background:rgba(0,0,0,.03)}
 .chk-note{padding:8px 12px;margin:0}
+/* 米国ETFの一覧 */
+table.etf{table-layout:auto;min-width:1120px;white-space:normal}
+table.etf th.code-cell,table.etf td.code-cell{position:sticky;left:0;z-index:2;background:inherit;width:72px;min-width:72px;white-space:nowrap;color:var(--fg);font-weight:600}
+table.etf th.stock-cell,table.etf td.stock-cell{position:sticky;left:72px;z-index:2;background:inherit;min-width:200px;box-shadow:1px 0 0 var(--line)}
+table.etf th.code-cell,table.etf th.stock-cell{background:var(--card)}
+table.etf .name-text{display:block;max-width:240px}
+table.etf .sector-line{display:block;font-size:11px;line-height:1.3;margin-top:2px}
+table.etf td .sub{font-size:11px}
+table.etf td.n{white-space:nowrap}
+table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(一覧の表は、行の高さをそろえている) */
+.neg{color:var(--bad)}
+.etf-sample{background:#fef3c7;color:#78350f;padding:8px 12px;border-radius:8px;font-size:13px;margin:0 0 10px}
+@media (max-width:700px){
+  table.etf th.code-cell,table.etf td.code-cell{position:static;width:60px;min-width:60px;padding-left:8px;padding-right:4px}   /* 狭い画面では、コードは横に流し、名称だけを左に固定する */
+  table.etf th.stock-cell,table.etf td.stock-cell{left:0;min-width:150px}
+  table.etf .name-text{max-width:150px}
+}
 @media (max-width:700px){
   table.chk th.code-cell,table.chk td.code-cell{position:static;width:52px;min-width:52px;padding-left:8px;padding-right:4px}   /* 狭い画面では、コードは横に流れ、銘柄だけを左に固定する */
   table.chk th.stock-cell,table.chk td.stock-cell{left:0;min-width:120px;max-width:130px;white-space:normal}

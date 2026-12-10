@@ -1,8 +1,8 @@
 import type { AnnualDividend } from "../../types";
 import { H, PAD as P, W } from "./layout";
 
-/** 年間配当。前年より減った年は赤で表示する。 */
-export default function BarChart({ rows }: { rows: AnnualDividend[] }) {
+/** 年間配当。前年より減った年は赤で表示する。digits は、金額の小数の桁数 */
+export default function BarChart({ rows, digits = 1 }: { rows: AnnualDividend[]; digits?: number }) {
   if (!rows.length) return <span className="sub">データなし</span>;
   const top = 14, hi = Math.max(...rows.map((r) => r.dividend)) * 1.1;
   const bw = (W - P.l - P.r) / rows.length;
@@ -15,7 +15,7 @@ export default function BarChart({ rows }: { rows: AnnualDividend[] }) {
         return (
           <g key={r.year}>
             <rect x={x + 3} y={H - P.b - h} width={bw - 6} height={h} fill={fill} rx={2} />
-            <text x={x + bw / 2} y={H - P.b - h - 3} textAnchor="middle">{r.dividend.toFixed(1)}</text>
+            <text x={x + bw / 2} y={H - P.b - h - 3} textAnchor="middle">{r.dividend.toFixed(digits)}</text>
             <text x={x + bw / 2} y={H - 5} textAnchor="middle">{r.year}</text>
           </g>
         );

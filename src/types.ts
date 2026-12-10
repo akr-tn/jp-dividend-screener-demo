@@ -219,3 +219,39 @@ export interface Dataset {
   quality_criteria: QualityCriteria;
   stocks: Stock[];
 }
+
+/** 米国ETF(public/data/etfs.json)。株とは別のデータ。決算がないので、総合スコアや優良の判定はない */
+export interface EtfMetrics {
+  price: number; price_date: string;
+  /** 直近12か月の分配金の合計(ドル)と、それを株価で割った利回り(%) */
+  ttm_dividend: number | null; yield: number | null;
+  /** Yahooが出している利回り(%)。参考 */
+  yield_yahoo: number | null;
+  yield_avg: number | null; yield_years: number | null; yield_dev: number | null;
+  /** 目安利回り(過去10年の月末利回りの上位25%ライン)・目安株価・目安まで下がる必要のある率(%。0以下なら目安以上) */
+  buy_yield: number | null; buy_price: number | null; to_buy_pct: number | null;
+  /** 分配金(暦年の合計)の年平均成長率(%) */
+  div_cagr_3y: number | null; div_cagr_5y: number | null; div_chg_last: number | null;
+  increase_years: number; nocut_years: number; payments_12m: number;
+  /** 配当込みの株価でみたリターン(%)。1年は騰落率、3年・5年は年率 */
+  ret_1y: number | null; ret_3y: number | null; ret_5y: number | null; price_ret_1y: number | null;
+  volatility: number | null; drawdown_3y: number | null; max_drawdown_5y: number | null; price_pos: number | null;
+  /** 経費率(%) */
+  expense_ratio: number | null;
+  aum: number | null; nav: number | null; avg_turnover: number | null; beta: number | null;
+  stock_pct: number | null; turnover_ratio: number | null;
+}
+export interface EtfHolding { symbol: string; name: string; pct: number | null }
+export interface EtfSector { label: string; pct: number }
+export interface Etf {
+  symbol: string; name: string; name_en: string | null; group: string; category: string | null; family: string | null;
+  currency: string; inception: string | null; history_start: string; history_years: number;
+  description: string | null;
+  metrics: EtfMetrics;
+  yield_history: Point[]; price_history: Point[]; annual_dividends: AnnualDividend[];
+  top_holdings: EtfHolding[]; sectors: EtfSector[];
+}
+export interface EtfGroup { name: string; note: string }
+export interface EtfDataset {
+  generated: string; sample: boolean; mock: boolean; failed: string[]; groups: EtfGroup[]; etfs: Etf[];
+}
