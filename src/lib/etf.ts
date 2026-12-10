@@ -64,6 +64,9 @@ const isEtfSortKey = (k: unknown): k is EtfSortKey => typeof k === "string" && k
 /** 初めて押したときの並び順。コード・名称・経費率(低いほど良い)は昇順、それ以外は大きい順 */
 export const defaultEtfDir = (k: EtfSortKey): EtfSortDir => (k === "symbol" || k === "name" || k === "expense" ? 1 : -1);
 
+/** 分配金を出さないETF(金の現物など)か。利回り・目安・分配の成長は出せない */
+export const noDividends = (e: Etf): boolean => e.annual_dividends.length === 0 && e.metrics.payments_12m === 0;
+
 /** 現在の利回りが、目安利回り以上か(目安がなければ false) */
 export const etfInZone = (e: Etf): boolean => (e.metrics.to_buy_pct ?? 1) <= 0;
 
