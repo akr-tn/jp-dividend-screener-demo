@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import type { ChecklistItem, Stock } from "../../types";
+import { fmt } from "../../lib/format";
+import { inBuyZone } from "../../lib/stocks";
 
 /** ウォッチ銘柄の分析用チェックリスト(10項目)。総合スコアとは別で、採点には使わない。 */
 const GROUPS: { title: string; span: number }[] = [
@@ -30,14 +32,16 @@ export default function ChecklistTable({ rows, onOpen }: Props) {
       <table className="chk">
         <thead>
           <tr className="grp">
-            <th colSpan={2}></th>
+            <th colSpan={4}></th>
             {GROUPS.map((g) => <th key={g.title} colSpan={g.span} className="g">{g.title}</th>)}
           </tr>
           <tr>
+            <th className="code-cell">コード</th>
             <th className="stock-cell">銘柄</th>
             <th className="pass" onClick={() => setDir(dir === 1 ? -1 : 1)} title="○の数(判定できない項目は、数えません)。押すと、並びが逆になります">
               ○の数{dir === -1 ? " ▼" : " ▲"}
             </th>
+            <th className="n guide" title="過去10年の月末利回りの上位25%ライン(第3四分位数)。「すべて」タブの目安利回りと同じです。現在の利回りがこれ以上なら、緑で表示します">目安利回り</th>
             {HEADS.map((h, i) => <th key={i} className="h">{h}</th>)}
           </tr>
         </thead>
@@ -46,9 +50,14 @@ export default function ChecklistTable({ rows, onOpen }: Props) {
             const n = passCount(s), known = (s.checklist ?? []).filter((c) => c.ok !== null).length;
             return (
               <tr key={s.code} onClick={() => onOpen(s.code)}>
-                <td className="stock-cell"><span className="name-text">{s.name}</span><span className="sub"> {s.code}{s.sector ? ` ${s.sector}` : ""}</span></td>
+                <td className="code-cell">{s.code}</td>
+                <td className="stock-cell"><span className="name-text">{s.name}</span>{s.sector && <span className="sub sector-line">{s.sector}</span>}</td>
                 <td className="pass" title={s.checklist ? `判定できた項目 ${known}件のうち ${n}件を満たす` : undefined}>
                   {s.checklist ? <><b>{n}</b><span className="sub"> / 10</span></> : "-"}
+                </td>
+                <td className={`n guide${inBuyZone(s) ? " in-zone" : ""}`}>
+                  <b>{fmt(s.metrics.buy_yield, 2, "%")}</b>
+                  <div className="sub">現在 {fmt(s.metrics.yield, 2, "%")}</div>
                 </td>
                 {Array.from({ length: 10 }, (_, i) => {
                   const c = s.checklist?.[i];
