@@ -21,7 +21,7 @@ STYLES = {"9433": "ディフェンシブ", "9434": "ディフェンシブ", "943
 
 
 def gen(code, policy, today, name=None):
-    rnd = random.Random(int(code))
+    rnd = random.Random(int(code) if code.isdigit() else code)   # 285A のような英字入りのコードもある
     px, start = rnd.uniform(1200, 4500), today - timedelta(days=11 * 365)
     prices, d, p = [], start, px
     while d <= today:
