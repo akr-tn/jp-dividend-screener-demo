@@ -78,6 +78,19 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
         </Card>
       </div>
 
+      {s.business && (
+        <Card title="事業の概要(英語)">
+          <p className="biz-ind">
+            {s.sector && <span>{s.sector}</span>}
+            {s.industry_en && <span lang="en" translate="yes">{s.industry_en}</span>}
+            {s.employees != null && <span>従業員 {s.employees.toLocaleString("ja-JP")}人</span>}
+            {s.website && /^https?:\/\//.test(s.website) && <a href={s.website} target="_blank" rel="noopener noreferrer">公式サイト</a>}
+          </p>
+          <p className="biz" lang="en" translate="yes">{s.business}</p>
+          <p className="biz-note">Yahoo Financeの英文の説明です(日本語の説明は取得できません)。日本語で読むには、ブラウザの翻訳機能が使えます。</p>
+        </Card>
+      )}
+
       <div className="two">
         <Card title={`配当利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}><LineChart points={s.yield_history} lines={yieldLines} unit="%" /></Card>
         <Card title={`1株当たり年間配当(${m.fy_month === 12 ? "暦年" : `${m.fy_month}月期`})`}><BarChart rows={s.annual_dividends} /></Card>

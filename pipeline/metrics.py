@@ -366,6 +366,16 @@ def is_quality(nocut, inc, warnings, cfg=None, payout=None, roe=None, market_cap
             and (turnover is None or turnover >= c["min_turnover_man"] * 1e4))
 
 
+def profile_fields(p):
+    """事業の説明(英語)・英語の業種名・サイト・従業員数。古い取得済みデータには無いので、無ければ None。"""
+    p = p or {}
+    biz = (p.get("business") or "").strip() or None
+    emp = p.get("employees")
+    return {"business": biz, "industry_en": (p.get("industry") or "").strip() or None,
+            "website": (p.get("website") or "").strip() or None,
+            "employees": int(emp) if isinstance(emp, (int, float)) and emp > 0 else None}
+
+
 def build(raw, today=None, quality=None):
     """raw -> 画面用データ。quality は優良銘柄の基準(screening.json の quality 節)。"""
     today = today or date.today()
@@ -443,6 +453,7 @@ def build(raw, today=None, quality=None):
         "quality": is_quality(nocut, inc, signal["warnings"], quality, m.get("payout"), m.get("roe"),
                               m.get("market_cap"), raw.get("avg_turnover"), m.get("yield")),
         "policy": raw.get("policy", ""), "metrics": m,
+        **profile_fields(raw.get("profile")),
         "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],
         "yield_history": yh, "price_history": weekly,

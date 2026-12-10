@@ -59,7 +59,10 @@ def gen(code, policy, today, name=None):
             "prices": prices, "dividends": divs, "fundamentals": f,
             "balance": [{"period_end": x["period_end"], "equity": 1e11 * rnd.uniform(0.8, 1.4) * (1 + 0.04 * i),
                          "shares": 1e8, "assets": 1e11 * rnd.uniform(1.6, 5.0)} for i, x in enumerate(fin)],
-            "avg_turnover": rnd.uniform(5e6, 5e9), "financials": fin}
+            "avg_turnover": rnd.uniform(5e6, 5e9), "financials": fin,
+            "profile": {"business": f"{name or NAMES.get(code, code)} is a synthetic sample company used only to check the screen. "
+                                    "It operates several business segments, sells products and services in Japan and overseas, and pays a regular dividend.",
+                        "industry": "Sample Industry", "website": "https://example.com", "employees": rnd.randint(500, 80000)}}
 
 
 def main(mock=False):

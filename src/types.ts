@@ -154,6 +154,12 @@ export interface Stock {
   /** 優良銘柄か(非減配・連続増配が基準以上で、買い時スコアの警告がない)。基準は Dataset.quality_criteria */
   quality: boolean;
   policy: string;
+  /** 事業の説明(英語。Yahooは日本語を返さない)。古いデータには無い */
+  business?: string | null;
+  /** 英語の業種名(例: Telecom Services)。日本語の業種は sector */
+  industry_en?: string | null;
+  website?: string | null;
+  employees?: number | null;
   metrics: Metrics;
   signal: Signal;
   annual_dividends: AnnualDividend[];
