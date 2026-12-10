@@ -39,7 +39,7 @@ export default function ChecklistTable({ rows, onOpen }: Props) {
             <th className="pass" onClick={() => onSort("pass")} title="○の数(判定できない項目は、数えません)。押すと、並びが逆になります">
               ○の数{arrow("pass")}
             </th>
-            <th className="n guide" title="過去10年の月末利回りの上位25%ライン(第3四分位数)。「すべて」タブの目安利回りと同じです。現在の利回りがこれ以上なら、緑で表示します">目安利回り</th>
+            <th className="n guide" onClick={() => onSort("yield")} title="押すと、現在の利回りの高い順に並びます(もう一度押すと、逆順)。下段の「目安」は、過去10年の月末利回りの上位25%ライン(第3四分位数)で、「すべて」タブの目安利回りと同じです。現在の利回りが目安以上なら、緑で表示します">利回り{arrow("yield")}</th>
             {HEADS.map((h, i) => <th key={i} className="h">{h}</th>)}
           </tr>
         </thead>
@@ -54,8 +54,8 @@ export default function ChecklistTable({ rows, onOpen }: Props) {
                   {s.checklist ? <><b>{n}</b><span className="sub"> / 10</span></> : "-"}
                 </td>
                 <td className={`n guide${inBuyZone(s) ? " in-zone" : ""}`}>
-                  <b>{fmt(s.metrics.buy_yield, 2, "%")}</b>
-                  <div className="sub">現在 {fmt(s.metrics.yield, 2, "%")}</div>
+                  <b>{fmt(s.metrics.yield, 2, "%")}</b>
+                  <div className="sub">目安 {fmt(s.metrics.buy_yield, 2, "%")}</div>
                 </td>
                 {Array.from({ length: 10 }, (_, i) => {
                   const c = s.checklist?.[i];
