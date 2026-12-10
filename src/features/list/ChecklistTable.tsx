@@ -1,0 +1,73 @@
+import { useMemo, useState } from "react";
+import type { ChecklistItem, Stock } from "../../types";
+
+/** ウォッチ銘柄の分析用チェックリスト(10項目)。総合スコアとは別で、採点には使わない。 */
+const GROUPS: { title: string; span: number }[] = [
+  { title: "株価・配当(4)", span: 4 },
+  { title: "収益性・成長性(3)", span: 3 },
+  { title: "財務健全性(3)", span: 3 },
+];
+const HEADS = ["利回り\n3.75%以上", "PBR\n0.5〜1.5倍", "配当方針・\n減配なし", "配当の\n継続力", "売上高\n上昇", "営業利益率\n10%以上", "EPS・BPS\n上昇", "自己資本比率\n50%以上", "流動比率\n200%以上", "現金等の割合\n高く上昇"];
+
+export const passCount = (s: Stock): number => (s.checklist ?? []).filter((c) => c.ok === true).length;
+
+const mark = (c: ChecklistItem) => (c.ok === true ? "○" : c.ok === false ? "×" : "-");
+
+interface Props {
+  rows: Stock[];
+  onOpen: (code: string) => void;
+}
+
+export default function ChecklistTable({ rows, onOpen }: Props) {
+  const [dir, setDir] = useState<1 | -1>(-1);   // -1=合格数の多い順
+  const sorted = useMemo(
+    () => [...rows].sort((a, b) => (passCount(b) - passCount(a)) * -dir || (b.metrics.yield ?? 0) - (a.metrics.yield ?? 0)),
+    [rows, dir],
+  );
+  const hasData = rows.some((s) => s.checklist);
+  return (
+    <div className="table-wrap">
+      <table className="chk">
+        <thead>
+          <tr className="grp">
+            <th colSpan={2}></th>
+            {GROUPS.map((g) => <th key={g.title} colSpan={g.span} className="g">{g.title}</th>)}
+          </tr>
+          <tr>
+            <th className="stock-cell">銘柄</th>
+            <th className="pass" onClick={() => setDir(dir === 1 ? -1 : 1)} title="○の数(判定できない項目は、数えません)。押すと、並びが逆になります">
+              ○の数{dir === -1 ? " ▼" : " ▲"}
+            </th>
+            {HEADS.map((h, i) => <th key={i} className="h">{h}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {sorted.map((s) => {
+            const n = passCount(s), known = (s.checklist ?? []).filter((c) => c.ok !== null).length;
+            return (
+              <tr key={s.code} onClick={() => onOpen(s.code)}>
+                <td className="stock-cell"><span className="name-text">{s.name}</span><span className="sub"> {s.code}{s.sector ? ` ${s.sector}` : ""}</span></td>
+                <td className="pass" title={s.checklist ? `判定できた項目 ${known}件のうち ${n}件を満たす` : undefined}>
+                  {s.checklist ? <><b>{n}</b><span className="sub"> / 10</span></> : "-"}
+                </td>
+                {Array.from({ length: 10 }, (_, i) => {
+                  const c = s.checklist?.[i];
+                  if (!c) return <td key={i} className="c na">-</td>;
+                  const cls = c.ok === true ? "ok" : c.ok === false ? "ng" : "na";
+                  return (
+                    <td key={i} className={`c ${cls}`} title={`${c.label}\n${c.value}${c.note ? `\n${c.note}` : ""}`}>
+                      <span className="mk">{mark(c)}</span><span className="v">{c.value}</span>
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {rows.length === 0 && <p className="empty">該当する銘柄がありません</p>}
+      {rows.length > 0 && !hasData && <p className="empty">チェックリストは、取得データの更新後に表示されます</p>}
+      <p className="sub chk-note">利回りは税引前。10項目のうち、○=満たす、×=満たさない、-=判定できない(データなし・金融業は対象外・配当方針のメモなし)。総合スコアには使いません。</p>
+    </div>
+  );
+}

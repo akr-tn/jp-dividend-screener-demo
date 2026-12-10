@@ -5,6 +5,8 @@ import { defaultFilters, type Filters } from "./stocks";
 export interface ListPrefs {
   /** simple=かんたん(横にスクロールしない)、full=くわしく(すべての列。銘柄を左に固定) */
   layout: "simple" | "full";
+  /** all=すべて、watch=ウォッチ銘柄(分析用のチェックリスト) */
+  view: "all" | "watch";
   filters: Filters;
   sortKey: SortKey;
   sortDir: SortDir;
@@ -22,6 +24,7 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
   const f = (typeof r.filters === "object" && r.filters !== null ? r.filters : {}) as Record<string, unknown>;
   const d = defaultFilters;
   return {
+    view: r.view === "watch" ? "watch" : "all",
     layout: r.layout === "full" || r.layout === "legacy" ? "full" : "simple",   // legacy は、以前あった「従来」表示(くわしくに統合した)
     filters: {
       query: typeof f.query === "string" ? f.query : d.query,
@@ -31,7 +34,6 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
       onlyBuy: bool(f.onlyBuy, d.onlyBuy),
       onlyFav: bool(f.onlyFav, d.onlyFav),
       onlyQuality: bool(f.onlyQuality, false) || r.view === "quality",   // 以前は「優良銘柄」のタブ(view)だった。タブをなくして、絞り込みの「優良のみ」にした
-      onlyWatch: bool(f.onlyWatch, d.onlyWatch),
       size: f.size === "大型" || f.size === "中型" || f.size === "小型" ? f.size : "",
       cause: f.cause === "increase" || f.cause === "drop" ? f.cause : "",
       style: f.style === "ディフェンシブ" || f.style === "景気敏感" || f.style === "中間" ? f.style : "",

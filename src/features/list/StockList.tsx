@@ -4,6 +4,7 @@ import type { ListPrefs } from "../../lib/prefs";
 import { defaultDir, filterStocks, sortStocks, type SortKey } from "../../lib/stocks";
 import FilterBar from "./FilterBar";
 import StockTable from "./StockTable";
+import ChecklistTable from "./ChecklistTable";
 import type { Layout } from "./columns";
 
 interface Props {
@@ -21,14 +22,16 @@ interface Props {
 }
 
 export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs, favs, onToggleFav, onOpen }: Props) {
-  const { layout, filters, sortKey, sortDir } = prefs;
+  const { layout, filters, sortKey, sortDir, view } = prefs;
+  const watching = view === "watch";
 
   const rows = useMemo(
-    () => sortStocks(filterStocks(stocks, filters, favs), sortKey, sortDir, favs),
-    [stocks, filters, favs, sortKey, sortDir],
+    () => sortStocks(filterStocks(watching ? stocks.filter((s) => s.watch) : stocks, filters, favs), sortKey, sortDir, favs),
+    [stocks, watching, filters, favs, sortKey, sortDir],
   );
   const qualityCount = useMemo(() => stocks.filter((s) => s.quality).length, [stocks]);
   const watchCount = useMemo(() => stocks.filter((s) => s.watch).length, [stocks]);
+  const total = watching ? watchCount : stocks.length;
 
   const onSort = (k: SortKey) => {
     if (k === sortKey) onPrefs({ ...prefs, sortDir: sortDir === 1 ? -1 : 1 });
@@ -39,26 +42,34 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
   return (
     <section>
       <div className="tabs list-head">
-        <span className="list-count">{rows.length === stocks.length ? `${stocks.length}銘柄` : `${rows.length} / ${stocks.length}銘柄`}</span>
-        <div className="layout-toggle" role="group" aria-label="表示の切り替え">
+        <button className={!watching ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "all" })}>すべて</button>
+        <button className={watching ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "watch" })}
+          title="tickers.json に載せている、いつも取得する銘柄。分析用のチェックリストで見る">ウォッチ{watchCount > 0 ? `(${watchCount})` : ""}</button>
+        <span className="list-count">{rows.length === total ? `${total}銘柄` : `${rows.length} / ${total}銘柄`}</span>
+        {!watching && <div className="layout-toggle" role="group" aria-label="表示の切り替え">
           <button className={layout === "simple" ? "on" : ""} aria-pressed={layout === "simple"} onClick={() => switchLayout("simple")}
             title="コード・銘柄・株価・利回り・総合判定を、ひと目で(スマホでも、横にスクロールしません)">かんたん</button>
           <button className={layout === "full" ? "on" : ""} aria-pressed={layout === "full"} onClick={() => switchLayout("full")}
             title="すべての指標を並べて見る(横にスクロールしても、銘柄は左に固定)">くわしく</button>
-        </div>
+        </div>}
       </div>
-      <FilterBar filters={filters} onChange={(f) => onPrefs({ ...prefs, filters: f })} qualityCount={qualityCount} watchCount={watchCount} />
+      <FilterBar filters={filters} onChange={(f) => onPrefs({ ...prefs, filters: f })} qualityCount={qualityCount} />
       {/* 優良の基準は、いつも同じ場所に置く(「優良のみ」を押しても、表の位置がずれないように) */}
-      <details className="q-note">
+      {!watching && <details className="q-note">
         <summary>優良銘柄の基準</summary>
         <p className="sub tab-note">
           優良: 非減配{criteria.min_nocut_years}年以上{criteria.min_increase_years > 0 ? `・連続増配${criteria.min_increase_years}年以上` : "(配当が同額の年は、減配に数えません。連続増配は問いません)"}(決算期ごとに数えます)で、利回り{criteria.min_yield}%以上・配当性向{criteria.max_payout}%以下・ROE{criteria.min_roe}%以上・時価総額{criteria.min_market_cap_oku}億円以上・1日の売買代金{criteria.min_turnover_man}万円以上(取れない場合は除きません)、
           かつ総合スコアの警告(直近の決算期の純利益がマイナス〈赤字〉、直近3年以内の減配など)がない銘柄です。
           機械的な目安で、将来の増配を保証するものではありません。
         </p>
-      </details>
-      {layout === "full" && <p className="sub scroll-hint">← 横にスクロールすると、続きの列が見えます(銘柄は左に固定)</p>}
-      <StockTable rows={rows} layout={layout} priceDate={priceDate} favs={favs} onSort={onSort} onToggleFav={onToggleFav} onOpen={onOpen} />
+      </details>}
+      {watching ? <>
+        <p className="sub scroll-hint">← 横にスクロールすると、続きの項目が見えます。銘柄を押すと、詳細を開きます。</p>
+        <ChecklistTable rows={rows} onOpen={onOpen} />
+      </> : <>
+        {layout === "full" && <p className="sub scroll-hint">← 横にスクロールすると、続きの列が見えます(銘柄は左に固定)</p>}
+        <StockTable rows={rows} layout={layout} priceDate={priceDate} favs={favs} onSort={onSort} onToggleFav={onToggleFav} onOpen={onOpen} />
+      </>}
     </section>
   );
 }
