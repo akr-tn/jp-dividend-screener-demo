@@ -16,5 +16,6 @@ jobs:
       - run: python -m pipeline.etf
       - name: 結果の要約
         run: python scripts_tmp/etf_summary.py
-      - uses: actions/upload-artifact@v4
-        with: {name: etfs-json, path: public/data/etfs.json}
+      - name: JSON を、ログに出す(gzip + base64。画面の確認用)
+        run: gzip -9 -c public/data/etfs.json | base64 -w 200 | sed 's/^/ETFB64 /'
+
