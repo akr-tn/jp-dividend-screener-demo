@@ -7,6 +7,7 @@ from bisect import bisect_right
 
 from .classify import resolve_size, style_for
 from .config import quality_criteria
+from .checklist import build_checklist
 from .extras import build_extras
 from .scoring import buy_signal
 
@@ -457,6 +458,7 @@ def build(raw, today=None, quality=None):
         "watch": bool(raw.get("watch")),
         **profile_fields(raw.get("profile")),
         "extras": build_extras(raw, today, px),
+        "checklist": build_checklist(raw, m),
         "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],
         "yield_history": yh, "price_history": weekly,

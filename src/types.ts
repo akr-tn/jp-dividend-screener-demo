@@ -155,6 +155,8 @@ export interface Stock {
   quality: boolean;
   /** tickers.json に載せたウォッチ銘柄か。古いデータには無い */
   watch?: boolean;
+  /** ウォッチ銘柄の分析用チェックリスト(10項目)。採点には使わない。古いデータには無い */
+  checklist?: ChecklistItem[];
   policy: string;
   /** 事業の説明(英語。Yahooは日本語を返さない)。古いデータには無い */
   business?: string | null;
@@ -171,6 +173,16 @@ export interface Stock {
   price_history: Point[];
   financials: Financial[];
   updated: string;
+}
+
+export interface ChecklistItem {
+  n: number;
+  label: string;
+  /** true=満たす / false=満たさない / null=判定できない(データなし・対象外) */
+  ok: boolean | null;
+  /** 画面に出す値(例: "4.12%") */
+  value: string;
+  note: string;
 }
 
 export interface Extras {

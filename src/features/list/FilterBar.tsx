@@ -10,11 +10,9 @@ interface Props {
   onChange: (next: Filters) => void;
   /** 優良銘柄の数(「優良のみ」の横に出す) */
   qualityCount?: number;
-  /** ウォッチ銘柄の数(「ウォッチ銘柄のみ」の横に出す) */
-  watchCount?: number;
 }
 
-export default function FilterBar({ filters: f, onChange, qualityCount, watchCount }: Props) {
+export default function FilterBar({ filters: f, onChange, qualityCount }: Props) {
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => onChange({ ...f, [k]: v });
   // 狭い画面では、よく使う条件だけを出し、残りは「もっと絞り込む」にたたむ(表を、すぐ見えるようにするため)
   const [open, setOpen] = useState(() => typeof window === "undefined" || !window.matchMedia("(max-width: 700px)").matches);
@@ -30,7 +28,6 @@ export default function FilterBar({ filters: f, onChange, qualityCount, watchCou
         title="増配: 直近の決算期に配当が10%以上増えた / 株価の下落: 1年で25%以上、または3年の高値から40%以上下がった">
         <option value="">すべて</option><option value="increase">増配</option><option value="drop">株価の下落</option>
       </select></label>
-      <label title="tickers.json に載せている、いつも取得する銘柄"><input type="checkbox" checked={f.onlyWatch} onChange={(e) => set("onlyWatch", e.target.checked)} /> ウォッチ銘柄のみ{watchCount !== undefined && watchCount > 0 && <span className="cnt">({watchCount})</span>}</label>
       <label><input type="checkbox" checked={f.onlyFav} onChange={(e) => set("onlyFav", e.target.checked)} /> ★お気に入りのみ</label>
       <button type="button" className="more-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "▲ 閉じる" : `▼ もっと絞り込む${active > 0 ? `(${active})` : ""}`}

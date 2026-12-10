@@ -2,20 +2,19 @@ import { describe, expect, it } from "vitest";
 import { normalizePrefs, type ListPrefs } from "./prefs";
 import { defaultFilters, type SortKey } from "./stocks";
 
-const fallback: ListPrefs = { layout: "simple", filters: defaultFilters, sortKey: "score", sortDir: -1 };
+const fallback: ListPrefs = { view: "all", layout: "simple", filters: defaultFilters, sortKey: "score", sortDir: -1 };
 const isKey = (k: string): k is SortKey => ["score", "yield", "inc"].includes(k);
 
 describe("normalizePrefs", () => {
   it("keeps valid saved values", () => {
     const saved = {
       sortKey: "yield", sortDir: 1,
-      filters: { query: "ト", minYield: 3.5, minNocut: 10, minCap: 300, onlyBuy: true, onlyFav: false, onlyQuality: true, onlyWatch: true, size: "大型", style: "景気敏感" },
+      filters: { query: "ト", minYield: 3.5, minNocut: 10, minCap: 300, onlyBuy: true, onlyFav: false, onlyQuality: true, size: "大型", style: "景気敏感" },
     };
     const p = normalizePrefs(saved, fallback, isKey);
     expect(p).toMatchObject({ sortKey: "yield", sortDir: 1 });
     expect(p.filters).toMatchObject({ query: "ト", minYield: 3.5, minNocut: 10, minCap: 300, onlyBuy: true, size: "大型", style: "景気敏感" });
     expect(p.filters.onlyQuality).toBe(true);           // 「優良のみ」も、残す
-    expect(p.filters.onlyWatch).toBe(true);             // 「ウォッチ銘柄のみ」も、残す
   });
 
   it("falls back for anything that is not a usable value", () => {

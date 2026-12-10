@@ -175,3 +175,20 @@ table.simple td.n,table.simple th.n{white-space:nowrap}
 .biz-ind{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 8px;font-size:13px;color:var(--muted)}
 .biz{margin:0 0 8px;font-size:14px;line-height:1.7}
 .biz-note{margin:0;font-size:12px;color:var(--muted)}
+
+/* ウォッチ銘柄の、分析用チェックリスト */
+table.chk{table-layout:auto;min-width:1180px;white-space:normal}
+table.chk th.g{text-align:center;font-size:12px;color:var(--mut);border-bottom:1px solid var(--line);background:var(--card)}
+table.chk th.h{text-align:center;font-size:11px;white-space:pre-line;line-height:1.3;cursor:default;min-width:84px}
+table.chk th.pass,table.chk td.pass{text-align:center;white-space:nowrap}
+table.chk th.stock-cell,table.chk td.stock-cell{position:sticky;left:0;z-index:2;background:var(--card);min-width:170px;box-shadow:1px 0 0 var(--line)}
+table.chk td.c{text-align:center;padding:6px 6px;font-size:12px;line-height:1.3;cursor:pointer}
+table.chk td.c .mk{display:block;font-size:16px;font-weight:700}
+table.chk td.c .v{display:block;color:var(--mut);font-size:11px}
+table.chk td.c.ok{background:rgba(22,163,74,.10)}
+table.chk td.c.ok .mk{color:var(--good)}
+table.chk td.c.ng .mk{color:#dc2626}
+table.chk td.c.na{color:var(--mut)}
+table.chk tbody tr{cursor:pointer}
+table.chk tbody tr:hover td{background:rgba(0,0,0,.03)}
+.chk-note{padding:8px 12px;margin:0}

@@ -55,7 +55,13 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
             balance.append({"period_end": col.strftime("%Y-%m-%d"),
                             "equity": pick(col, ("Stockholders Equity", "Common Stock Equity")),
                             "shares": pick(col, ("Ordinary Shares Number", "Share Issued")),
-                            "assets": pick(col, ("Total Assets",))})   # 自己資本比率(=自己資本÷総資産)の計算用
+                            "assets": pick(col, ("Total Assets",)),   # 自己資本比率(=自己資本÷総資産)の計算用
+                            # ウォッチ銘柄のチェックリスト用(配当の継続力・現金等の割合)
+                            "retained": pick(col, ("Retained Earnings",)),
+                            "cash": pick(col, ("Cash Cash Equivalents And Short Term Investments", "Cash And Cash Equivalents")),
+                            "cur_assets": pick(col, ("Current Assets",)),
+                            "liabilities": pick(col, ("Total Liabilities Net Minority Interest",)),
+                            "invest": pick(col, ("Investmentin Financial Assets", "Available For Sale Securities", "Long Term Equity Investment"))})
         balance.sort(key=lambda r: r["period_end"])
     except Exception as e:
         print(f"  balance sheet skipped: {e}")
