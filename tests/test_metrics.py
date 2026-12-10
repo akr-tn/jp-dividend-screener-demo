@@ -366,3 +366,9 @@ def test_build_carries_business_profile_and_tolerates_its_absence():
     assert (s["business"], s["industry_en"], s["website"], s["employees"]) == ("A trading company.", "Conglomerates", "https://example.com", 1234)
     old = build(base, today=TODAY)   # 古い取得済みデータには profile が無い
     assert (old["business"], old["industry_en"], old["website"], old["employees"]) == (None, None, None, None)
+
+
+def test_build_marks_watch_stocks():
+    base = {"code": "0000", "name": "t", "prices": [("2026-06-25", 1000.0)], "dividends": [], "fundamentals": {}, "financials": []}
+    assert build({**base, "watch": True}, today=TODAY)["watch"] is True
+    assert build(base, today=TODAY)["watch"] is False      # 自動選定の銘柄・古い取得済みデータ

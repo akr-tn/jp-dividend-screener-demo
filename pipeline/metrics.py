@@ -454,6 +454,7 @@ def build(raw, today=None, quality=None):
         "quality": is_quality(nocut, inc, signal["warnings"], quality, m.get("payout"), m.get("roe"),
                               m.get("market_cap"), raw.get("avg_turnover"), m.get("yield")),
         "policy": raw.get("policy", ""), "metrics": m,
+        "watch": bool(raw.get("watch")),
         **profile_fields(raw.get("profile")),
         "extras": build_extras(raw, today, px),
         "signal": signal,

@@ -59,7 +59,7 @@ def gen(code, policy, today, name=None):
         fin.append({"year": y, "period_end": f"{y}-03-31", "revenue": rev, "op_income": rev * f["op_margin"] / 100,
                     "net_income": rev * f["op_margin"] / 100 * 0.7, "eps": round(eps0 * (1 + eps_g) ** (y - (today.year - 4)), 1)})
     return {"code": code, "name": name or NAMES.get(code, code), "sector": SECTORS.get(code), "size": SIZES.get(code),
-            "style": STYLES.get(code), "policy": policy,
+            "style": STYLES.get(code), "policy": policy, "watch": True,
             "prices": prices, "dividends": divs, "fundamentals": f,
             "balance": [{"period_end": x["period_end"], "equity": 1e11 * rnd.uniform(0.8, 1.4) * (1 + 0.04 * i),
                          "shares": 1e8, "assets": 1e11 * rnd.uniform(1.6, 5.0)} for i, x in enumerate(fin)],

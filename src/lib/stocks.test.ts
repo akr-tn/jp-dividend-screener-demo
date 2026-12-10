@@ -67,6 +67,11 @@ describe("filterStocks", () => {
     expect(filterStocks([big, mid, unknown], { ...defaultFilters, minCap: 1000 }, none)).toEqual([big]);
     expect(filterStocks([big, mid, unknown], defaultFilters, none)).toHaveLength(3);                         // 0なら絞らない
   });
+  it("ウォッチ銘柄のみ(古いデータで、印が無い銘柄は、ウォッチ扱いにしない)", () => {
+    const W = { ...B, watch: true };
+    expect(filterStocks([A, W, C], { ...defaultFilters, onlyWatch: true }, none)).toEqual([W]);
+    expect(filterStocks([A, W, C], defaultFilters, none)).toHaveLength(3);
+  });
   it("お気に入りのみ", () => {
     expect(filterStocks([A, B, C], { ...defaultFilters, onlyFav: true }, new Set(["2222"]))).toEqual([B]);
   });

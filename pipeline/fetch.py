@@ -107,6 +107,7 @@ def with_current_meta(rec):
     raw["sector"] = tk.get("sector") or raw.get("sector")
     raw["size"] = tk.get("size") or raw.get("size")
     raw["style"] = tk.get("style")
+    raw["watch"] = bool(tk.get("watch"))   # tickers.json に載せたウォッチ銘柄か(自動選定の銘柄は False)
     return raw
 
 

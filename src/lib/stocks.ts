@@ -17,6 +17,8 @@ export interface Filters {
   onlyFav: boolean;
   /** 優良銘柄のみ */
   onlyQuality: boolean;
+  /** ウォッチ銘柄(tickers.json の銘柄)のみ */
+  onlyWatch: boolean;
   /** "" = すべて */
   size: Size | "";
   style: Style | "";
@@ -24,7 +26,7 @@ export interface Filters {
   cause: "" | "increase" | "drop";
 }
 
-export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, onlyBuy: false, onlyFav: false, onlyQuality: false, size: "", style: "", cause: "" };
+export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, onlyBuy: false, onlyFav: false, onlyQuality: false, onlyWatch: false, size: "", style: "", cause: "" };
 
 /** 並べ替え用の順序(大型→小型、ディフェンシブ→景気敏感) */
 const SIZE_ORDER: Record<Size, number> = { 大型: 0, 中型: 1, 小型: 2 };
@@ -85,6 +87,7 @@ export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<stri
       (!f.onlyBuy || s.signal.label === "買い時") &&
       (!f.onlyFav || favs.has(s.code)) &&
       (!f.onlyQuality || s.quality) &&
+      (!f.onlyWatch || !!s.watch) &&
       (!f.size || s.size === f.size) &&
       (!f.style || s.style === f.style) &&
       (!f.cause || s.metrics.yield_cause === f.cause || s.metrics.yield_cause === "both"),
