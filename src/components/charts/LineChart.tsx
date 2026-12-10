@@ -49,7 +49,7 @@ export default function LineChart({ points, lines = [], unit = "" }: Props) {
         return (
           <g key={i}>
             <line x1={P.l} x2={W - P.r} y1={y} y2={y} stroke="var(--line)" />
-            <text x={P.l - 4} y={y + 3} textAnchor="end">{v.toFixed(unit ? 1 : 0)}{unit}</text>
+            <text x={P.l - 4} y={y + 3} textAnchor="end">{unit ? v.toFixed(1) : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("ja-JP") : v.toFixed(0)}{unit}</text>
           </g>
         );
       })}

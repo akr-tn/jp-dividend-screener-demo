@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Etf, EtfDataset } from "../../types";
-import { bigUsd, fmt, md, usd, ymd } from "../../lib/format";
-import { etfInZone } from "../../lib/etf";
+import { fmt, md, ymd } from "../../lib/format";
+import { etfInZone, makeMoney, type Ccy } from "../../lib/etf";
 import type { RefLine } from "../../components/charts/LineChart";
 import BarChart from "../../components/charts/BarChart";
 import LineChart from "../../components/charts/LineChart";
@@ -21,10 +21,13 @@ interface Props {
   etfs: EtfDataset | null;
   error: string | null;
   symbol: string;
+  /** 金額の通貨(ドル/円)は、一覧と同じ設定を使う */
+  ccy: Ccy;
+  onCcy: (c: Ccy) => void;
   onBack: () => void;
 }
 
-export default function EtfDetail({ etfs, error, symbol, onBack }: Props) {
+export default function EtfDetail({ etfs, error, symbol, ccy, onCcy, onBack }: Props) {
   const e = etfs?.etfs.find((x) => x.symbol === symbol);
   return (
     <section>
@@ -32,13 +35,17 @@ export default function EtfDetail({ etfs, error, symbol, onBack }: Props) {
       {error ? <p className="empty">{error}</p>
         : !etfs ? <p className="empty">読み込み中…</p>
         : !e ? <p className="empty">{symbol} のデータが見つかりません(一覧から外れたか、取得に失敗しています)</p>
-        : <Body e={e} data={etfs} />}
+        : <Body e={e} data={etfs} ccy={ccy} onCcy={onCcy} />}
     </section>
   );
 }
 
-function Body({ e, data }: { e: Etf; data: EtfDataset }) {
+function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onCcy: (c: Ccy) => void }) {
   const m = e.metrics;
+  const money = makeMoney(data, ccy);
+  const yen = money.ccy === "jpy" && e.jpy ? e.jpy : null;       // 円建ての実績(取れていなければ、ドル建てのまま)
+  const ret = (k: "ret_1y" | "ret_3y" | "ret_5y") => (yen ? yen[k] : m[k]);
+  const unit = yen ? "円" : "ドル";
   const group = data.groups.find((g) => g.name === e.group);
   const lines: RefLine[] = [];
   if (m.yield_avg != null) lines.push({ value: m.yield_avg, label: "平均" });
@@ -57,13 +64,25 @@ function Body({ e, data }: { e: Etf; data: EtfDataset }) {
         </div>
       </div>
       {e.name_en && <p className="sub" lang="en">{e.name_en}</p>}
+      {data.fx && (
+        <p className="sub ccy-line">
+          <span className="ccy-switch" role="group" aria-label="金額の通貨">
+            {(["usd", "jpy"] as Ccy[]).map((c) => (
+              <button key={c} type="button" className={money.ccy === c ? "on" : ""} aria-pressed={money.ccy === c} onClick={() => onCcy(c)}>
+                {c === "usd" ? "ドル" : "円"}
+              </button>
+            ))}
+          </span>
+          {money.ccy === "jpy" && <> {data.fx.date}時点の1ドル={data.fx.rate.toFixed(2)}円。株価の推移・分配金・リターンは、その日の為替で換算した円建ての実績(為替差損益を含む)です。利回り(%)は、ドルでも円でも同じ値です。</>}
+        </p>
+      )}
 
       <div className="grid" style={{ margin: "12px 0" }}>
-        <Kpi label={`株価(${md(m.price_date)}時点)`}>{usd(m.price)}</Kpi>
+        <Kpi label={`株価(${md(m.price_date)}時点)`}>{money.price(m.price)}</Kpi>
         <Kpi label="利回り(直近12か月)">{fmt(m.yield, 2, "%")}</Kpi>
-        <Kpi label="年間の分配金(直近12か月)">{m.ttm_dividend == null ? "-" : usd(m.ttm_dividend)}</Kpi>
+        <Kpi label="年間の分配金(直近12か月)">{yen ? (yen.ttm_dividend == null ? "-" : money.price(yen.ttm_dividend / money.rate)) : money.price(m.ttm_dividend)}</Kpi>
         <Kpi label="目安利回り">{fmt(m.buy_yield, 2, "%")}</Kpi>
-        <Kpi label="目安株価">{m.buy_price == null ? "-" : usd(m.buy_price)}</Kpi>
+        <Kpi label="目安株価">{money.price(m.buy_price)}</Kpi>
         <Kpi label="目安まで">{m.to_buy_pct == null ? "-" : m.to_buy_pct <= 0 ? "目安以上" : `あと▲${m.to_buy_pct.toFixed(1)}%`}</Kpi>
         <Kpi label="利回り偏差値">{m.yield_dev == null ? "-" : `${fmt(m.yield_dev, 0)}(50=過去平均)`}</Kpi>
         <Kpi label={`平均利回り(${m.yield_years ?? "-"}年)`}>{fmt(m.yield_avg, 2, "%")}</Kpi>
@@ -74,9 +93,9 @@ function Body({ e, data }: { e: Etf; data: EtfDataset }) {
         <Kpi label="連続増配">{m.increase_years}年</Kpi>
         <Kpi label="非減配">{m.nocut_years}年</Kpi>
         <Kpi label="年間の分配回数">{m.payments_12m}回</Kpi>
-        <Kpi label="リターン(1年)">{signed(m.ret_1y)}</Kpi>
-        <Kpi label="リターン(3年・年率)">{signed(m.ret_3y)}</Kpi>
-        <Kpi label="リターン(5年・年率)">{signed(m.ret_5y)}</Kpi>
+        <Kpi label={`リターン(1年${yen ? "・円建て" : ""})`}>{signed(ret("ret_1y"))}</Kpi>
+        <Kpi label={`リターン(3年・年率${yen ? "・円建て" : ""})`}>{signed(ret("ret_3y"))}</Kpi>
+        <Kpi label={`リターン(5年・年率${yen ? "・円建て" : ""})`}>{signed(ret("ret_5y"))}</Kpi>
         <Kpi label="株価の変化(1年・分配金なし)">{signed(m.price_ret_1y)}</Kpi>
         <Kpi label="株価の変動(年率)">{fmt(m.volatility, 0, "%")}</Kpi>
         <Kpi label="高値からの下落(3年)">{fmt(m.drawdown_3y, 1, "%")}</Kpi>
@@ -84,8 +103,8 @@ function Body({ e, data }: { e: Etf; data: EtfDataset }) {
         <Kpi label="株価位置(10年レンジ)">{m.price_pos == null ? "-" : `下から${m.price_pos}%`}</Kpi>
         <Kpi label="ベータ(3年)">{fmt(m.beta, 2)}</Kpi>
         <Kpi label="経費率">{fmt(m.expense_ratio, 2, "%")}</Kpi>
-        <Kpi label="純資産">{bigUsd(m.aum)}</Kpi>
-        <Kpi label="1日平均売買代金">{bigUsd(m.avg_turnover)}</Kpi>
+        <Kpi label="純資産">{money.big(m.aum)}</Kpi>
+        <Kpi label="1日平均売買代金">{money.big(m.avg_turnover)}</Kpi>
         <Kpi label="株式の比率">{fmt(m.stock_pct, 1, "%")}</Kpi>
         <Kpi label="保有銘柄の入れ替え(年)">{fmt(m.turnover_ratio, 0, "%")}</Kpi>
         <Kpi label="運用開始">{ymd(e.inception)}</Kpi>
@@ -96,10 +115,10 @@ function Body({ e, data }: { e: Etf; data: EtfDataset }) {
 
       <div className="two">
         <Card title={`利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}><LineChart points={e.yield_history} lines={lines} unit="%" /></Card>
-        <Card title="年間の分配金(暦年・ドル)"><BarChart rows={e.annual_dividends} digits={2} /></Card>
+        <Card title={`年間の分配金(暦年・${unit})`}><BarChart rows={yen ? yen.annual_dividends : e.annual_dividends} digits={yen ? 0 : 2} /></Card>
       </div>
       <div className="two">
-        <Card title="株価推移(ドル)"><LineChart points={e.price_history} /></Card>
+        <Card title={`株価推移(${unit})`}><LineChart points={yen ? yen.price_history : e.price_history} /></Card>
         <Card title="業種の比率">
           {e.sectors.length === 0 ? <span className="sub">データなし</span> : (
             <div className="cats">
@@ -135,7 +154,7 @@ function Body({ e, data }: { e: Etf; data: EtfDataset }) {
       </div>
       <p className="sub">
         ETFには決算がないので、総合スコアや優良の判定は付けていません。利回りは、直近12か月の分配金 ÷ 株価(ドル建て・税引前)です。
-        リターンは、分配金を再投資したとして計算した過去の実績で、将来を保証しません。為替と米国の源泉税(通常10%)は含みません。投資は自己責任で。
+        リターンは、分配金を再投資したとして計算した過去の実績で、将来を保証しません。ドル表示のリターンは為替の変動を含みません(円を選ぶと、円建てのリターンを出します)。米国の源泉税(通常10%)は、どちらも含みません。投資は自己責任で。
       </p>
     </>
   );

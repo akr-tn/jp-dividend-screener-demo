@@ -1,6 +1,6 @@
 import pytest
 
-from pipeline import config, fetch
+from pipeline import config, etf, fetch
 
 
 @pytest.fixture(autouse=True)
@@ -10,3 +10,4 @@ def isolate_etf(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "ETF_DATA_PATH", tmp_path / "etfs.json")
     monkeypatch.setattr(config, "ETF_RAW_PATH", tmp_path / "etf_raw.json.gz")
     monkeypatch.setattr(fetch, "run_etf", lambda: False)
+    monkeypatch.setattr(etf, "fetch_fx_retry", lambda *a, **k: None)      # 為替も、ネットワークには繋がない(円の表示なし)
