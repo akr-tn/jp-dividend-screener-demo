@@ -153,6 +153,8 @@ export interface Stock {
   style: Style | null;
   /** 優良銘柄か(非減配・連続増配が基準以上で、買い時スコアの警告がない)。基準は Dataset.quality_criteria */
   quality: boolean;
+  /** tickers.json に載せたウォッチ銘柄か。古いデータには無い */
+  watch?: boolean;
   policy: string;
   /** 事業の説明(英語。Yahooは日本語を返さない)。古いデータには無い */
   business?: string | null;

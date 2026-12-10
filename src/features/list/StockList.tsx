@@ -28,6 +28,7 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
     [stocks, filters, favs, sortKey, sortDir],
   );
   const qualityCount = useMemo(() => stocks.filter((s) => s.quality).length, [stocks]);
+  const watchCount = useMemo(() => stocks.filter((s) => s.watch).length, [stocks]);
 
   const onSort = (k: SortKey) => {
     if (k === sortKey) onPrefs({ ...prefs, sortDir: sortDir === 1 ? -1 : 1 });
@@ -46,7 +47,7 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
             title="すべての指標を並べて見る(横にスクロールしても、銘柄は左に固定)">くわしく</button>
         </div>
       </div>
-      <FilterBar filters={filters} onChange={(f) => onPrefs({ ...prefs, filters: f })} qualityCount={qualityCount} />
+      <FilterBar filters={filters} onChange={(f) => onPrefs({ ...prefs, filters: f })} qualityCount={qualityCount} watchCount={watchCount} />
       {/* 優良の基準は、いつも同じ場所に置く(「優良のみ」を押しても、表の位置がずれないように) */}
       <details className="q-note">
         <summary>優良銘柄の基準</summary>
