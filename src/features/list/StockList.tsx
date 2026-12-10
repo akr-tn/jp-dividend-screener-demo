@@ -7,6 +7,7 @@ import FilterBar from "./FilterBar";
 import StockTable from "./StockTable";
 import ChecklistTable from "./ChecklistTable";
 import EtfList from "../etf/EtfList";
+import Glossary from "../glossary/Glossary";
 import type { Layout } from "./columns";
 
 interface Props {
@@ -33,6 +34,7 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
   const { layout, filters, sortKey, sortDir, view } = prefs;
   const watching = view === "watch";
   const etfView = view === "etf";
+  const guideView = view === "glossary";
 
   const rows = useMemo(
     () => sortStocks(filterStocks(watching ? stocks.filter((s) => s.watch) : stocks, filters, favs), sortKey, sortDir, favs),
@@ -51,20 +53,22 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
   return (
     <section>
       <div className="tabs list-head">
-        <button className={!watching && !etfView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "all" })}>すべて</button>
+        <button className={!watching && !etfView && !guideView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "all" })}>すべて</button>
         <button className={watching ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "watch" })}
           title="tickers.json に載せている、いつも取得する銘柄。分析用のチェックリストで見る">ウォッチ{watchCount > 0 ? `(${watchCount})` : ""}</button>
         <button className={etfView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "etf" })}
           title="VYM・HDV・SPYD・SCHD など、米国の主要な配当ETF(日本株とは別のデータ)">米国ETF</button>
-        {!etfView && <span className="list-count">{rows.length === total ? `${total}銘柄` : `${rows.length} / ${total}銘柄`}</span>}
-        {!watching && !etfView && <div className="layout-toggle" role="group" aria-label="表示の切り替え">
+        <button className={guideView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "glossary" })}
+          title="一覧や詳細に出てくる指標・判定・警告の意味と、見方の目安">指標の説明</button>
+        {!etfView && !guideView && <span className="list-count">{rows.length === total ? `${total}銘柄` : `${rows.length} / ${total}銘柄`}</span>}
+        {!watching && !etfView && !guideView && <div className="layout-toggle" role="group" aria-label="表示の切り替え">
           <button className={layout === "simple" ? "on" : ""} aria-pressed={layout === "simple"} onClick={() => switchLayout("simple")}
             title="コード・銘柄・株価・利回り・総合判定を、ひと目で(スマホでも、横にスクロールしません)">かんたん</button>
           <button className={layout === "full" ? "on" : ""} aria-pressed={layout === "full"} onClick={() => switchLayout("full")}
             title="すべての指標を並べて見る(横にスクロールしても、銘柄は左に固定)">くわしく</button>
         </div>}
       </div>
-      {etfView ? <EtfList etfs={etfs} error={etfError} prefs={etfPrefs} onPrefs={onEtfPrefs} onOpen={onOpenEtf} /> : <>
+      {guideView ? <Glossary criteria={criteria} /> : etfView ? <EtfList etfs={etfs} error={etfError} prefs={etfPrefs} onPrefs={onEtfPrefs} onOpen={onOpenEtf} /> : <>
       <FilterBar filters={filters} onChange={(f) => onPrefs({ ...prefs, filters: f })} qualityCount={qualityCount} />
       {/* 優良の基準は、いつも同じ場所に置く(「優良のみ」を押しても、表の位置がずれないように) */}
       {!watching && <details className="q-note">
