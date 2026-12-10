@@ -250,3 +250,24 @@ def test_a_cache_saved_before_fx_existed_gets_fx_added(monkeypatch):
 def test_new_etfs_are_configured():
     syms = {e["symbol"] for e in config.load_etfs()["etfs"]}
     assert {"PFFD", "AGG", "EDV"} <= syms
+
+
+# ---------- 金(分配金なし) ----------
+
+def test_gold_etfs_without_distributions_build_without_yield(tmp_path):
+    raw = raw_etf(price=100.0)
+    raw["dividends"] = []
+    m = etf.build(raw, TODAY)["metrics"]
+    assert m["yield"] is None and m["buy_yield"] is None and m["div_cagr_5y"] is None and m["payments_12m"] == 0
+    assert etf.build(raw, TODAY)["annual_dividends"] == [] and m["ret_1y"] is not None
+
+
+def test_gold_group_is_configured_and_sample_has_no_distributions(monkeypatch):
+    cfg = config.load_etfs()
+    gold = [e["symbol"] for e in cfg["etfs"] if e["group"] == "金(ゴールド)"]
+    assert {"GLD", "IAU", "GLDM", "SGOL"} <= set(gold)
+    assert "金(ゴールド)" in [g["name"] for g in cfg["groups"]]
+    etf.main()
+    out = {e["symbol"]: e for e in json.loads(config.ETF_DATA_PATH.read_text())["etfs"]}
+    assert out["GLD"]["annual_dividends"] == [] and out["GLD"]["metrics"]["yield"] is None
+    assert out["VYM"]["metrics"]["yield"] is not None

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Etf, EtfMetrics } from "../types";
-import { defaultEtfDir, defaultEtfPrefs, etfInZone, filterEtfs, makeMoney, normalizeEtfPrefs, sortEtfs } from "./etf";
+import { defaultEtfDir, defaultEtfPrefs, etfInZone, filterEtfs, makeMoney, noDividends, normalizeEtfPrefs, sortEtfs } from "./etf";
 
 const mk = (symbol: string, group: string, m: Partial<EtfMetrics>, name = symbol): Etf => ({
   symbol, name, name_en: `${symbol} Fund`, group, category: null, family: null, currency: "USD", inception: null,
@@ -78,5 +78,18 @@ describe("makeMoney(ドル・円の表示)", () => {
     expect(makeMoney({ fx }, "usd").price(100)).toBe("$100.00");
     expect(makeMoney({ fx: null }, "jpy").ccy).toBe("usd");
     expect(makeMoney(null, "jpy").price(100)).toBe("$100.00");
+  });
+});
+
+describe("noDividends(金などの、分配金なし)", () => {
+  it("分配金の履歴も、直近12か月の分配もなければ true", () => {
+    expect(noDividends(mk("GLD", "金", { payments_12m: 0 }))).toBe(true);
+    expect(noDividends(mk("VYM", "高配当", { payments_12m: 4 }))).toBe(false);
+    expect({ ...mk("X", "g", { payments_12m: 0 }), annual_dividends: [{ year: 2024, dividend: 1 }] }).toSatisfy((e) => !noDividends(e));
+  });
+  it("利回りの目安以上のみ・最低利回りの絞り込みでは、外れる(利回りがないため)", () => {
+    const all = [mk("GLD", "金", { yield: null, to_buy_pct: null, payments_12m: 0 }), mk("VYM", "高配当", { yield: 3, to_buy_pct: -1 })];
+    expect(filterEtfs(all, { ...defaultEtfPrefs, onlyZone: true }).map((e) => e.symbol)).toEqual(["VYM"]);
+    expect(filterEtfs(all, { ...defaultEtfPrefs }).map((e) => e.symbol)).toEqual(["GLD", "VYM"]);
   });
 });

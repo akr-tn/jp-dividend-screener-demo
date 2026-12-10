@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Etf, EtfDataset } from "../../types";
 import { fmt, md, ymd } from "../../lib/format";
-import { etfInZone, makeMoney, type Ccy } from "../../lib/etf";
+import { etfInZone, makeMoney, noDividends, type Ccy } from "../../lib/etf";
 import type { RefLine } from "../../components/charts/LineChart";
 import BarChart from "../../components/charts/BarChart";
 import LineChart from "../../components/charts/LineChart";
@@ -60,6 +60,7 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
           <span className="tag">{e.group}</span>
           {e.category && <span className="tag" title="Yahoo Financeの分類(英語)">{e.category}</span>}
           {e.family && <span className="tag" title="運用会社">{e.family}</span>}
+          {noDividends(e) && <span className="tag" title="金の現物など、分配金(配当・利息)を出さないETFです。利回り・目安・分配の成長は出せません">分配金なし</span>}
           {etfInZone(e) && <span className="c-badge c-increase" title="現在の利回りが、過去10年の月末利回りの上位25%ライン(目安)以上です。割安とは限りません">利回り 目安以上</span>}
         </div>
       </div>
@@ -90,8 +91,8 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
         <Kpi label="分配の成長(年率・5年)">{signed(m.div_cagr_5y)}</Kpi>
         <Kpi label="分配の成長(年率・3年)">{signed(m.div_cagr_3y)}</Kpi>
         <Kpi label="直近の年の分配の変化">{signed(m.div_chg_last)}</Kpi>
-        <Kpi label="連続増配">{m.increase_years}年</Kpi>
-        <Kpi label="非減配">{m.nocut_years}年</Kpi>
+        <Kpi label="連続増配">{noDividends(e) ? "-" : `${m.increase_years}年`}</Kpi>
+        <Kpi label="非減配">{noDividends(e) ? "-" : `${m.nocut_years}年`}</Kpi>
         <Kpi label="年間の分配回数">{m.payments_12m}回</Kpi>
         <Kpi label={`リターン(1年${yen ? "・円建て" : ""})`}>{signed(ret("ret_1y"))}</Kpi>
         <Kpi label={`リターン(3年・年率${yen ? "・円建て" : ""})`}>{signed(ret("ret_3y"))}</Kpi>

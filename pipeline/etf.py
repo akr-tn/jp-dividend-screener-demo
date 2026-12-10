@@ -355,6 +355,8 @@ def gen(symbol, meta, today):
         d += timedelta(days=1)
     rate, grow = rnd.uniform(0.02, 0.08), rnd.choice([0.0, 0.02, 0.05, 0.08])
     divs, y = [], today.year - 11
+    if meta.get("group") == "金(ゴールド)":      # 金の現物は、分配金を出さない
+        y = today.year + 1
     amt = prices[0][1] * rate
     while y <= today.year:
         for mth in (3, 6, 9, 12):
