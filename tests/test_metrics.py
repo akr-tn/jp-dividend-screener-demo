@@ -357,3 +357,12 @@ def test_with_eps_fills_missing_eps_from_net_income_and_shares():
     assert with_eps(fin, [])[0]["eps"] is None and with_eps(None, None) == []                  # 株式数がなければ、補えない
     prices = [("2022-03-31", 200.0), ("2023-03-31", 220.0), ("2024-03-31", 250.0)]
     assert len(per_history(prices, out[:3])) == 3                                              # PERの自己履歴も、動く
+
+
+def test_build_carries_business_profile_and_tolerates_its_absence():
+    base = {"code": "0000", "name": "t", "prices": [("2026-06-25", 1000.0)], "dividends": [], "fundamentals": {}, "financials": []}
+    s = build({**base, "profile": {"business": " A trading company. ", "industry": "Conglomerates",
+                                   "website": "https://example.com", "employees": 1234}}, today=TODAY)
+    assert (s["business"], s["industry_en"], s["website"], s["employees"]) == ("A trading company.", "Conglomerates", "https://example.com", 1234)
+    old = build(base, today=TODAY)   # 古い取得済みデータには profile が無い
+    assert (old["business"], old["industry_en"], old["website"], old["employees"]) == (None, None, None, None)

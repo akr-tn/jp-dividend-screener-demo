@@ -52,6 +52,9 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
         "code": code, "name": name or info.get("longName") or info.get("shortName") or code,
         "sector": sector or info.get("sector"), "size": size, "style": style, "policy": policy, "prices": prices, "dividends": divs,
         "avg_turnover": avg_turnover,
+        # 事業の説明(英語)。Yahoo は日本語の説明を返さない。取得済みの info から取るだけで、追加のリクエストは無い
+        "profile": {"business": info.get("longBusinessSummary"), "industry": info.get("industry"),
+                    "website": info.get("website"), "employees": info.get("fullTimeEmployees")},
         "fundamentals": {
             "per": info.get("trailingPE"), "pbr": info.get("priceToBook"),
             "roe": pct(info.get("returnOnEquity")), "payout": pct(info.get("payoutRatio")),
