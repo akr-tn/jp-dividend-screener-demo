@@ -181,7 +181,9 @@ table.chk{table-layout:auto;min-width:1180px;white-space:normal}
 table.chk th.g{text-align:center;font-size:12px;color:var(--mut);border-bottom:1px solid var(--line);background:var(--card)}
 table.chk th.h{text-align:center;font-size:11px;white-space:pre-line;line-height:1.3;cursor:default;min-width:84px}
 table.chk th.pass,table.chk td.pass{text-align:center;white-space:nowrap}
-table.chk th.stock-cell,table.chk td.stock-cell{position:sticky;left:0;z-index:2;background:var(--card);min-width:170px;box-shadow:1px 0 0 var(--line)}
+table.chk th.code-cell,table.chk td.code-cell{position:sticky;left:0;z-index:2;background:var(--card);width:64px;min-width:64px;white-space:nowrap;color:var(--mut)}
+table.chk th.stock-cell,table.chk td.stock-cell{position:sticky;left:64px;z-index:2;background:var(--card);min-width:150px;box-shadow:1px 0 0 var(--line)}
+table.chk .sector-line{display:block;font-size:11px;line-height:1.3;margin-top:2px}
 table.chk td.c{text-align:center;padding:6px 6px;font-size:12px;line-height:1.3;cursor:pointer}
 table.chk td.c .mk{display:block;font-size:16px;font-weight:700}
 table.chk td.c .v{display:block;color:var(--mut);font-size:11px}
@@ -192,3 +194,7 @@ table.chk td.c.na{color:var(--mut)}
 table.chk tbody tr{cursor:pointer}
 table.chk tbody tr:hover td{background:rgba(0,0,0,.03)}
 .chk-note{padding:8px 12px;margin:0}
+@media (max-width:700px){
+  table.chk th.code-cell,table.chk td.code-cell{position:static;width:52px;min-width:52px;padding-left:8px;padding-right:4px}   /* 狭い画面では、コードは横に流れ、銘柄だけを左に固定する */
+  table.chk th.stock-cell,table.chk td.stock-cell{left:0;min-width:120px;max-width:130px;white-space:normal}
+}

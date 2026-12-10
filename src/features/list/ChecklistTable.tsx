@@ -30,10 +30,11 @@ export default function ChecklistTable({ rows, onOpen }: Props) {
       <table className="chk">
         <thead>
           <tr className="grp">
-            <th colSpan={2}></th>
+            <th colSpan={3}></th>
             {GROUPS.map((g) => <th key={g.title} colSpan={g.span} className="g">{g.title}</th>)}
           </tr>
           <tr>
+            <th className="code-cell">コード</th>
             <th className="stock-cell">銘柄</th>
             <th className="pass" onClick={() => setDir(dir === 1 ? -1 : 1)} title="○の数(判定できない項目は、数えません)。押すと、並びが逆になります">
               ○の数{dir === -1 ? " ▼" : " ▲"}
@@ -46,7 +47,8 @@ export default function ChecklistTable({ rows, onOpen }: Props) {
             const n = passCount(s), known = (s.checklist ?? []).filter((c) => c.ok !== null).length;
             return (
               <tr key={s.code} onClick={() => onOpen(s.code)}>
-                <td className="stock-cell"><span className="name-text">{s.name}</span><span className="sub"> {s.code}{s.sector ? ` ${s.sector}` : ""}</span></td>
+                <td className="code-cell">{s.code}</td>
+                <td className="stock-cell"><span className="name-text">{s.name}</span>{s.sector && <span className="sub sector-line">{s.sector}</span>}</td>
                 <td className="pass" title={s.checklist ? `判定できた項目 ${known}件のうち ${n}件を満たす` : undefined}>
                   {s.checklist ? <><b>{n}</b><span className="sub"> / 10</span></> : "-"}
                 </td>
