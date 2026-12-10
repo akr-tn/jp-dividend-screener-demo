@@ -26,7 +26,7 @@ function Extras({ s }: { s: Stock }) {
     ["次回の決算発表(予定)", x.next_earnings ? ymd(x.next_earnings) : null],
     ["予想PER", x.fwd_per == null ? null : `${fmt(x.fwd_per, 1)}(実績 ${fmt(s.metrics.per, 1)})`],
     ["予想EPS", x.fwd_eps == null ? null : price(x.fwd_eps)],
-    ["Yahooの5年平均利回り", x.yield_avg5_yahoo == null ? null : `${fmt(x.yield_avg5_yahoo, 2, "%")}(いま ${fmt(s.metrics.yield, 2, "%")})`],
+    ["Yahooの5年平均利回り", x.yield_avg5_yahoo == null ? null : fmt(x.yield_avg5_yahoo, 2, "%")],
     [`営業CFの配当カバー(${x.cf_year ?? "-"}期)`, x.cash_div_cover == null ? null : fmt(x.cash_div_cover, 1, "倍")],
     ["配当の現金支払い", x.div_paid == null ? null : yen(x.div_paid)],
     ["自社株買い", x.buyback == null ? null : x.buyback > 0 ? yen(x.buyback) : "なし"],
