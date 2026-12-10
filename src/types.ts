@@ -88,7 +88,7 @@ export interface Metrics {
 }
 
 export type CategoryKey =
-  | "yield" | "valuation" | "stability" | "health" | "growth" | "quality";
+  | "yield" | "valuation" | "timing" | "stability" | "health" | "market" | "growth" | "quality";
 /** 採点した指標1つ。pts/max は、その指標の得点と満点(古いデータには、ない) */
 export interface Reason { ok: boolean; text: string; category: CategoryKey; pts?: number; max?: number }
 /** missing: 取得できず、採点から外れた指標の名前(古いデータには、ない) */
@@ -96,7 +96,7 @@ export interface CategoryScore { key: CategoryKey; label: string; score: number;
 /** 3つの点数(割安度・安定性・成長性)。score は0〜100。使える指標がなければnull。available は、使えた指標の配点の割合(0〜1) */
 export interface SignalGroup {
   key: "value" | "stability" | "growth"; label: string; score: number | null; available: number;
-  /** この点数に含まれる観点(6つの観点のうち2つずつ)。古いデータには、ない */
+  /** この点数に含まれる観点(8つの観点のうち、2〜3つずつ)。古いデータには、ない */
   categories?: CategoryKey[];
 }
 /** 安定性・成長性が、「買い時」にするための下限に届いているか(使える指標が少ない項目は、判定しない) */

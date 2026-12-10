@@ -1,13 +1,15 @@
-"""買い時スコア(0〜100の目安)。6つの観点で採点し、危険信号があれば上限をかける。
+"""買い時スコア(0〜100の目安)。8つの観点で採点し、危険信号があれば上限をかける。
 
-6つの観点と、その配点(合計100)。一覧には、3つの点数(各0〜100)だけを出し、6つの観点は、詳細画面で見せる:
-  割安度 40 = 利回り 20 + 株価の割安度 20
-  安定性 30 = 配当の安定性 18 + 財務・流動性 12
+8つの観点と、その配点(合計100)。一覧には、3つの点数(各0〜100)だけを出し、8つの観点は、詳細画面で見せる:
+  割安度 40 = 利回り 20 + 株価の割安度 13 + タイミング 7
+  安定性 30 = 配当の安定性 18 + 財務 8 + 株価の安定性・流動性 4
   成長性 30 = 成長(配当・利益) 12 + 収益性 18
   - 利回り 20: 利回りの水準 15 + 利回りの位置(過去比) 5
-  - 株価の割安度 20: PER・PBRの自己履歴比、株価位置、PER・PBR、同業比、タイミング(200日線・RSI・52週)
+  - 株価の割安度 13: PER・PBRの自己履歴比、株価位置、PER・PBR、同業比
+  - タイミング 7: 200日移動平均との乖離 3 + RSI 2 + 52週レンジ内の位置 2
   - 配当の安定性 18: 非減配 4 + 配当性向 5 + 黒字の継続 4 + フリーCFによる配当カバー 5
-  - 財務・流動性 12: 有利子負債 3 + 流動比率 2 + 自己資本比率 3 + 株価の変動 2 + 売買代金 2
+  - 財務 8: 有利子負債 3 + 流動比率 2 + 自己資本比率 3
+  - 株価の安定性・流動性 4: 株価の変動 2 + 売買代金 2
   - 成長(配当・利益) 12: 配当の年平均成長率 5 + 連続増配 3 + 利益成長 4
   - 収益性 18: ROE 6 + 営業利益率 4 + EPS(1株利益)の成長 5 + 売上成長 3
 総合スコアは、3つを合わせた点数。割安度だけでなく、安定性と成長性も見る(下の「安定性・成長性の条件」)。
@@ -42,11 +44,13 @@ BUY_MIN_MARKET_CAP = 300e8   # 買い時にする時価総額の下限(円)=300�
 STABILITY_MIN, GROWTH_MIN = 50, 40   # 「買い時」にするための、安定性・成長性の点数(0〜100)の下限(経験則。検証できていない)
 GATE_MIN_AVAILABLE = 0.4   # 安定性・成長性の判定は、使える指標の配点が、満点の40%以上あるときだけ行う
 
-YIELD, VALUATION, STABILITY, HEALTH, GROWTH, QUALITY = (
-    "yield", "valuation", "stability", "health", "growth", "quality")
+YIELD, VALUATION, TIMING, STABILITY, HEALTH, MARKET, GROWTH, QUALITY = (
+    "yield", "valuation", "timing", "stability", "health", "market", "growth", "quality")
 CATEGORY_LABELS = {
-    YIELD: "利回り(水準と過去比)", VALUATION: "株価の割安度(PER・PBR・株価位置・タイミング)",
-    STABILITY: "配当の安定性(非減配・配当性向・黒字・CF)", HEALTH: "財務・流動性(負債・自己資本・売買代金)",
+    YIELD: "利回り(水準と過去比)", VALUATION: "株価の割安度(PER・PBR・株価位置・同業比)",
+    TIMING: "タイミング(200日線・RSI・52週レンジ)",
+    STABILITY: "配当の安定性(非減配・配当性向・黒字・CF)", HEALTH: "財務(有利子負債・流動比率・自己資本比率)",
+    MARKET: "株価の安定性・流動性(株価の変動・売買代金)",
     GROWTH: "成長(配当・利益)", QUALITY: "収益性(ROE・利益率・EPS・売上成長)",
 }
 
@@ -273,21 +277,21 @@ def _ma200(m) -> Optional[Rule]:
     dev = m.get("ma200_dev")
     if dev is None:
         return None
-    return Rule(VALUATION, 3, _tier(dev, [(-5, 3), (0, 2), (10, 1)], reverse=True), dev <= 0, f"株価は200日移動平均比 {dev:+.1f}%")
+    return Rule(TIMING, 3, _tier(dev, [(-5, 3), (0, 2), (10, 1)], reverse=True), dev <= 0, f"株価は200日移動平均比 {dev:+.1f}%")
 
 
 def _rsi(m) -> Optional[Rule]:
     v = m.get("rsi14")
     if v is None:
         return None
-    return Rule(VALUATION, 3, _tier(v, [(30, 3), (40, 2), (50, 1)], reverse=True), v <= 40, f"RSI(14日) {v:.0f}(30以下は売られすぎの目安)")
+    return Rule(TIMING, 3, _tier(v, [(30, 3), (40, 2), (50, 1)], reverse=True), v <= 40, f"RSI(14日) {v:.0f}(30以下は売られすぎの目安)")
 
 
 def _pos52(m) -> Optional[Rule]:
     pos = m.get("pos52")
     if pos is None:
         return None
-    return Rule(VALUATION, 2, _tier(pos, [(30, 2), (60, 1)], reverse=True), pos <= 60, f"52週レンジの下から {pos:.0f}%の位置")
+    return Rule(TIMING, 2, _tier(pos, [(30, 2), (60, 1)], reverse=True), pos <= 60, f"52週レンジの下から {pos:.0f}%の位置")
 
 
 # --- 株価の安定性・流動性(4) ---
@@ -295,7 +299,7 @@ def _volatility(m) -> Optional[Rule]:
     v = m.get("volatility")
     if v is None:
         return None
-    return Rule(HEALTH, 2, _tier(v, [(20, 2), (30, 1)], reverse=True), v <= 30, f"株価の年率変動 {v:.0f}%(30%以下で安定)")
+    return Rule(MARKET, 2, _tier(v, [(20, 2), (30, 1)], reverse=True), v <= 30, f"株価の年率変動 {v:.0f}%(30%以下で安定)")
 
 
 def _liquidity(m) -> Optional[Rule]:
@@ -303,7 +307,7 @@ def _liquidity(m) -> Optional[Rule]:
     if t is None:
         return None
     pts = 2 if t >= 1e8 else 1 if t >= 3e7 else 0
-    return Rule(HEALTH, 2, pts, t >= 3e7, f"1日平均売買代金 {t / 1e8:.2f}億円(3,000万円以上で売買しやすい)")
+    return Rule(MARKET, 2, pts, t >= 3e7, f"1日平均売買代金 {t / 1e8:.2f}億円(3,000万円以上で売買しやすい)")
 
 
 RULES: list[Callable[[dict], Optional[Rule]]] = [
@@ -335,8 +339,8 @@ WEIGHTS = {
 CATEGORY_OF: dict = {}
 # 3つの点数。(キー, 表示名, 含む観点)
 GROUPS = [
-    ("value", "割安度", (YIELD, VALUATION)),
-    ("stability", "安定性", (STABILITY, HEALTH)),
+    ("value", "割安度", (YIELD, VALUATION, TIMING)),
+    ("stability", "安定性", (STABILITY, HEALTH, MARKET)),
     ("growth", "成長性", (GROWTH, QUALITY)),
 ]
 GROUP_NOMINAL = {"value": 40, "stability": 30, "growth": 30}   # 各点数の満点(WEIGHTS の合計)
@@ -347,12 +351,12 @@ RULE_INFO = {
     "_yield_level": (YIELD, "利回りの水準"), "_yield_position": (YIELD, "利回りの位置(過去比)"),
     "_per_vs_self": (VALUATION, "PERの自己履歴比"), "_pbr_vs_self": (VALUATION, "PBRの自己履歴比"),
     "_price_position": (VALUATION, "株価位置"), "_per": (VALUATION, "PER"), "_pbr": (VALUATION, "PBR"),
-    "_sector_relative": (VALUATION, "同業比"), "_ma200": (VALUATION, "200日移動平均との乖離"),
-    "_rsi": (VALUATION, "RSI(14日)"), "_pos52": (VALUATION, "52週レンジ内の位置"),
+    "_sector_relative": (VALUATION, "同業比"), "_ma200": (TIMING, "200日移動平均との乖離"),
+    "_rsi": (TIMING, "RSI(14日)"), "_pos52": (TIMING, "52週レンジ内の位置"),
     "_nocut": (STABILITY, "非減配年数"), "_payout": (STABILITY, "配当性向"),
     "_earnings_stable": (STABILITY, "純利益の黒字継続"), "_fcf_coverage": (STABILITY, "フリーCFの配当カバー"),
     "_debt_to_equity": (HEALTH, "有利子負債/自己資本"), "_current_ratio": (HEALTH, "流動比率"),
-    "_equity_ratio": (HEALTH, "自己資本比率"), "_volatility": (HEALTH, "株価の変動"), "_liquidity": (HEALTH, "売買代金"),
+    "_equity_ratio": (HEALTH, "自己資本比率"), "_volatility": (MARKET, "株価の変動"), "_liquidity": (MARKET, "売買代金"),
     "_dividend_cagr": (GROWTH, "配当の年平均成長率"), "_increase": (GROWTH, "連続増配"), "_earnings_growth": (GROWTH, "利益成長"),
     "_roe": (QUALITY, "ROE"), "_op_margin": (QUALITY, "営業利益率"),
     "_eps_cagr": (QUALITY, "EPSの成長"), "_revenue_growth": (QUALITY, "売上成長"),

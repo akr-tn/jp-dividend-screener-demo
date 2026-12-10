@@ -25,11 +25,11 @@ def test_labels():
     assert label_for(50) == "検討" and label_for(49) == "様子見"
 
 
-def test_best_case_is_100_with_all_six_categories():
+def test_best_case_is_100_with_all_eight_categories():
     sig = buy_signal(GOOD)
     assert (sig["score"], sig["label"], sig["warnings"]) == (100, "買い時", [])
     assert [c["key"] for c in sig["categories"]] == [
-        "yield", "valuation", "stability", "health", "growth", "quality"]
+        "yield", "valuation", "timing", "stability", "health", "market", "growth", "quality"]
     assert sum(c["max"] for c in sig["categories"]) == 100
     assert all(c["score"] == c["max"] for c in sig["categories"])
 
@@ -78,7 +78,7 @@ def test_health_and_cashflow_rules():
             "volatility": 60, "avg_turnover": 1e6}
     sig = buy_signal(weak)
     cats = {c["key"]: c for c in sig["categories"]}
-    assert cats["health"]["score"] == 0                     # 負債・流動比率・自己資本比率・株価の変動・売買代金が、すべて最低
+    assert cats["health"]["score"] == 0 and cats["market"]["score"] == 0   # 負債・流動比率・自己資本比率、株価の変動・売買代金が、すべて最低
     assert cats["stability"]["score"] == cats["stability"]["max"] - 5   # フリーCFのカバーだけが、0点になる(配当の安定性の、5点分)
     assert sig["score"] < buy_signal(GOOD)["score"]
 
@@ -107,7 +107,8 @@ def test_valuation_has_largest_weight_and_past_comparison_rules():
     sig = buy_signal(GOOD)
     val = next(c for c in sig["categories"] if c["key"] == "valuation")
     yld = next(c for c in sig["categories"] if c["key"] == "yield")
-    assert val["max"] == 20 and yld["max"] == 20          # 割安度40 = 利回り20 + 株価の割安度20
+    tim = next(c for c in sig["categories"] if c["key"] == "timing")
+    assert (yld["max"], val["max"], tim["max"]) == (20, 13, 7)   # 割安度40 = 利回り20 + 株価の割安度13 + タイミング7
     texts = " ".join(r["text"] for r in sig["reasons"] if r["category"] in ("yield", "valuation"))
     for needle in ("利回りの水準", "利回りの位置", "PERは自身の過去", "PBRは自身の過去", "株価位置"):
         assert needle in texts
@@ -267,3 +268,11 @@ def test_payout_tiers_match_quality_limit():
     assert got == {30: (5, True), 40: (5, True), 47: (4, True), 50: (4, True),
                    60: (2, False), 70: (2, False), 85: (1, False), 95: (0, False)}   # 50%以下が、「余力あり」
     assert "50%以下で余力あり" in _payout({"payout": 47}).text
+
+
+def test_timing_and_market_are_separate_viewpoints_and_group_totals_hold():
+    from pipeline.scoring import GROUPS, GROUP_NOMINAL
+    cat = {c["key"]: c["max"] for c in buy_signal(GOOD)["categories"]}
+    assert cat["health"] == 8 and cat["market"] == 4 and cat["stability"] == 18   # 安定性30 = 18 + 8 + 4
+    assert sum(cat[c] for c in dict((k, c) for k, _, c in GROUPS)["stability"]) == GROUP_NOMINAL["stability"] == 30
+    assert sum(cat[c] for c in dict((k, c) for k, _, c in GROUPS)["value"]) == GROUP_NOMINAL["value"] == 40
