@@ -52,8 +52,10 @@ const COLUMNS: Record<SortKey, Column> = {
           <div className="who-text">
             <div className="name-line">
               <b className="name-text" title={s.name}>{s.name}</b>
-              {s.quality && <span className="q-badge" title="優良銘柄(非減配・連続増配が基準以上で、警告なし)">優良</span>}
-              {causeBadges(s.metrics).map((b) => <span key={b.key} className={`c-badge c-${b.key}${b.weak ? " weak" : ""}`} title={b.title}>{b.text}</span>)}
+              <span className="badges">
+                {s.quality && <span className="q-badge" title="優良銘柄(非減配・連続増配が基準以上で、警告なし)">優良</span>}
+                {causeBadges(s.metrics).map((b) => <span key={b.key} className={`c-badge c-${b.key}${b.weak ? " weak" : ""}`} title={b.title}>{b.text}</span>)}
+              </span>
             </div>
             {s.sector && <div className="sub sector-part">{s.sector}</div>}
           </div>

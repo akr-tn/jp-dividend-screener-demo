@@ -1,4 +1,5 @@
 import type { Stock } from "../../types";
+import { useDragScroll } from "../../hooks/useDragScroll";
 import type { SortKey } from "../../lib/stocks";
 import { columnFor, VIEW_COLUMNS, WIDE_ONLY, WIDER_ONLY, type Ctx, type Layout } from "./columns";
 
@@ -16,8 +17,9 @@ const tier = (layout: Layout, k: SortKey): string =>
 export default function StockTable({ rows, layout, priceDate, favs, onSort, onToggleFav, onOpen }: Props) {
   const keys = VIEW_COLUMNS[layout];
   const ctx: Ctx = { priceDate, favs, onToggleFav };
+  const wrap = useDragScroll<HTMLDivElement>();
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" ref={wrap}>
       <table className={layout}>
         {/* 列の幅は固定にする(表示する行で幅が変わって、表が揺れないように) */}
         <colgroup>
