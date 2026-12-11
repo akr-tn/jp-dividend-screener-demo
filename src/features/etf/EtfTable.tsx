@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Etf } from "../../types";
 import { fmt } from "../../lib/format";
-import { etfInZone, noDividends, type EtfSortDir, type EtfSortKey, type Money } from "../../lib/etf";
+import { etfBuy, etfInZone, noDividends, type EtfSortDir, type EtfSortKey, type Money } from "../../lib/etf";
 
 /** 円のときは、円建てのリターン(為替を含む)。為替が取れていなければ、ドル建て */
 const ret = (e: Etf, m: Money, k: "ret_1y" | "ret_3y"): number | null => (m.ccy === "jpy" && e.jpy ? e.jpy[k] : e.metrics[k]);
@@ -26,7 +26,11 @@ const COLS: Col[] = [
   { key: "symbol", label: "コード", title: "ティッカー(米国の銘柄コード)", cls: "code-cell", render: (e) => e.symbol },
   { key: "name", label: "名称", title: "ETFの名前と、グループ", cls: "stock-cell", render: (e) => (
     <>
-      <span className="name-text" title={e.name_en ? `${e.name}\n${e.name_en}` : e.name}>{e.name}</span>
+      <div className="name-line">
+        <span className="name-text" title={e.name_en ? `${e.name}\n${e.name_en}` : e.name}>{e.name}</span>
+        {etfBuy(e) === "buy" && <span className="q-badge" title="利回りが、過去10年の月末利回りの上位25%ライン(目安)以上で、直近の通年の分配も減っていません。決算がないので、日本株の買い時のような総合判定ではなく、利回りの位置だけの簡易判定です">買い時</span>}
+        {etfBuy(e) === "check" && <span className="c-badge c-check" title="利回りは目安以上ですが、直近の通年の分配が減っています。利回りが、株価の下落や、分配の不安定さで高く出ている可能性があるので、買い時とはせず、要確認にしています">要確認</span>}
+      </div>
       <span className="sub sector-line">{e.group}</span>
     </>
   ) },

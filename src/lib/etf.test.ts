@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Etf, EtfMetrics } from "../types";
-import { defaultEtfDir, defaultEtfPrefs, etfInZone, filterEtfs, makeMoney, noDividends, normalizeEtfPrefs, sortEtfs } from "./etf";
+import { defaultEtfDir, defaultEtfPrefs, etfBuy, etfInZone, filterEtfs, makeMoney, noDividends, normalizeEtfPrefs, sortEtfs } from "./etf";
 
 const mk = (symbol: string, group: string, m: Partial<EtfMetrics>, name = symbol): Etf => ({
   symbol, name, name_en: `${symbol} Fund`, group, category: null, family: null, currency: "USD", inception: null,
@@ -78,6 +78,17 @@ describe("makeMoney(ドル・円の表示)", () => {
     expect(makeMoney({ fx }, "usd").price(100)).toBe("$100.00");
     expect(makeMoney({ fx: null }, "jpy").ccy).toBe("usd");
     expect(makeMoney(null, "jpy").price(100)).toBe("$100.00");
+  });
+});
+
+describe("ETFの買い時フラグ", () => {
+  it("目安以上で、分配が減っていなければ buy。減っていれば check。目安未満・目安なし・分配金なしは null", () => {
+    expect(etfBuy(mk("A", "g", { yield: 4, to_buy_pct: -3, nocut_years: 5 }))).toBe("buy");
+    expect(etfBuy(mk("B", "g", { yield: 4, to_buy_pct: 0, nocut_years: 1 }))).toBe("buy");        // ちょうど目安は、目安以上
+    expect(etfBuy(mk("C", "g", { yield: 4, to_buy_pct: -3, nocut_years: 0 }))).toBe("check");
+    expect(etfBuy(mk("D", "g", { yield: 2, to_buy_pct: 10, nocut_years: 8 }))).toBeNull();
+    expect(etfBuy(mk("E", "g", { yield: null, to_buy_pct: null }))).toBeNull();
+    expect(etfBuy(mk("GLD", "金", { yield: null, to_buy_pct: -1, payments_12m: 0 }))).toBeNull();
   });
 });
 
