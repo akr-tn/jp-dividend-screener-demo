@@ -12,6 +12,14 @@ from .extras import build_extras
 from .scoring import buy_signal
 
 
+WEEK = 5     # 画面のグラフは、5営業日(1週間)ごとに間引く
+
+
+def weekly(series):
+    """日次の系列を、5営業日ごとに間引く(最新の点は必ず残す)。グラフのデータを軽くするため。"""
+    return series[::WEEK] + ([series[-1]] if series and (len(series) - 1) % WEEK else [])
+
+
 def _d(s):
     return date.fromisoformat(s)
 
@@ -446,7 +454,6 @@ def build(raw, today=None, quality=None):
     # 価格推移は週次に間引いて軽量化
     cutoff = (today - timedelta(days=365 * PRICE_CHART_YEARS)).isoformat()
     recent = [p for p in prices if p[0] >= cutoff]
-    weekly = recent[::5] + ([recent[-1]] if recent and (len(recent) - 1) % 5 else [])
     size, size_basis = resolve_size(raw.get("size"), m.get("market_cap"))
     return {
         "code": raw["code"], "name": raw["name"], "sector": raw.get("sector"),
@@ -461,7 +468,7 @@ def build(raw, today=None, quality=None):
         "checklist": build_checklist(raw, m),
         "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],
-        "yield_history": yh, "price_history": weekly,
+        "yield_history": yh, "price_history": weekly(recent),
         "financials": [{k: v for k, v in f.items() if k != "period_end"} for f in raw.get("financials", [])],
         "updated": today.isoformat(),
     }
