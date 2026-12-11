@@ -1,4 +1,4 @@
-from pipeline.scoring import _yield_level, BUY_MIN_MARKET_CAP, WARNING_CAP, buy_signal, label_for, size_limit, valuation_gate, warnings_for
+from pipeline.scoring import _pbr, _yield_level, BUY_MIN_MARKET_CAP, WARNING_CAP, buy_signal, label_for, size_limit, valuation_gate, warnings_for
 
 GOOD = {
     "yield_percentile": 90, "yield_avg": 3.0, "yield_years": 10.0, "per": 10, "pbr": 0.9, "nocut_years": 12, "payout": 40,
@@ -276,3 +276,10 @@ def test_timing_and_market_are_separate_viewpoints_and_group_totals_hold():
     assert cat["health"] == 8 and cat["market"] == 4 and cat["stability"] == 18   # 安定性30 = 18 + 8 + 4
     assert sum(cat[c] for c in dict((k, c) for k, _, c in GROUPS)["stability"]) == GROUP_NOMINAL["stability"] == 30
     assert sum(cat[c] for c in dict((k, c) for k, _, c in GROUPS)["value"]) == GROUP_NOMINAL["value"] == 40
+
+
+def test_pbr_is_cheap_at_one_or_below():
+    one, over = _pbr({"pbr": 1.0}), _pbr({"pbr": 1.2})
+    assert one.ok and one.pts == one.max_pts and "1倍以下" in one.text
+    assert not over.ok and 0 < over.pts < over.max_pts           # 1.5倍以下は、一部だけ評価(割安とは言わない)
+    assert _pbr({"pbr": 1.6}).pts == 0 and _pbr({"pbr": 0}) is None
