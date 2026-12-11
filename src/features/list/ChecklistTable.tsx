@@ -3,7 +3,7 @@ import { useDragScroll } from "../../hooks/useDragScroll";
 import type { ChecklistItem, Stock } from "../../types";
 import { fmt } from "../../lib/format";
 import { groupScore, inBuyZone } from "../../lib/stocks";
-import { labelText } from "../../lib/wording";
+import { tierOf } from "../../lib/wording";
 import { defaultWatchDir, passCount, sortWatch, type WatchSortDir, type WatchSortKey } from "../../lib/watch";
 
 /** ウォッチ銘柄の分析用チェックリスト(10項目)。総合スコアとは別で、採点には使わない。 */
@@ -85,7 +85,7 @@ export default function ChecklistTable({ rows, onOpen }: Props) {
                 {REF.map((r, i) => { const v = groupScore(s, r.key); return <td key={r.key} className={`n ref${i === 0 ? " first" : ""} ${scCls(v)}`}>{v == null ? "-" : v}</td>; })}
                 <td className="n ref">
                   {s.signal.warnings.length > 0 && <span className="warn-mark" title={s.signal.warnings.join("\n")}>⚠</span>}
-                  <span className={`badge b-${s.signal.label}`}>{labelText(s.signal.label)}</span> <b>{s.signal.score}</b>
+                  <span className={`badge t-${tierOf(s)}`}>{tierOf(s)}</span> <b>{s.signal.score}</b>
                 </td>
               </tr>
             );

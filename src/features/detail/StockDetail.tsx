@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Stock } from "../../types";
 import { fmt, md, oku, price, yen, ymd } from "../../lib/format";
-import { causeBadges, labelText } from "../../lib/wording";
+import { causeBadges, tierOf } from "../../lib/wording";
 import type { RefLine } from "../../components/charts/LineChart";
 import BarChart from "../../components/charts/BarChart";
 import LineChart from "../../components/charts/LineChart";
@@ -59,7 +59,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
           {s.style && <span className={`tag style-${s.style}`}>{s.style}</span>}
           {causeBadges(m).map((b) => <span key={b.key} className={`c-badge c-${b.key}${b.weak ? " weak" : ""}`} title={b.title}>{b.text}</span>)}
         </div>
-        <div><span className="score">{g.score}</span> <span className={`badge b-${g.label}`}>{labelText(g.label)}</span></div>
+        <div><span className="score">{g.score}</span> <span className={`badge t-${tierOf(s)}`}>{tierOf(s)}</span></div>
       </div>
 
       <div className="grid" style={{ margin: "12px 0" }}>

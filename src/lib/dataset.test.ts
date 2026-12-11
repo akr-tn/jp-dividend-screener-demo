@@ -26,7 +26,7 @@ describe("public/data/stocks.json", () => {
       expect(s).toMatchObject({ code: expect.any(String), name: expect.any(String), policy: expect.any(String) });
       for (const k of ["sector", "size", "size_basis", "style", "quality"]) expect(s, `${s.code}.${k}`).toHaveProperty(k);
       for (const k of METRIC_KEYS) expect(s.metrics, `${s.code}.metrics.${k}`).toHaveProperty(k);
-      expect(["買い時", "検討", "様子見"]).toContain(s.signal.label);
+      expect(["買い時", "検討", "様子見", "見送り"]).toContain(s.signal.label);
       expect(Array.isArray(s.signal.reasons)).toBe(true);
       expect(Array.isArray(s.signal.warnings)).toBe(true);
       expect(s.signal.gate).toMatchObject({ passed: expect.any(Boolean), favorable: expect.any(Array), available: expect.any(Array), need: expect.any(Number) });
