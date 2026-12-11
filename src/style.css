@@ -13,7 +13,8 @@ main{max-width:var(--page);margin:0 auto;padding:16px}
 .toolbar input[type=search]{flex:1;min-width:180px}
 input[type=search],input[type=number]{padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
 input[type=number]{width:64px}
-.table-wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.table-wrap{overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.table-wrap.dragging{cursor:grabbing;user-select:none}.table-wrap.dragging tbody tr{cursor:grabbing}   /* マウスで、つかんで横に動かしているとき(はみ出している表は、ドラッグでも動く) */
 table{border-collapse:collapse;width:100%;white-space:nowrap;table-layout:fixed}   /* 列の幅は固定(colgroup)。表示する行で、幅が変わらないように */
 th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left}
 th{font-size:12px;color:var(--mut);cursor:pointer;user-select:none}
@@ -86,7 +87,11 @@ footer{max-width:var(--page);margin:0 auto;padding:8px 16px 32px;color:var(--mut
 .c-increase{color:#1f6b3a;background:#e3f3e8;border:1px solid #7fc79a}
 .c-drop{color:#a33;background:#fdeaea;border:1px solid #e3a3a3}
 .c-drop.weak{color:#fff;background:#c0392b;border-color:#c0392b}
-table.full .name-text{max-width:200px}
+/* くわしく表示の銘柄は、2段: 上が銘柄名(全体の幅を使う)、下が優良・増配・急落のバッジ。名前がバッジで隠れない。バッジがなくても、高さは同じ */
+.badges{display:contents}   /* かんたん表示は、これまでどおり、名前の右に、バッジを並べる */
+table.full .name-line{flex-direction:column;align-items:flex-start;gap:3px}
+table.full .name-text{max-width:100%}
+table.full .badges{display:flex;gap:4px;min-height:19px;max-width:100%;overflow:hidden}
 table.full .who .sub{display:none}   /* くわしく表示は、コードと業種を別の列に出す */   /* くわしく表示は列が多いので、銘柄名の幅を抑えて、横スクロールを避ける */
 /* 行の高さを一定にする(2段のセルがある行と、ない行で、高さが変わらないように) */
 tbody td{height:62px}
@@ -100,8 +105,9 @@ table.full th.stock-cell,table.full th.code-cell,table.full th.fav-cell{backgrou
 /* 列の幅(PC)。かんたんは、銘柄の列が、残りの幅を使う */
 .col-fav{width:44px}.col-code{width:64px}.col-sector{width:120px}.col-size{width:72px}.col-style{width:116px}
 .col-price,.col-yield{width:110px}.col-avg{width:88px}.col-yieldDev{width:96px}.col-inc,.col-nocut{width:76px}.col-buy{width:150px}.col-valueScore,.col-stability,.col-growth{width:72px}
-table.full .col-stock{width:230px}
-table.full{min-width:1510px}   /* くわしく表示は、この幅より狭いときは、横にスクロール */
+table.full .col-stock{width:260px}
+table.full{min-width:1540px}   /* くわしく表示は、この幅より狭いときは、横にスクロール */
+@media(max-width:700px){table.full .col-stock{width:230px}table.full{min-width:1510px}}   /* スマホは、銘柄の列が画面の大半を占めないように、これまでの幅 */
 /* コードの列は、一番左。広い画面では、コードと銘柄の両方を左に固定する(スマホは、銘柄だけを固定) */
 @media(min-width:701px){
   table.full th.code-cell,table.full td.code-cell{position:sticky;left:44px;z-index:2;background:inherit}
@@ -127,6 +133,7 @@ col.wide-only,col.wider-only{display:none}
 .group-l{font-size:12px;color:var(--mut)}.group-v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 table.simple td.n,table.simple th.n{white-space:nowrap}
 .scroll-hint{display:none;margin:0 0 6px}
+.scroll-hint.always{display:block}   /* くわしく表示は、PCでも、横にはみ出すので、操作のヒントを常に出す */
 @media(max-width:700px){
   main{padding:10px 6px}
   .scroll-hint{display:block}

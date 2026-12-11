@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Etf } from "../../types";
 import { fmt } from "../../lib/format";
+import { useDragScroll } from "../../hooks/useDragScroll";
 import { etfBuy, etfInZone, noDividends, type EtfSortDir, type EtfSortKey, type Money } from "../../lib/etf";
 
 /** 円のときは、円建てのリターン(為替を含む)。為替が取れていなければ、ドル建て */
@@ -67,8 +68,9 @@ interface Props {
 }
 
 export default function EtfTable({ rows, sortKey, sortDir, onSort, money, onOpen }: Props) {
+  const wrap = useDragScroll<HTMLDivElement>();
   return (
-    <div className="table-wrap">
+    <div className="table-wrap" ref={wrap}>
       <table className="etf">
         <thead>
           <tr>

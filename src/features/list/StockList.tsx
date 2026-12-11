@@ -83,7 +83,7 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
         <p className="sub scroll-hint">← 横にスクロールすると、続きの項目が見えます。銘柄を押すと、詳細を開きます。</p>
         <ChecklistTable rows={rows} onOpen={onOpen} />
       </> : <>
-        {layout === "full" && <p className="sub scroll-hint">← 横にスクロールすると、続きの列が見えます(銘柄は左に固定)</p>}
+        {layout === "full" && <p className="sub scroll-hint always">← 横にドラッグ(スマホ・タブレットは、スワイプ)すると、続きの列が見えます(銘柄は左に固定)</p>}
         <StockTable rows={rows} layout={layout} priceDate={priceDate} favs={favs} onSort={onSort} onToggleFav={onToggleFav} onOpen={onOpen} />
       </>}
       </>}
