@@ -292,6 +292,59 @@ def test_a_cache_saved_before_fx_existed_gets_fx_added(monkeypatch):
     assert json.loads(config.ETF_DATA_PATH.read_text())["fx"] is not None
 
 
+def vix_series(start=15.0, end="2026-12-08", days=4000, step=0.01):
+    d0 = date.fromisoformat(end) - timedelta(days=days)
+    return [((d0 + timedelta(days=i)).isoformat(), round(start + step * i, 2)) for i in range(days + 1) if (d0 + timedelta(days=i)).weekday() < 5]
+
+
+def test_vix_info_places_the_latest_vix_in_the_history():
+    up = etf.vix_info(vix_series(15.0))                                     # ずっと上がり続けた(最新が、期間中の最高)
+    assert up["percentile"] == 100 and up["value"] == up["max"] and up["chg_1y"] > 0 and up["code"] == "^VIX"
+    down = etf.vix_info([(d, 60.0 - (v - 15.0)) for d, v in vix_series(15.0)])    # ずっと下がり続けた(最新が、期間中の最低)
+    assert down["percentile"] <= 1 and down["value"] == down["min"] and down["chg_1y"] < 0
+    assert up["chart"][0][0] == vix_series()[0][0] and up["chart"][-1][0] == vix_series()[-1][0]
+    assert etf.vix_info(vix_series(15.0, days=100))["chg_1y"] is None       # 1年分の履歴がなければ、1年前との差は出さない
+    assert etf.vix_info(None) is None and etf.vix_info([]) is None
+
+
+def test_run_writes_vix_caches_it_and_survives_a_vix_failure(monkeypatch):
+    monkeypatch.setattr(etf.time, "sleep", lambda s: None)
+    f, _ = fake_fetch()
+    monkeypatch.setattr(etf, "fetch_retry", f)
+    monkeypatch.setattr(etf, "fetch_vix_retry", lambda *a, **k: vix_series(end=TODAY.isoformat()))
+    etf.run(refresh=True, today=TODAY)
+    out = json.loads(config.ETF_DATA_PATH.read_text())
+    assert out["vix"]["date"] == TODAY.isoformat() and out["vix"]["percentile"] == 100
+    # 2回目: VIXも保存済みを使う(取り直さない)
+    monkeypatch.setattr(etf, "fetch_vix_retry", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no refetch")))
+    assert etf.run(refresh=False, today=TODAY) is False
+    assert json.loads(config.ETF_DATA_PATH.read_text())["vix"]["value"] == out["vix"]["value"]
+    # VIXが取れなければ、VIXの欄だけなくして、ETFの出力は続ける
+    config.ETF_RAW_PATH.unlink()
+    monkeypatch.setattr(etf, "fetch_vix_retry", lambda *a, **k: None)
+    etf.run(refresh=True, today=TODAY)
+    out = json.loads(config.ETF_DATA_PATH.read_text())
+    assert out["vix"] is None and len(out["etfs"]) > 0
+
+
+def test_a_cache_saved_before_vix_existed_gets_vix_added(monkeypatch):
+    monkeypatch.setattr(etf.time, "sleep", lambda s: None)
+    f, _ = fake_fetch()
+    monkeypatch.setattr(etf, "fetch_retry", f)
+    etf.run(refresh=True, today=TODAY)                       # VIXなしのキャッシュ(これまでの形)
+    monkeypatch.setattr(etf, "fetch_vix_retry", lambda *a, **k: vix_series(end=TODAY.isoformat()))
+    assert etf.run(refresh=False, today=TODAY) is True       # VIXだけ取って、キャッシュを保存し直す
+    assert json.loads(config.ETF_DATA_PATH.read_text())["vix"] is not None
+
+
+def test_the_sample_has_vix(monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "ETF_DATA_PATH", tmp_path / "etfs.json")
+    etf.main()
+    out = json.loads((tmp_path / "etfs.json").read_text())
+    assert {"code", "date", "value", "years", "avg", "median", "min", "max", "percentile", "chg_1y", "chart"} <= set(out["vix"])
+    assert 10 <= out["vix"]["min"] <= out["vix"]["max"] <= 60
+
+
 def test_new_etfs_are_configured():
     syms = {e["symbol"] for e in config.load_etfs()["etfs"]}
     assert {"PFFD", "AGG", "EDV"} <= syms

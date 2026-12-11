@@ -1,4 +1,4 @@
-import type { Etf, EtfDataset, EtfFx } from "../types";
+import type { Etf, EtfDataset, EtfFx, EtfVix } from "../types";
 import { bigJpy, bigUsd, jpy, usd } from "./format";
 
 export type EtfSortKey =
@@ -87,6 +87,19 @@ export function fxLevel(fx: EtfFx | null | undefined): FxLevel | null {
   if (p >= 80) return { tone: "weak", label: "円安の高値圏", top, note: "円安のときに、ドル建てのETFを買うことになります。円高に戻ると、ドル建ての株価が変わらなくても、円では目減りします。" };
   if (p <= 20) return { tone: "strong", label: "円高の水準", top, note: "円高のときに、ドル建てのETFを買うことになります。円安に戻ると、円では目増しします(為替は、予想できません)。" };
   return { tone: "mid", label: "中間の水準", top, note: "期間中の、中ほどの水準です。" };
+}
+
+export type VixTone = "calm" | "mid" | "warn" | "fear";
+export interface VixLevel { tone: VixTone; label: string; note: string }
+
+/** VIXの水準。一般に使われる目安(15未満・20未満・30未満・30以上)で分ける。VIXがなければ null。買い時・要確認の判定には使わない */
+export function vixLevel(vix: Pick<EtfVix, "value"> | null | undefined): VixLevel | null {
+  const v = vix?.value;
+  if (v == null) return null;
+  if (v < 15) return { tone: "calm", label: "平穏", note: "市場は落ち着いています。株価は上がりやすい反面、急な下落への備えは薄くなりがちです。" };
+  if (v < 20) return { tone: "mid", label: "平常", note: "ふだんの水準です。" };
+  if (v < 30) return { tone: "warn", label: "警戒", note: "不安が強まっています。株価が荒れやすく、ETFの利回りが、株価の下落で高く出ていることがあります。" };
+  return { tone: "fear", label: "恐怖", note: "市場が強い不安の中にあります。株価が大きく動きやすい局面です。落ち着くまで、待つ考え方もあります。" };
 }
 
 export type EtfBuy = "buy" | "check" | null;

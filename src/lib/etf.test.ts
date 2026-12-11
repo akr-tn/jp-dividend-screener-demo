@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Etf, EtfMetrics } from "../types";
-import { defaultEtfDir, defaultEtfPrefs, etfBuy, etfInZone, filterEtfs, fxLevel, makeMoney, noDividends, normalizeEtfPrefs, sortEtfs } from "./etf";
+import { defaultEtfDir, defaultEtfPrefs, etfBuy, etfInZone, filterEtfs, fxLevel, makeMoney, noDividends, normalizeEtfPrefs, sortEtfs, vixLevel } from "./etf";
 
 const mk = (symbol: string, group: string, m: Partial<EtfMetrics>, name = symbol): Etf => ({
   symbol, name, name_en: `${symbol} Fund`, group, category: null, family: null, currency: "USD", inception: null,
@@ -118,5 +118,20 @@ describe("noDividends(金などの、分配金なし)", () => {
     const all = [mk("GLD", "金", { yield: null, to_buy_pct: null, payments_12m: 0 }), mk("VYM", "高配当", { yield: 3, to_buy_pct: -1 })];
     expect(filterEtfs(all, { ...defaultEtfPrefs, onlyZone: true }).map((e) => e.symbol)).toEqual(["VYM"]);
     expect(filterEtfs(all, { ...defaultEtfPrefs }).map((e) => e.symbol)).toEqual(["GLD", "VYM"]);
+  });
+});
+
+describe("VIXの水準(vixLevel)", () => {
+  it("15未満・20未満・30未満・30以上で分ける。境目は上の区分に入る", () => {
+    expect(vixLevel({ value: 12.3 })).toMatchObject({ tone: "calm", label: "平穏" });
+    expect(vixLevel({ value: 15 })).toMatchObject({ tone: "mid", label: "平常" });
+    expect(vixLevel({ value: 19.99 })).toMatchObject({ tone: "mid" });
+    expect(vixLevel({ value: 20 })).toMatchObject({ tone: "warn", label: "警戒" });
+    expect(vixLevel({ value: 29.9 })).toMatchObject({ tone: "warn" });
+    expect(vixLevel({ value: 30 })).toMatchObject({ tone: "fear", label: "恐怖" });
+  });
+  it("VIXがなければ null(画面に出さない)", () => {
+    expect(vixLevel(null)).toBeNull();
+    expect(vixLevel(undefined)).toBeNull();
   });
 });

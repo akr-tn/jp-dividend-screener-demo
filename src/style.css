@@ -189,6 +189,11 @@ table.simple td.n,table.simple th.n{white-space:nowrap}
 .c-fx-weak{color:#8a4b08;background:#fdf1dc;border:1px solid #e3b25e}
 .c-fx-strong{color:#1e4f8a;background:#e4eefb;border:1px solid #8db3e6}
 .c-fx-mid{color:var(--mut);background:var(--bg);border:1px solid var(--line)}
+.vix-ref{margin-left:4px}
+.c-vix-calm{color:#1e4f8a;background:#e4eefb;border:1px solid #8db3e6}
+.c-vix-mid{color:var(--mut);background:var(--bg);border:1px solid var(--line)}
+.c-vix-warn{color:#8a4b08;background:#fdf1dc;border:1px solid #e3b25e}
+.c-vix-fear{color:#9b1c1c;background:#fde8e8;border:1px solid #e59a9a}
 .parts-note{margin:8px 0 0;line-height:1.6}
 .q-badge{white-space:nowrap;margin-left:6px;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600;color:var(--card);background:var(--good);vertical-align:1px}
 

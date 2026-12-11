@@ -8,6 +8,7 @@
 import bisect
 import math
 import random
+import statistics
 import sys
 import time
 from datetime import date, timedelta
@@ -110,6 +111,29 @@ def fetch_fx_retry(tries=3):
     return None
 
 
+VIX_CODE = "^VIX"    # 米国株の恐怖指数(S&P500の、今後30日の変動の予想)。Yahooのコード
+
+
+def fetch_vix():
+    """VIX指数の日次の終値(11年分)を取得する(ネットワーク)。取れなければ例外。"""
+    import yfinance as yf
+    close = yf.Ticker(VIX_CODE).history(period="11y")["Close"].dropna()
+    series = [(i.strftime("%Y-%m-%d"), round(float(c), 2)) for i, c in close.items() if c > 0]
+    if not series:
+        raise RuntimeError("VIX指数が取得できません")
+    return series
+
+
+def fetch_vix_retry(tries=3):
+    for n in range(tries):
+        try:
+            return fetch_vix()
+        except Exception as e:
+            print(f"  retry vix ({n + 1}/{tries}): {e}")
+            time.sleep(5 * (n + 1))
+    return None
+
+
 class Fx:
     """日付から、その日(なければ直前)の円/ドルを引く。"""
 
@@ -146,6 +170,24 @@ def fx_summary(fx):
 def fx_info(fx):
     """etfs.json の fx(最新のレートと、水準)。為替が取れていなければ None"""
     return {"pair": "USDJPY", "date": fx.last[0], "rate": fx.last[1], **fx_summary(fx)} if fx else None
+
+
+def vix_info(series):
+    """etfs.json の vix: 最新のVIXと、取得できた期間(最大11年)の中での水準。取れていなければ None。
+    percentile = 期間中の日のうち、最新と同じかそれより低かった日の割合(%)。100に近いほど、期間中でいちばん高い(不安が強い)。
+    chg_1y = 1年前の値からの差(ポイント。プラスが、不安が強まった)。chart = 週ごとの推移(5営業日ごと)。"""
+    if not series:
+        return None
+    series = sorted(series)
+    cur_d, cur = series[-1]
+    vals = [v for _, v in series]
+    ago_d = (_d(cur_d) - timedelta(days=365)).isoformat()
+    ago = [v for ds, v in series if ds <= ago_d]
+    chg_1y = round(cur - ago[-1], 1) if ago and series[0][0] <= (_d(ago_d) + timedelta(days=14)).isoformat() else None
+    chart = series[::5] + ([series[-1]] if (len(series) - 1) % 5 else [])
+    return {"code": VIX_CODE, "date": cur_d, "value": round(cur, 2), "years": round((_d(cur_d) - _d(series[0][0])).days / 365.25, 1),
+            "avg": round(sum(vals) / len(vals), 1), "median": round(statistics.median(vals), 1), "min": round(min(vals), 1), "max": round(max(vals), 1),
+            "percentile": round(sum(1 for v in vals if v <= cur) / len(vals) * 100), "chg_1y": chg_1y, "chart": [[ds, v] for ds, v in chart]}
 
 
 def ret_parts(prices, adj, fx, today, years):
@@ -370,17 +412,24 @@ def run(refresh: bool, today=None):
     if not records:
         print("ETF: no data fetched; keeping previous file")
         return False
+    vix_series = None
+    if cache is not None:
+        vix_series = next((r["raw"]["vix"] for r in cache["records"] if r["tk"]["code"] == VIX_CODE and r["raw"].get("vix")), None)
+    if vix_series is None:                     # VIXも同じ(取れなくても、ETFの出力は続け、VIXの欄だけなくす)
+        vix_series = fetch_vix_retry()
+        changed = changed or vix_series is not None
     if fx_rates is None:                       # 為替は、保存済みになければ取り直す(失敗しても、ETFの出力は続け、円の表示だけなくす)
         fx_rates = fetch_fx_retry()
         changed = changed or fx_rates is not None
     if changed:
-        saved = records + ([{"tk": {"code": FX_CODE}, "raw": {"fx": fx_rates}}] if fx_rates else [])
+        saved = records + ([{"tk": {"code": FX_CODE}, "raw": {"fx": fx_rates}}] if fx_rates else []) \
+                        + ([{"tk": {"code": VIX_CODE}, "raw": {"vix": vix_series}}] if vix_series else [])
         rawcache.save(config.ETF_RAW_PATH, saved, failed, fetched_on)
     fx = Fx(fx_rates) if fx_rates else None
     order = {e["symbol"]: i for i, e in enumerate(etfs)}
     out = sorted((build(r["raw"], fetched_on, fx) for r in records), key=lambda x: order.get(x["symbol"], 999))
     config.write_etf_dataset(out, fetched_on, sample=False, failed=failed, groups=groups,
-                             fx=fx_info(fx))
+                             fx=fx_info(fx), vix=vix_info(vix_series))
     print(f"ETF ok {len(out)}, failed {failed}")
     return changed
 
@@ -432,9 +481,15 @@ def main(mock=False):
             rates.append((d.isoformat(), round(rate, 3)))
         d += timedelta(days=1)
     fx = Fx(rates)
+    vix, series, d = 18.0, [], today - timedelta(days=11 * 365)
+    while d <= today:                       # 合成のVIX(14〜40のあたりを、ゆるく往復)
+        if d.weekday() < 5:
+            vix = min(60.0, max(10.0, vix * math.exp(rnd.gauss(0.0, 0.05) + 0.03 * (math.log(18.0) - math.log(vix)))))
+            series.append((d.isoformat(), round(vix, 2)))
+        d += timedelta(days=1)
     out = [build(gen(e["symbol"], e, today), today, fx) for e in cfg["etfs"]]
     config.write_etf_dataset(out, today, sample=True, failed=[], groups=cfg["groups"], mock=mock,
-                             fx=fx_info(fx))
+                             fx=fx_info(fx), vix=vix_info(series))
     print("etf sample", len(out))
 
 
