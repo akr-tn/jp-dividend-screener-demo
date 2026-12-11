@@ -106,6 +106,21 @@ describe("sortStocks", () => {
   });
 });
 
+describe("チェックリスト(10項目)", () => {
+  const items = (oks: (boolean | null)[]) => oks.map((ok, i) => ({ n: i + 1, label: `項目${i + 1}`, ok, value: "-", note: "" }));
+  const withChecklist = (base: Stock, oks: (boolean | null)[]): Stock => ({ ...base, checklist: items(oks) });
+  const x = withChecklist(A, [true, true, true, true, true, true, true, false, null, null]);   // ○7
+  const y = withChecklist(B, [true, false, false, false, null, null, null, null, null, null]);   // ○1
+  it("○の数で、絞り込む(判定できない項目は数えない)", () => {
+    expect(filterStocks([x, y], { ...defaultFilters, minPass: 5 }, none)).toEqual([x]);
+    expect(filterStocks([x, y], { ...defaultFilters, minPass: 0 }, none)).toEqual([x, y]);
+  });
+  it("チェックリストのない銘柄は、絞り込むと外れ、並べ替えでは最後になる", () => {
+    expect(filterStocks([x, A], { ...defaultFilters, minPass: 1 }, none)).toEqual([x]);
+    expect(sortStocks([A, y, x], "pass", -1, none)).toEqual([x, y, A]);   // ○7 → ○1 → チェックなし
+  });
+});
+
 describe("買い時ライン", () => {
   const withBuy = (code: string, to: number | null): Stock => {
     const s = stock(code, code);

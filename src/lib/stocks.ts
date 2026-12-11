@@ -1,9 +1,11 @@
 import type { Size, Stock, Style } from "../types";
+import { passCount } from "./watch";
 
 export type SortKey =
   | "fav" | "code" | "name" | "sector" | "size" | "style" | "price" | "yield" | "avg" | "yieldDev" | "cagr" | "roe"
   | "buyYield" | "toBuy" | "inc" | "nocut" | "payout" | "per" | "pbr" | "cap" | "score"
   | "valueScore" | "stability" | "growth"   // 3つの点数
+  | "pass"   // チェックリスト(10項目)の○の数
   | "stock" | "buy";   // 複数の情報をまとめた列(銘柄=銘柄名、買い時=スコアで並べ替え)
 export type SortDir = 1 | -1;
 
@@ -15,6 +17,8 @@ export interface Filters {
   minCap: number;
   onlyBuy: boolean;
   onlyFav: boolean;
+  /** チェックリスト(10項目)で、○がこの数以上(0=絞り込まない) */
+  minPass: number;
   /** 優良銘柄のみ */
   onlyQuality: boolean;
   /** "" = すべて */
@@ -24,7 +28,7 @@ export interface Filters {
   cause: "" | "increase" | "drop";
 }
 
-export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, onlyBuy: false, onlyFav: false, onlyQuality: false, size: "", style: "", cause: "" };
+export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, onlyBuy: false, onlyFav: false, onlyQuality: false, size: "", style: "", cause: "" };
 
 /** 並べ替え用の順序(大型→小型、ディフェンシブ→景気敏感) */
 const SIZE_ORDER: Record<Size, number> = { 大型: 0, 中型: 1, 小型: 2 };
@@ -60,6 +64,7 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
   valueScore: (s) => groupScore(s, "value"),
   stability: (s) => groupScore(s, "stability"),
   growth: (s) => groupScore(s, "growth"),
+  pass: (s) => (s.checklist ? passCount(s) : null),
   stock: (s) => s.name,
   buy: (s) => s.signal.score,
 };
@@ -82,6 +87,7 @@ export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<stri
       (s.metrics.yield ?? 0) >= f.minYield &&
       s.metrics.nocut_years >= f.minNocut &&
       (f.minCap <= 0 || (s.metrics.market_cap ?? 0) >= f.minCap * 1e8) &&
+      (f.minPass <= 0 || passCount(s) >= f.minPass) &&
       (!f.onlyBuy || s.signal.label === "買い時") &&
       (!f.onlyFav || favs.has(s.code)) &&
       (!f.onlyQuality || s.quality) &&

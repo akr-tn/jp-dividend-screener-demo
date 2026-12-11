@@ -16,7 +16,7 @@ export default function FilterBar({ filters: f, onChange, qualityCount }: Props)
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => onChange({ ...f, [k]: v });
   // 狭い画面では、よく使う条件だけを出し、残りは「もっと絞り込む」にたたむ(表を、すぐ見えるようにするため)
   const [open, setOpen] = useState(() => typeof window === "undefined" || !window.matchMedia("(max-width: 700px)").matches);
-  const active = (f.size ? 1 : 0) + (f.style ? 1 : 0) + (f.minNocut > 0 ? 1 : 0) + (f.minCap > 0 ? 1 : 0);
+  const active = (f.size ? 1 : 0) + (f.style ? 1 : 0) + (f.minNocut > 0 ? 1 : 0) + (f.minCap > 0 ? 1 : 0) + (f.minPass > 0 ? 1 : 0);
   return (
     <div className="toolbar">
       <input type="search" placeholder="銘柄名・コードで検索" value={f.query} onChange={(e) => set("query", e.target.value)} />
@@ -43,6 +43,8 @@ export default function FilterBar({ filters: f, onChange, qualityCount }: Props)
         onChange={(e) => set("minNocut", Number(e.target.value) || 0)} />年</label>
       <label>最低時価総額 <input type="number" step="100" min="0" value={f.minCap}
         onChange={(e) => set("minCap", Number(e.target.value) || 0)} />億円</label>
+      <label title="チェックリスト(10項目)で、○(満たす)の数。判定できない項目は、数えません">チェック合格 <input type="number" step="1" min="0" max="10" value={f.minPass}
+        onChange={(e) => set("minPass", Math.min(10, Math.max(0, Math.round(Number(e.target.value) || 0))))} />/10以上</label>
       </>}
     </div>
   );
