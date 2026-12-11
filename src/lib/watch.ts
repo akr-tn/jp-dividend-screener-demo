@@ -3,10 +3,10 @@ import type { Stock } from "../types";
 /** ウォッチ銘柄のチェックリストで、○(満たす)の数 */
 export const passCount = (s: Stock): number => (s.checklist ?? []).filter((c) => c.ok === true).length;
 
-export type WatchSortKey = "code" | "name" | "pass" | "yield";
+export type WatchSortKey = "code" | "name" | "pass" | "yield" | "total";
 export type WatchSortDir = 1 | -1;   // 1=昇順、-1=降順
 
-/** 列を初めて押したときの並び順。コード・銘柄名は昇順、○の数・利回りは大きい順 */
+/** 列を初めて押したときの並び順。コード・銘柄名は昇順、○の数・利回り・総合は大きい順 */
 export const defaultWatchDir = (k: WatchSortKey): WatchSortDir => (k === "code" || k === "name" ? 1 : -1);
 
 const ja = new Intl.Collator("ja");
@@ -25,6 +25,7 @@ export function sortWatch(rows: Stock[], key: WatchSortKey, dir: WatchSortDir): 
   const cmp = (a: Stock, b: Stock): number =>
     key === "code" ? byCode.compare(a.code, b.code)
     : key === "name" ? ja.compare(a.name, b.name)
+    : key === "total" ? a.signal.score - b.signal.score
     : passCount(a) - passCount(b);
   return [...rows].sort((a, b) => cmp(a, b) * dir || tie(a, b));
 }
