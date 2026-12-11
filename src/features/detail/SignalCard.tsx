@@ -47,7 +47,7 @@ export default function SignalCard({ signal: g }: { signal: Signal }) {
       {g.balance_gate && !g.balance_gate.passed && (
         <ul className="warnings gate">
           <li>
-            {g.balance_gate.failed.join("・")}が基準(安定性{g.balance_gate.need.stability}点・成長性{g.balance_gate.need.growth}点)に届かないため、「有望」とは判定しません
+            {g.balance_gate.failed.join("・")}が基準(安定性{g.balance_gate.need.stability}点・成長性{g.balance_gate.need.growth}点)に届かないため、「候補」とは判定しません
           </li>
           {capped && g.warnings.length === 0 && g.gate.passed && !small && <li className="cap">スコアの上限を{g.score}点に制限しています(素点 {g.raw_score}点)</li>}
         </ul>
@@ -62,15 +62,15 @@ export default function SignalCard({ signal: g }: { signal: Signal }) {
         <ul className="warnings gate">
           <li>
             {g.gate.available.length === 0
-              ? "過去との比較ができる指標がないため、「有望」とは判定しません"
-              : `過去と比べて割安と言える指標が足りないため、「有望」とは判定しません(割安 ${g.gate.favorable.length}/${g.gate.available.length}、必要 ${g.gate.need})`}
+              ? "過去との比較ができる指標がないため、「候補」とは判定しません"
+              : `過去と比べて割安と言える指標が足りないため、「候補」とは判定しません(割安 ${g.gate.favorable.length}/${g.gate.available.length}、必要 ${g.gate.need})`}
           </li>
           {capped && g.warnings.length === 0 && <li className="cap">スコアの上限を{g.score}点に制限しています(素点 {g.raw_score}点)</li>}
         </ul>
       )}
       {small && g.size_limit && (
         <ul className="warnings gate">
-          <li>時価総額が{yen(g.size_limit.min)}未満({yen(g.size_limit.market_cap)})のため、「有望」とは判定しません</li>
+          <li>時価総額が{yen(g.size_limit.min)}未満({yen(g.size_limit.market_cap)})のため、「候補」とは判定しません</li>
           {capped && g.warnings.length === 0 && g.gate.passed && <li className="cap">スコアの上限を{g.score}点に制限しています(素点 {g.raw_score}点)</li>}
         </ul>
       )}
@@ -95,7 +95,7 @@ export default function SignalCard({ signal: g }: { signal: Signal }) {
           {g.reasons.map((r, i) => <li key={i} className={r.ok ? "" : "ng"}>{r.text}</li>)}
         </ul>
       )}
-      <div className="sub" style={{ marginTop: 6 }}>スコア70以上=有望 / 50以上=検討 / 未満=様子見(目安)。総合スコアは、割安度40(利回り15・株価の割安度16・タイミング9)・安定性30(配当の安定性18・財務8・株価の安定性・流動性4)・成長性30(成長〈配当・利益〉12・収益性18)の配点の合計です。収益性は、ROE・営業利益率・EPSの成長・売上成長を見ます。割安度は、利回りの水準と、その銘柄自身の過去(利回り・PER・PBR・株価位置)との比較を軸にしています。「有望」には、過去比較の指標のうち2つ以上が割安を示すこと、安定性が50点以上・成長性が40点以上であること(使える指標が少ない場合は判定しません)、時価総額が300億円以上であること(取れない場合は除きません)が必要です。自己資本比率は、金融業では対象外です。PER・PBRの過去は、取得できる直近4〜5期の概算です。金融業などは一部の指標が取得できず、その分は採点から外れます。</div>
+      <div className="sub" style={{ marginTop: 6 }}>スコア70以上=候補 / 50以上=注目 / 未満=様子見(目安)。総合スコアは、割安度40(利回り15・株価の割安度16・タイミング9)・安定性30(配当の安定性18・財務8・株価の安定性・流動性4)・成長性30(成長〈配当・利益〉12・収益性18)の配点の合計です。収益性は、ROE・営業利益率・EPSの成長・売上成長を見ます。割安度は、利回りの水準と、その銘柄自身の過去(利回り・PER・PBR・株価位置)との比較を軸にしています。「候補」には、過去比較の指標のうち2つ以上が割安を示すこと、安定性が50点以上・成長性が40点以上であること(使える指標が少ない場合は判定しません)、時価総額が500億円以上であること(取れない場合は除きません)が必要です。自己資本比率は、金融業では対象外です。PER・PBRの過去は、取得できる直近4〜5期の概算です。金融業などは一部の指標が取得できず、その分は採点から外れます。</div>
       <div className="sub" style={{ marginTop: 6 }}>{DISCLAIMER}</div>
     </div>
   );
