@@ -45,7 +45,7 @@ export default function EtfList({ etfs, error, prefs, onPrefs, onOpen }: Props) 
             ))}
           </span>
         )}
-        <label><input type="checkbox" checked={prefs.onlyZone} onChange={(e) => set("onlyZone", e.target.checked)} /> 利回りが目安以上のみ</label>
+        <label><input type="checkbox" checked={prefs.onlyZone} onChange={(e) => set("onlyZone", e.target.checked)} /> 買い時・要確認のみ</label>
         <span className="list-count">{rows.length === etfs.etfs.length ? `${rows.length}本` : `${rows.length} / ${etfs.etfs.length}本`}</span>
       </div>
       {money.ccy === "jpy" && etfs.fx && (

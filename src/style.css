@@ -64,7 +64,7 @@ footer{max-width:var(--page);margin:0 auto;padding:8px 16px 32px;color:var(--mut
 .in-zone{color:var(--good)}
 .th-sub{font-size:11px;font-weight:400;color:var(--mut)}
 .stale{color:var(--warn)}
-.tags{display:flex;gap:6px;margin-top:4px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .tag,.style{display:inline-block;white-space:nowrap;padding:1px 8px;border-radius:10px;font-size:12px;background:#eef1f5;color:#445}
 .style-ディフェンシブ{background:#e3f3e8;color:#1f6b3a}
 .style-景気敏感{background:#fdeaea;color:#a33}
@@ -82,6 +82,7 @@ footer{max-width:var(--page);margin:0 auto;padding:8px 16px 32px;color:var(--mut
 .name-text{min-width:0;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* 長い銘柄名は省略し、行の高さをそろえる(全体の名前は、マウスを重ねると見える) */
 .name-line .q-badge,.name-line .c-badge{flex:none;margin-left:0}
 .c-badge{white-space:nowrap;margin-left:6px;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600;vertical-align:1px;cursor:help}
+.c-check{color:#8a4b08;background:#fdf1dc;border:1px solid #e3b25e}
 .c-increase{color:#1f6b3a;background:#e3f3e8;border:1px solid #7fc79a}
 .c-drop{color:#a33;background:#fdeaea;border:1px solid #e3a3a3}
 .c-drop.weak{color:#fff;background:#c0392b;border-color:#c0392b}

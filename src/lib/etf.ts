@@ -70,6 +70,15 @@ export const noDividends = (e: Etf): boolean => e.annual_dividends.length === 0 
 /** 現在の利回りが、目安利回り以上か(目安がなければ false) */
 export const etfInZone = (e: Etf): boolean => (e.metrics.to_buy_pct ?? 1) <= 0;
 
+/**
+ * ETFの買い時フラグ。日本株の「買い時」と違い、決算がないので、利回りの位置だけで決める簡易な判定。
+ *  - "buy"   : 利回りが目安(過去10年の月末利回りの上位25%ライン)以上で、直近の通年の分配が減っていない
+ *  - "check" : 利回りは目安以上だが、直近の通年の分配が減っている(利回りが、株価の下落や、分配の不安定さで高く出ている可能性)
+ *  - null    : 目安未満、目安が出せない、分配金なし(金など)
+ */
+export type EtfBuy = "buy" | "check" | null;
+export const etfBuy = (e: Etf): EtfBuy => (!etfInZone(e) || noDividends(e) ? null : e.metrics.nocut_years >= 1 ? "buy" : "check");
+
 export function filterEtfs(etfs: Etf[], f: EtfFilters): Etf[] {
   const needle = f.query.trim().toLowerCase();
   return etfs.filter(
