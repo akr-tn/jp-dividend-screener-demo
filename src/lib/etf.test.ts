@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Etf, EtfMetrics } from "../types";
-import { defaultEtfDir, defaultEtfPrefs, etfBuy, etfInZone, filterEtfs, makeMoney, noDividends, normalizeEtfPrefs, sortEtfs } from "./etf";
+import { defaultEtfDir, defaultEtfPrefs, etfBuy, etfInZone, filterEtfs, fxLevel, makeMoney, noDividends, normalizeEtfPrefs, sortEtfs } from "./etf";
 
 const mk = (symbol: string, group: string, m: Partial<EtfMetrics>, name = symbol): Etf => ({
   symbol, name, name_en: `${symbol} Fund`, group, category: null, family: null, currency: "USD", inception: null,
@@ -89,6 +89,22 @@ describe("ETFの買い時フラグ", () => {
     expect(etfBuy(mk("D", "g", { yield: 2, to_buy_pct: 10, nocut_years: 8 }))).toBeNull();
     expect(etfBuy(mk("E", "g", { yield: null, to_buy_pct: null }))).toBeNull();
     expect(etfBuy(mk("GLD", "金", { yield: null, to_buy_pct: -1, payments_12m: 0 }))).toBeNull();
+  });
+});
+
+describe("為替の水準(fxLevel)", () => {
+  const fx = (percentile?: number) => ({ pair: "USDJPY", date: "2026-12-11", rate: 160, ...(percentile == null ? {} : { percentile }) });
+  it("円安の高値圏(上位20%)・円高の水準(下位20%)・中間に分ける。ちょうど境目は、極端な側", () => {
+    expect(fxLevel(fx(97))).toMatchObject({ tone: "weak", label: "円安の高値圏", top: 3 });
+    expect(fxLevel(fx(80))?.tone).toBe("weak");
+    expect(fxLevel(fx(79))?.tone).toBe("mid");
+    expect(fxLevel(fx(21))?.tone).toBe("mid");
+    expect(fxLevel(fx(20))).toMatchObject({ tone: "strong", label: "円高の水準" });
+  });
+  it("期間中でいちばんの円安でも、順位は1%以上。水準のデータがなければ null(古いデータ)", () => {
+    expect(fxLevel(fx(100))?.top).toBe(1);
+    expect(fxLevel(fx())).toBeNull();
+    expect(fxLevel(null)).toBeNull();
   });
 });
 

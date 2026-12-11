@@ -1,4 +1,4 @@
-import type { Etf, EtfDataset } from "../types";
+import type { Etf, EtfDataset, EtfFx } from "../types";
 import { bigJpy, bigUsd, jpy, usd } from "./format";
 
 export type EtfSortKey =
@@ -76,6 +76,19 @@ export const etfInZone = (e: Etf): boolean => (e.metrics.to_buy_pct ?? 1) <= 0;
  *  - "check" : 利回りは目安以上だが、直近の通年の分配が減っている(利回りが、株価の下落や、分配の不安定さで高く出ている可能性)
  *  - null    : 目安未満、目安が出せない、分配金なし(金など)
  */
+export type FxTone = "weak" | "mid" | "strong";
+export interface FxLevel { tone: FxTone; label: string; /** 取得期間の中での、円安のほうからの順位(%)。1が最も円安 */ top: number; note: string }
+
+/** 円/ドルの水準。円安の高値圏(期間中の上位20%)・円高の水準(下位20%)・中間。水準のデータがなければ null */
+export function fxLevel(fx: EtfFx | null | undefined): FxLevel | null {
+  const p = fx?.percentile;
+  if (p == null) return null;
+  const top = Math.max(1, 100 - p);
+  if (p >= 80) return { tone: "weak", label: "円安の高値圏", top, note: "円安のときに、ドル建てのETFを買うことになります。円高に戻ると、ドル建ての株価が変わらなくても、円では目減りします。" };
+  if (p <= 20) return { tone: "strong", label: "円高の水準", top, note: "円高のときに、ドル建てのETFを買うことになります。円安に戻ると、円では目増しします(為替は、予想できません)。" };
+  return { tone: "mid", label: "中間の水準", top, note: "期間中の、中ほどの水準です。" };
+}
+
 export type EtfBuy = "buy" | "check" | null;
 export const etfBuy = (e: Etf): EtfBuy => (!etfInZone(e) || noDividends(e) ? null : e.metrics.nocut_years >= 1 ? "buy" : "check");
 

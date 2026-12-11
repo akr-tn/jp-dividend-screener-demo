@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Etf, EtfDataset } from "../../types";
 import { fmt, md, ymd } from "../../lib/format";
-import { etfBuy, etfInZone, makeMoney, noDividends, type Ccy } from "../../lib/etf";
+import { etfBuy, etfInZone, fxLevel, makeMoney, noDividends, type Ccy } from "../../lib/etf";
 import type { RefLine } from "../../components/charts/LineChart";
 import BarChart from "../../components/charts/BarChart";
 import LineChart from "../../components/charts/LineChart";
@@ -115,6 +115,28 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
       </div>
 
       {group && <Card title={`グループ: ${group.name}`}><p style={{ margin: 0 }}>{group.note}</p></Card>}
+
+      {e.jpy?.ret_parts && e.jpy.ret_parts.length > 0 && (
+        <Card title="円建てリターンの内訳(年率)">
+          <table className="fin parts">
+            <thead><tr><th>期間</th><th className="n">株価の変化</th><th className="n">分配金</th><th className="n">為替</th><th className="n">円建て</th></tr></thead>
+            <tbody>{e.jpy.ret_parts.map((p) => (
+              <tr key={p.years}>
+                <td>{p.years}年</td>
+                <td className={`n${p.price < 0 ? " neg" : ""}`}>{signed(p.price)}</td>
+                <td className="n">{noDividends(e) ? "-" : signed(p.dividend)}</td>
+                <td className={`n${p.fx < 0 ? " neg" : ""}`}>{signed(p.fx)}</td>
+                <td className={`n${p.total < 0 ? " neg" : ""}`}><b>{signed(p.total)}</b></td>
+              </tr>
+            ))}</tbody>
+          </table>
+          <p className="sub parts-note">
+            円建てのリターンが、ドル建ての<b>株価の変化</b>、<b>分配金</b>を再投資した分、<b>為替</b>(プラスが円安、マイナスが円高)のどれで生まれたかを、年率で分けています。
+            3つは掛け算(複利)で重なるので、足し算とは、少しずれます。ドル建てのリターンは、株価と分配金の2つを掛けたものです。
+            {fxLevel(data.fx)?.tone === "weak" && " いまは、円安の高値圏です。円高に戻ると、為替の分が、マイナスに働きます。"}
+          </p>
+        </Card>
+      )}
 
       <div className="two">
         <Card title={`利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}><LineChart points={e.yield_history} lines={lines} unit="%" /></Card>
