@@ -153,8 +153,8 @@ def _pbr(m) -> Optional[Rule]:
     pbr = m.get("pbr")
     if not pbr or pbr <= 0:
         return None
-    pts = _tier(pbr, [(1.0, 3), (1.5, 2), (2.0, 1)], reverse=True)
-    return Rule(VALUATION, 3, pts, pbr <= 1.5, f"PBR {pbr:.2f}倍(1.5倍以下で割安目安)")
+    pts = _tier(pbr, [(1.0, 3), (1.5, 1)], reverse=True)       # 1倍以下で満点(割安)。1.5倍以下は、一部だけ
+    return Rule(VALUATION, 3, pts, pbr <= 1.0, f"PBR {pbr:.2f}倍(1倍以下で割安目安)")
 
 
 def _sector_relative(m) -> Optional[Rule]:
