@@ -32,7 +32,6 @@ th.fav-cell{font-size:16px;color:#f59e0b}
   .star-btn{font-size:21px;padding:6px 3px}
   table.simple th,table.simple td{padding-left:3px;padding-right:3px}   /* ★の列が増えた分、横幅を詰める(横にスクロールしないように) */
   table.simple th.fav-cell,table.simple td.fav-cell{padding:0}
-  table.full th.stock-cell,table.full td.stock-cell{left:32px}
 }
 td.fav-cell:hover .star-btn{color:#f59e0b}
 .badge{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid}
@@ -107,7 +106,10 @@ table.full th.stock-cell,table.full th.code-cell,table.full th.fav-cell{backgrou
 .col-price,.col-yield{width:110px}.col-avg{width:88px}.col-yieldDev{width:96px}.col-inc,.col-nocut{width:76px}.col-buy{width:150px}.col-valueScore,.col-stability,.col-growth{width:72px}
 table.full .col-stock{width:260px}
 table.full{min-width:1540px}   /* くわしく表示は、この幅より狭いときは、横にスクロール */
-@media(max-width:700px){table.full .col-stock{width:230px}table.full{min-width:1510px}}   /* スマホは、銘柄の列が画面の大半を占めないように、これまでの幅 */
+@media(max-width:700px){
+  table.full .col-stock{width:230px}table.full{min-width:1510px}   /* スマホは、銘柄の列が画面の大半を占めないように、これまでの幅 */
+  table.full th.stock-cell,table.full td.stock-cell{left:32px}   /* ★の列(32px)のすぐ右に固定する。基本の left:44px より後ろに書く(前に書くと負けて、★との間に12pxのすき間ができ、後ろの文字が透けて見えた) */
+}
 /* コードの列は、一番左。広い画面では、コードと銘柄の両方を左に固定する(スマホは、銘柄だけを固定) */
 @media(min-width:701px){
   table.full th.code-cell,table.full td.code-cell{position:sticky;left:44px;z-index:2;background:inherit}
@@ -230,8 +232,9 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .neg{color:var(--bad)}
 .etf-sample{background:#fef3c7;color:#78350f;padding:8px 12px;border-radius:8px;font-size:13px;margin:0 0 10px}
 @media (max-width:700px){
-  table.etf th.code-cell,table.etf td.code-cell{position:static;width:60px;min-width:60px;padding-left:8px;padding-right:4px}   /* 狭い画面では、コードは横に流し、名称だけを左に固定する */
-  table.etf th.stock-cell,table.etf td.stock-cell{left:0;min-width:150px}
+  /* 狭い画面では、コード(60px)だけを左に固定し、名称は、ほかの列と一緒に横に流す(名称を固定すると、画面の7割を占め、スワイプできる場所が、株価から右だけになるため) */
+  table.etf th.code-cell,table.etf td.code-cell{width:60px;min-width:60px;padding-left:8px;padding-right:4px;box-shadow:1px 0 0 var(--line)}
+  table.etf th.stock-cell,table.etf td.stock-cell{position:static;min-width:150px;box-shadow:none}
   table.etf .name-text{max-width:150px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}   /* 長い名前は2行までにして、行の高さをそろえる */
 }
 @media (max-width:700px){
