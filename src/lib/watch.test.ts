@@ -40,6 +40,13 @@ describe("ウォッチタブの並べ替え", () => {
     expect(codes(sortWatch(xs, "yield", -1))).toEqual(["2222", "4444", "1111", "3333"]);
     expect(codes(sortWatch(xs, "yield", 1))).toEqual(["1111", "4444", "2222", "3333"]);
   });
+  it("総合スコア順は、高い順が初期。同じ点は、コード順で揺れない", () => {
+    const sc = (code: string, score: number) => ({ ...mk(code, code, []), signal: { score } }) as unknown as Stock;
+    const xs = [sc("1111", 55), sc("2222", 72), sc("3333", 55), sc("4444", 40)];
+    expect(defaultWatchDir("total")).toBe(-1);
+    expect(codes(sortWatch(xs, "total", -1))).toEqual(["2222", "1111", "3333", "4444"]);
+    expect(codes(sortWatch(xs, "total", 1))).toEqual(["4444", "1111", "3333", "2222"]);
+  });
   it("元の配列を、書き換えない", () => {
     const before = codes(rows);
     sortWatch(rows, "code", 1);

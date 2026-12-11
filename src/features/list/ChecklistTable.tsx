@@ -55,7 +55,7 @@ export default function ChecklistTable({ rows, onOpen }: Props) {
             <th className="n guide" onClick={() => onSort("yield")} title="押すと、現在の利回りの高い順に並びます(もう一度押すと、逆順)。下段の「目安」は、過去10年の月末利回りの上位25%ライン(第3四分位数)で、「すべて」タブの目安利回りと同じです。現在の利回りが目安以上なら、緑で表示します">利回り{arrow("yield")}</th>
             {HEADS.map((h, i) => <th key={i} className="h">{h}</th>)}
             {REF.map((r, i) => <th key={r.key} className={`n ref${i === 0 ? " first" : ""}`} title={r.title}>{r.label}</th>)}
-            <th className="n ref" title="総合スコアと判定(割安度・安定性・成長性を合わせた点数)。⚠は、スコアに上限がかかる警告があること">総合</th>
+            <th className="n ref" onClick={() => onSort("total")} title="総合スコアと判定(割安度・安定性・成長性を合わせた点数)。⚠は、スコアに上限がかかる警告があること。押すと、スコアの高い順に並びます(もう一度押すと、逆順)">総合{arrow("total")}</th>
           </tr>
         </thead>
         <tbody>
