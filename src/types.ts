@@ -259,9 +259,24 @@ export interface EtfJpy {
   ttm_dividend: number | null;
   price_history: Point[]; annual_dividends: AnnualDividend[];
   ret_1y: number | null; ret_3y: number | null; ret_5y: number | null;
+  /** 円建ての年率リターンの内訳(1・3・5年。履歴が足りない期間はない)。古いデータにはない */
+  ret_parts?: EtfRetPart[];
 }
-/** 円/ドルの為替(1ドルが何円か)。最新の値 */
-export interface EtfFx { pair: string; date: string; rate: number }
+/** 円建ての年率リターン(total)を、株価・分配金・為替に分けたもの(%)。掛け算で重なるので、足し算とは少しずれる */
+export interface EtfRetPart { years: number; price: number; dividend: number; fx: number; total: number }
+/** 円/ドルの為替(1ドルが何円か)。最新の値と、取得できた期間(最大11年)の中での水準。水準は、古いデータにはない */
+export interface EtfFx {
+  pair: string; date: string; rate: number;
+  years?: number; avg?: number; min?: number; max?: number;
+  /** 期間中の日のうち、最新と同じか、より円高だった日の割合(%)。100に近いほど、期間中でいちばんの円安に近い */
+  percentile?: number;
+  /** 期間の平均からの乖離(%。プラスが円安) */
+  dev_pct?: number;
+  /** 1年前からの変化(%。プラスが円安)。1年分の履歴がなければ null */
+  chg_1y?: number | null;
+  /** 週ごとの推移 */
+  chart?: Point[];
+}
 export interface EtfDataset {
   generated: string; sample: boolean; mock: boolean; failed: string[]; fx: EtfFx | null; groups: EtfGroup[]; etfs: Etf[];
 }

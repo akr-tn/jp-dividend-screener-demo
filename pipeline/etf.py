@@ -126,6 +126,48 @@ class Fx:
         return self.rates[-1]
 
 
+def fx_summary(fx):
+    """為替の水準: 最新の円/ドルが、取得できた期間(最大11年)の中で、どこにあるか。
+    percentile = 期間中の日のうち、最新と同じかそれより円高だった日の割合(%)。100に近いほど、期間中でいちばん円安に近い。
+    dev_pct = 期間の平均からの乖離(%。プラスが、円安)。chg_1y = 1年前からの変化(%。プラスが、円安)。chart = 週ごとの推移(5営業日ごと)。
+    """
+    rates = fx.rates
+    cur_d, cur = rates[-1]
+    vals = [r for _, r in rates]
+    avg = sum(vals) / len(vals)
+    ago_d = (_d(cur_d) - timedelta(days=365)).isoformat()
+    chg_1y = round((cur / fx.at(ago_d) - 1) * 100, 1) if rates[0][0] <= (_d(ago_d) + timedelta(days=14)).isoformat() else None
+    chart = rates[::5] + ([rates[-1]] if (len(rates) - 1) % 5 else [])
+    return {"years": round((_d(cur_d) - _d(rates[0][0])).days / 365.25, 1), "avg": round(avg, 2), "min": round(min(vals), 2), "max": round(max(vals), 2),
+            "percentile": round(sum(1 for v in vals if v <= cur) / len(vals) * 100), "dev_pct": round((cur / avg - 1) * 100, 1), "chg_1y": chg_1y,
+            "chart": [[ds, r] for ds, r in chart]}
+
+
+def fx_info(fx):
+    """etfs.json の fx(最新のレートと、水準)。為替が取れていなければ None"""
+    return {"pair": "USDJPY", "date": fx.last[0], "rate": fx.last[1], **fx_summary(fx)} if fx else None
+
+
+def ret_parts(prices, adj, fx, today, years):
+    """円建ての年率リターンを、株価・分配金・為替に分ける。(リターンは掛け算で重なるので、合計は、足し算とは少しずれる)
+    price = ドル建ての株価の変化(分配金を除く)、dividend = 分配金を再投資した分、fx = 円/ドルの変化(プラスが円安)、total = 円建てのリターン。
+    total_return(adj_jpy, ...) と同じ基準日を使うので、total は ret_Ny(円建て)と一致する。履歴が足りなければ None。
+    """
+    if not adj or not prices:
+        return None
+    at = (today - timedelta(days=int(365.25 * years))).isoformat()
+    if adj[0][0] > (_d(at) + timedelta(days=14)).isoformat():
+        return None
+    i = max(bisect.bisect_right([p[0] for p in adj], at) - 1, 0)
+    (bd, ba), (ed, ea) = adj[i], adj[-1]
+    pb, pe = price_on(prices, bd), price_on(prices, ed)
+    if not (ba and pb and pe and ba > 0 and pb > 0):
+        return None
+    usd, px, fxr = ea / ba, pe / pb, fx.at(ed) / fx.at(bd)
+    ann = lambda r: round((r ** (1 / years) - 1) * 100, 1)
+    return {"years": years, "price": ann(px), "dividend": ann(usd / px), "fx": ann(fxr), "total": ann(usd * fxr)}
+
+
 def fetch_retry(symbol, meta, tries=3):
     for n in range(tries):
         try:
@@ -244,6 +286,7 @@ def build(raw, today=None, fx=None):
             "price_history": [[ds, round(p * fx.at(ds), 1)] for ds, p in weekly],
             "annual_dividends": [{"year": y, "dividend": round(by_year.get(y, 0), 1)} for y in annual][-10:],
             "ret_1y": total_return(adj_jpy, today, 1), "ret_3y": total_return(adj_jpy, today, 3), "ret_5y": total_return(adj_jpy, today, 5),
+            "ret_parts": [p for p in (ret_parts(prices, adj, fx, today, y) for y in (1, 3, 5)) if p],
         }
     return {
         "symbol": raw["symbol"], "name": meta.get("name") or info.get("longName") or raw["symbol"], "name_en": info.get("longName") or info.get("shortName"),
@@ -337,7 +380,7 @@ def run(refresh: bool, today=None):
     order = {e["symbol"]: i for i, e in enumerate(etfs)}
     out = sorted((build(r["raw"], fetched_on, fx) for r in records), key=lambda x: order.get(x["symbol"], 999))
     config.write_etf_dataset(out, fetched_on, sample=False, failed=failed, groups=groups,
-                             fx={"pair": "USDJPY", "date": fx.last[0], "rate": fx.last[1]} if fx else None)
+                             fx=fx_info(fx))
     print(f"ETF ok {len(out)}, failed {failed}")
     return changed
 
@@ -391,7 +434,7 @@ def main(mock=False):
     fx = Fx(rates)
     out = [build(gen(e["symbol"], e, today), today, fx) for e in cfg["etfs"]]
     config.write_etf_dataset(out, today, sample=True, failed=[], groups=cfg["groups"], mock=mock,
-                             fx={"pair": "USDJPY", "date": fx.last[0], "rate": fx.last[1]})
+                             fx=fx_info(fx))
     print("etf sample", len(out))
 
 

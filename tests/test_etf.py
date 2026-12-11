@@ -217,6 +217,51 @@ def test_build_adds_yen_series_with_the_rate_of_each_day():
     assert [a["year"] for a in weak["jpy"]["annual_dividends"]] == [a["year"] for a in weak["annual_dividends"]]
 
 
+def test_fx_summary_places_the_latest_rate_in_the_history():
+    up = etf.fx_summary(etf.Fx(fx_rates(100.0)))                 # ずっと円安が進んだ(最新が、期間中の最高)
+    assert up["percentile"] == 100 and up["dev_pct"] > 0 and up["max"] == etf.Fx(fx_rates(100.0)).last[1]
+    assert up["years"] == pytest.approx(4000 / 365.25, abs=0.1)
+    assert up["chg_1y"] == pytest.approx((up["max"] / (up["max"] - 3.65) - 1) * 100, abs=0.2)
+    down = etf.fx_summary(etf.Fx([(d, 200.0 - (r - 100.0)) for d, r in fx_rates(100.0)]))   # ずっと円高が進んだ(最新が、期間中の最安)
+    assert down["percentile"] < 5 and down["dev_pct"] < 0 and down["chg_1y"] < 0
+    assert up["chart"][0][0] == fx_rates()[0][0] and up["chart"][-1][0] == etf.Fx(fx_rates()).last[0]     # 週ごとの推移。最初と最新を含む
+    assert len(up["chart"]) < 900
+
+
+def test_fx_summary_without_a_year_of_history_has_no_one_year_change():
+    short = etf.fx_summary(etf.Fx(fx_rates(100.0, days=100)))
+    assert short["chg_1y"] is None and short["percentile"] == 100
+
+
+def test_ret_parts_split_the_yen_return_into_price_dividends_and_fx():
+    raw = raw_etf(price=100.0, quarterly=1.0)
+    raw["adj"] = [(d, round(p * 1.0002 ** i, 6)) for i, (d, p) in enumerate(raw["prices"][-1500:])]      # 株価は横ばいで、分配金の再投資だけで増える
+    out = etf.build(raw, TODAY, etf.Fx(fx_rates()))
+    parts = {p["years"]: p for p in out["jpy"]["ret_parts"]}
+    assert set(parts) == {1, 3, 5}
+    for y, k in ((1, "ret_1y"), (3, "ret_3y"), (5, "ret_5y")):
+        p = parts[y]
+        assert p["price"] == 0.0 and p["dividend"] > 0 and p["fx"] > 0               # 円安が進んだので、為替がプラス
+        assert p["total"] == pytest.approx(out["jpy"][k], abs=0.1)                  # 円建てのリターンと、一致する
+        assert (1 + p["price"] / 100) * (1 + p["dividend"] / 100) * (1 + p["fx"] / 100) == pytest.approx(1 + p["total"] / 100, abs=0.003)
+    flat = etf.build(raw, TODAY, etf.Fx([("2000-01-01", 100.0)]))
+    assert all(p["fx"] == 0.0 for p in flat["jpy"]["ret_parts"])                  # 為替が動かなければ、為替は0
+
+
+def test_ret_parts_needs_enough_history():
+    raw = raw_etf(price=100.0, quarterly=1.0, years=2)
+    out = etf.build(raw, TODAY, etf.Fx(fx_rates()))
+    assert [p["years"] for p in out["jpy"]["ret_parts"]] == [1]                     # 履歴が2年しかないので、3年・5年は出ない
+
+
+def test_dataset_fx_carries_the_level_and_the_sample_has_it(monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "ETF_DATA_PATH", tmp_path / "etfs.json")
+    etf.main()
+    out = json.loads((tmp_path / "etfs.json").read_text())
+    assert {"pair", "date", "rate", "years", "avg", "min", "max", "percentile", "dev_pct", "chg_1y", "chart"} <= set(out["fx"])
+    assert all(e["jpy"]["ret_parts"] for e in out["etfs"])
+
+
 def test_run_writes_fx_caches_it_and_survives_a_fx_failure(monkeypatch):
     monkeypatch.setattr(etf.time, "sleep", lambda s: None)
     f, _ = fake_fetch()

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { EtfDataset } from "../../types";
 import { defaultEtfDir, filterEtfs, makeMoney, sortEtfs, type Ccy, type EtfPrefs, type EtfSortKey } from "../../lib/etf";
 import EtfTable from "./EtfTable";
+import FxCard from "./FxCard";
 
 interface Props {
   etfs: EtfDataset | null;
@@ -48,6 +49,7 @@ export default function EtfList({ etfs, error, prefs, onPrefs, onOpen }: Props) 
         <label><input type="checkbox" checked={prefs.onlyZone} onChange={(e) => set("onlyZone", e.target.checked)} /> 買い時・要確認のみ</label>
         <span className="list-count">{rows.length === etfs.etfs.length ? `${rows.length}本` : `${rows.length} / ${etfs.etfs.length}本`}</span>
       </div>
+      <FxCard fx={etfs.fx} />
       {money.ccy === "jpy" && etfs.fx && (
         <p className="sub tab-note">円表示: 株価・純資産は、{etfs.fx.date}時点の1ドル={etfs.fx.rate.toFixed(2)}円で換算しています。リターンは、為替の変動(円高・円安)を含む円建ての実績です。利回り(%)は、ドルでも円でも同じ値です。</p>
       )}
