@@ -31,7 +31,9 @@ jobs:
           key: ml-panel2-v1
       - name: Goal-aligned check
         run: python -m scripts_tmp.ml_check2 bt/panel2.csv.gz ml-report2.md
+      - name: Explore models for buy-timing
+        run: python -m scripts_tmp.ml_explore bt/panel2.csv.gz ml-report3.md
       - name: Summary
         if: always()
         run: |
-          for f in ml-report.md ml-report2.md; do if [ -f $f ]; then cat $f >> "$GITHUB_STEP_SUMMARY"; fi; done
+          for f in ml-report.md ml-report2.md ml-report3.md; do if [ -f $f ]; then cat $f >> "$GITHUB_STEP_SUMMARY"; fi; done
