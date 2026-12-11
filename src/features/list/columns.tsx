@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Stock } from "../../types";
 import { groupScore, inBuyZone, isHighDev, isStalePrice, type SortKey } from "../../lib/stocks";
+import { passCount } from "../../lib/watch";
 import { fmt, md, price, yen } from "../../lib/format";
 import { causeBadges, tierOf } from "../../lib/wording";
 
@@ -126,6 +127,11 @@ const COLUMNS: Record<SortKey, Column> = {
   valueScore: scoreColumn("割安度", "value", "割安度(0〜100)。利回りの水準・過去との比較・PER・PBR・株価位置・タイミング"),
   stability: scoreColumn("安定性", "stability", "安定性(0〜100)。非減配・配当性向・黒字・有利子負債・自己資本比率・フリーCF・株価の変動"),
   growth: scoreColumn("成長性", "growth", "成長性(0〜100)。配当・売上・利益・EPSの成長、連続増配、ROE・営業利益率"),
+  pass: {
+    label: "チェック", numeric: true,
+    title: "チェックリスト(10項目)で、○(満たす)の数。判定できない項目は、数えません。総合スコアや優良とは別の基準です(詳細画面で、項目ごとに見られます)",
+    render: (s) => s.checklist ? <><b>{passCount(s)}</b><span className="sub"> / 10</span></> : "-",
+  },
   buy: {
     label: "総合", numeric: true,
     title: "総合スコアと判定(割安度・安定性・成長性を合わせた点数)。下の行は、目安利回りになる株価まであと何%下がればよいか(過去の統計で、値上がりを示すものではありません)",
@@ -168,7 +174,7 @@ export const WIDER_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["valueScore", 
  */
 export const VIEW_COLUMNS: Record<Layout, SortKey[]> = {
   simple: ["fav", "code", "stock", "size", "style", "price", "yield", "inc", "nocut", "valueScore", "stability", "growth", "buy"],
-  full: ["fav", "code", "stock", "sector", "size", "style", "price", "yield", "avg", "yieldDev", "inc", "nocut", "valueScore", "stability", "growth", "buy"],     // PER・PBR・配当性向は詳細画面で見る
+  full: ["fav", "code", "stock", "sector", "size", "style", "price", "yield", "avg", "yieldDev", "inc", "nocut", "valueScore", "stability", "growth", "pass", "buy"],     // PER・PBR・配当性向は詳細画面で見る
 };
 
 /** 切り替えたときの初期の並び順(どちらのタブも、買い時スコア) */

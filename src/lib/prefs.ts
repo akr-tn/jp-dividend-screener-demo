@@ -31,6 +31,7 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
       minYield: num(f.minYield, d.minYield),
       minNocut: num(f.minNocut, d.minNocut),
       minCap: num(f.minCap, d.minCap),
+      minPass: num(f.minPass, d.minPass),
       onlyBuy: bool(f.onlyBuy, d.onlyBuy),
       onlyFav: bool(f.onlyFav, d.onlyFav),
       onlyQuality: bool(f.onlyQuality, false) || r.view === "quality",   // 以前は「優良銘柄」のタブ(view)だった。タブをなくして、絞り込みの「優良のみ」にした

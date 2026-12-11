@@ -7,6 +7,7 @@ import BarChart from "../../components/charts/BarChart";
 import LineChart from "../../components/charts/LineChart";
 import FinancialsTable from "./FinancialsTable";
 import SignalCard from "./SignalCard";
+import ChecklistCard from "./ChecklistCard";
 
 function Kpi({ label, children }: { label: string; children: ReactNode }) {
   return <div className="kpi"><div className="l">{label}</div><div className="v">{children}</div></div>;
@@ -105,6 +106,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
           <div className="sub" style={{ marginTop: 6 }}>tickers.json で手動管理。最新はIR資料で確認してください。</div>
         </Card>
       </div>
+      <ChecklistCard stock={s} />
 
       {s.extras && <Extras s={s} />}
 
