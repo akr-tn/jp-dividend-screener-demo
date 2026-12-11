@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useDragScroll } from "../../hooks/useDragScroll";
+import { useFitViewport } from "../../hooks/useFitViewport";
 import type { ChecklistItem, Stock } from "../../types";
 import { fmt } from "../../lib/format";
 import { groupScore, inBuyZone } from "../../lib/stocks";
@@ -35,6 +36,7 @@ interface Props {
 
 export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort }: Props) {
   const wrap = useDragScroll<HTMLDivElement>();
+  useFitViewport(wrap);
   const sorted = useMemo(() => sortWatch(rows, sort.key, sort.dir), [rows, sort]);
   const onSort = (key: WatchSortKey) => setSort(sort.key === key ? { key, dir: sort.dir === 1 ? -1 : 1 } : { key, dir: defaultWatchDir(key) });
   const arrow = (key: WatchSortKey) => (sort.key === key ? (sort.dir === 1 ? " ▲" : " ▼") : "");
