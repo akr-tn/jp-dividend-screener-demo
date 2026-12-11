@@ -15,7 +15,7 @@ from datetime import date, timedelta
 
 from . import config, rawcache
 from .metrics import (PRICE_CHART_YEARS, YIELD_YEARS, annual_dividends, buy_line, deviation_score, drawdown_from_high,
-                      price_on, price_position, quantile, streaks, ttm_at, volatility, yield_history, _d)
+                      price_on, price_position, streaks, ttm_at, volatility, weekly, yield_history, _d)
 
 ADJ_YEARS = 6          # トータルリターン(最長5年)に使う、配当込みの株価の期間
 DESC_MAX = 700         # 説明文(英語)の最大文字数
@@ -91,47 +91,46 @@ def fetch(symbol, meta):
 FX_CODE = "JPY=X"      # 円/ドルの為替(1ドルが何円か)。Yahooのコード
 
 
-def fetch_fx():
-    """円/ドルの日次の終値(11年分)を取得する(ネットワーク)。取れなければ例外。"""
+def _fetch_daily_close(code, digits, what):
+    """Yahooの指数・為替の、日次の終値(11年分)を [(日付, 値)] で取得する(ネットワーク)。取れなければ例外。"""
     import yfinance as yf
-    close = yf.Ticker(FX_CODE).history(period="11y")["Close"].dropna()
-    rates = [(i.strftime("%Y-%m-%d"), round(float(c), 3)) for i, c in close.items() if c > 0]
-    if not rates:
-        raise RuntimeError("円/ドルの為替が取得できません")
-    return rates
+    close = yf.Ticker(code).history(period="11y")["Close"].dropna()
+    series = [(i.strftime("%Y-%m-%d"), round(float(c), digits)) for i, c in close.items() if c > 0]
+    if not series:
+        raise RuntimeError(f"{what}が取得できません")
+    return series
+
+
+def _retry(fetch_once, label, tries=3):
+    """取得を、間をあけて数回やり直す。取れなければ None(呼ぶ側は、その欄だけなくして続ける)。"""
+    for n in range(tries):
+        try:
+            return fetch_once()
+        except Exception as e:
+            print(f"  retry {label} ({n + 1}/{tries}): {e}")
+            time.sleep(5 * (n + 1))
+    return None
+
+
+def fetch_fx():
+    """円/ドルの日次の終値(11年分)。取れなければ例外。"""
+    return _fetch_daily_close(FX_CODE, 3, "円/ドルの為替")
 
 
 def fetch_fx_retry(tries=3):
-    for n in range(tries):
-        try:
-            return fetch_fx()
-        except Exception as e:
-            print(f"  retry fx ({n + 1}/{tries}): {e}")
-            time.sleep(5 * (n + 1))
-    return None
+    return _retry(fetch_fx, "fx", tries)
 
 
 VIX_CODE = "^VIX"    # 米国株の恐怖指数(S&P500の、今後30日の変動の予想)。Yahooのコード
 
 
 def fetch_vix():
-    """VIX指数の日次の終値(11年分)を取得する(ネットワーク)。取れなければ例外。"""
-    import yfinance as yf
-    close = yf.Ticker(VIX_CODE).history(period="11y")["Close"].dropna()
-    series = [(i.strftime("%Y-%m-%d"), round(float(c), 2)) for i, c in close.items() if c > 0]
-    if not series:
-        raise RuntimeError("VIX指数が取得できません")
-    return series
+    """VIX指数の日次の終値(11年分)。取れなければ例外。"""
+    return _fetch_daily_close(VIX_CODE, 2, "VIX指数")
 
 
 def fetch_vix_retry(tries=3):
-    for n in range(tries):
-        try:
-            return fetch_vix()
-        except Exception as e:
-            print(f"  retry vix ({n + 1}/{tries}): {e}")
-            time.sleep(5 * (n + 1))
-    return None
+    return _retry(fetch_vix, "vix", tries)
 
 
 class Fx:
@@ -161,10 +160,9 @@ def fx_summary(fx):
     avg = sum(vals) / len(vals)
     ago_d = (_d(cur_d) - timedelta(days=365)).isoformat()
     chg_1y = round((cur / fx.at(ago_d) - 1) * 100, 1) if rates[0][0] <= (_d(ago_d) + timedelta(days=14)).isoformat() else None
-    chart = rates[::5] + ([rates[-1]] if (len(rates) - 1) % 5 else [])
     return {"years": round((_d(cur_d) - _d(rates[0][0])).days / 365.25, 1), "avg": round(avg, 2), "min": round(min(vals), 2), "max": round(max(vals), 2),
             "percentile": round(sum(1 for v in vals if v <= cur) / len(vals) * 100), "dev_pct": round((cur / avg - 1) * 100, 1), "chg_1y": chg_1y,
-            "chart": [[ds, r] for ds, r in chart]}
+            "chart": [[ds, r] for ds, r in weekly(rates)]}
 
 
 def fx_info(fx):
@@ -184,10 +182,9 @@ def vix_info(series):
     ago_d = (_d(cur_d) - timedelta(days=365)).isoformat()
     ago = [v for ds, v in series if ds <= ago_d]
     chg_1y = round(cur - ago[-1], 1) if ago and series[0][0] <= (_d(ago_d) + timedelta(days=14)).isoformat() else None
-    chart = series[::5] + ([series[-1]] if (len(series) - 1) % 5 else [])
     return {"code": VIX_CODE, "date": cur_d, "value": round(cur, 2), "years": round((_d(cur_d) - _d(series[0][0])).days / 365.25, 1),
             "avg": round(sum(vals) / len(vals), 1), "median": round(statistics.median(vals), 1), "min": round(min(vals), 1), "max": round(max(vals), 1),
-            "percentile": round(sum(1 for v in vals if v <= cur) / len(vals) * 100), "chg_1y": chg_1y, "chart": [[ds, v] for ds, v in chart]}
+            "percentile": round(sum(1 for v in vals if v <= cur) / len(vals) * 100), "chg_1y": chg_1y, "chart": [[ds, v] for ds, v in weekly(series)]}
 
 
 def ret_parts(prices, adj, fx, today, years):
@@ -312,7 +309,7 @@ def build(raw, today=None, fx=None):
     start = _d(prices[0][0])
     chart_from = (today - timedelta(days=int(PRICE_CHART_YEARS * 365.25))).isoformat()
     recent = [p for p in prices if p[0] >= chart_from]
-    weekly = recent[::5] + ([recent[-1]] if recent and (len(recent) - 1) % 5 else [])   # 5営業日ごと(株の画面と同じ)
+    weekly_prices = weekly(recent)        # 5営業日ごと(株の画面と同じ)
     sectors = sorted(({"label": SECTOR_JA.get(k, k), "pct": round(v * 100, 1)} for k, v in (fund.get("sectors") or {}).items()),
                      key=lambda x: -x["pct"])
     desc = (fund.get("description") or "").strip()
@@ -325,7 +322,7 @@ def build(raw, today=None, fx=None):
             by_year[_d(ds).year] = by_year.get(_d(ds).year, 0) + v * fx.at(ds)
         jpy = {
             "ttm_dividend": round(ttm_jpy, 1) if ttm_jpy else None,
-            "price_history": [[ds, round(p * fx.at(ds), 1)] for ds, p in weekly],
+            "price_history": [[ds, round(p * fx.at(ds), 1)] for ds, p in weekly_prices],
             "annual_dividends": [{"year": y, "dividend": round(by_year.get(y, 0), 1)} for y in annual][-10:],
             "ret_1y": total_return(adj_jpy, today, 1), "ret_3y": total_return(adj_jpy, today, 3), "ret_5y": total_return(adj_jpy, today, 5),
             "ret_parts": [p for p in (ret_parts(prices, adj, fx, today, y) for y in (1, 3, 5)) if p],
@@ -350,7 +347,7 @@ def build(raw, today=None, fx=None):
             "turnover_ratio": None if fund.get("turnover_ratio") is None else round(fund["turnover_ratio"] * 100, 0),
         },
         "yield_history": yh,
-        "price_history": weekly,
+        "price_history": weekly_prices,
         "annual_dividends": [{"year": y, "dividend": round(v, 3)} for y, v in annual.items()][-10:],
         "top_holdings": [{"symbol": h["symbol"], "name": h["name"], "pct": None if h["pct"] is None else round(h["pct"] * 100, 1)} for h in fund.get("top") or []],
         "sectors": sectors,

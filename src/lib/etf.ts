@@ -58,7 +58,6 @@ const accessors: Record<EtfSortKey, (e: Etf, ccy: Ccy) => Value> = {
   ret3: (e, c) => (c === "jpy" && e.jpy ? e.jpy.ret_3y : e.metrics.ret_3y),
   aum: (e) => e.metrics.aum,
 };
-export const etfSortKeys = Object.keys(accessors) as EtfSortKey[];
 const isEtfSortKey = (k: unknown): k is EtfSortKey => typeof k === "string" && k in accessors;
 
 /** 初めて押したときの並び順。コード・名称・経費率(低いほど良い)は昇順、それ以外は大きい順 */

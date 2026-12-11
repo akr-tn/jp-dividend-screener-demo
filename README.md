@@ -333,22 +333,27 @@ flowchart LR
 ```
 pipeline/            データ取得・計算(Python)。`python -m pipeline.fetch` / `python -m pipeline.sample`
   config.py          パスと設定ファイルの読み書き(場所の定義はここだけ)
+  fetch.py           取得ジョブの入口(候補を決め、取得・計算して出力。株とETFを続けて処理)
   yahoo.py           yfinance から1銘柄分の生データを取得(再試行つき)
+  rawcache.py        取得した生データの保存と読み込み(Actionsのキャッシュで引き継ぐ。再計算だけの更新に使う)
   screen.py          JPX一覧(業種・規模区分も読む) + 一括取得で利回り条件の候補を選ぶ
   classify.py        規模(大型/中型/小型)と景気区分(ディフェンシブ/景気敏感)の判定
   metrics.py         利回り・利回り推移・増配/非減配年数などの計算
   scoring.py         総合スコア(ルール1つ=関数1つ。閾値は定数)
+  checklist.py       ウォッチ銘柄のチェックリスト(10項目。採点には使わない)
+  extras.py          採点に使わない参考情報(予想PER・次の権利落ち日・配当の現金支払い・アナリスト目標など)
   relative.py        業種内の相対評価(全銘柄が揃ってから同業中央値と比較)
-  etf.py             米国ETFの取得と計算(株とは別のデータ。`python -m pipeline.etf`)
+  etf.py             米国ETFの取得と計算(株とは別のデータ。為替・VIXも。`python -m pipeline.etf`)
   sample.py          ネット不要の合成サンプル(株とETF)
   backtest.py        指標・ルールの検証(過去の時点ごとに指標を計算し、その後のリターンと比べる。Actions の `backtest`)
 src/                 画面(React + TypeScript)
   types.ts           stocks.json の型(pipeline の出力と対応)
   lib/               画面に依存しない純粋関数(整形、絞り込み・並べ替え)
-  hooks/             データ読み込み、URLハッシュのルーティング、お気に入り、一覧の表示設定
-  features/list/     一覧(FilterBar / StockTable / StockList)
-  features/detail/   詳細(StockDetail / FinancialsTable)
-  features/etf/      米国ETF(EtfList / EtfTable / EtfDetail)
+  hooks/             データ読み込み、URLハッシュのルーティング、お気に入り、一覧の表示設定、マウスのドラッグ横スクロール
+  features/list/     一覧(FilterBar / StockTable / StockList / ウォッチのChecklistTable / 列の定義 columns)
+  features/detail/   詳細(StockDetail / SignalCard / FinancialsTable)
+  features/etf/      米国ETF(EtfList / EtfTable / EtfDetail / 為替のFxCard / VixCard)
+  features/glossary/ 指標の説明のタブ(説明の本文は glossaryData.ts。元のデータの項目が実在するか、テストで確かめる)
   components/charts/ SVGグラフ(LineChart / BarChart)
 tests/               Python のテスト
 public/data/         出力データ(stocks.json、米国ETFの etfs.json)

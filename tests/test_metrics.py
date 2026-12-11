@@ -372,3 +372,10 @@ def test_build_marks_watch_stocks():
     base = {"code": "0000", "name": "t", "prices": [("2026-06-25", 1000.0)], "dividends": [], "fundamentals": {}, "financials": []}
     assert build({**base, "watch": True}, today=TODAY)["watch"] is True
     assert build(base, today=TODAY)["watch"] is False      # 自動選定の銘柄・古い取得済みデータ
+
+
+def test_weekly_thins_to_every_five_points_and_always_keeps_the_latest():
+    from pipeline.metrics import weekly
+    assert weekly(list(range(11))) == [0, 5, 10]            # 最新が、5つおきの点に当たる
+    assert weekly(list(range(12))) == [0, 5, 10, 11]        # 当たらなければ、最新を足す
+    assert weekly([]) == [] and weekly([7]) == [7]
