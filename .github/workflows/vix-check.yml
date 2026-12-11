@@ -1,0 +1,16 @@
+name: vix-check
+# 使い捨て: 恐怖指数(VIXなど)が、Yahoo Finance から取れるかを確かめる。確認が終わったら、このブランチごと消す。
+on:
+  push:
+    branches: [claude/check-vix-data]
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - run: python scripts_tmp/vix_check.py
