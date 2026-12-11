@@ -1,5 +1,6 @@
 import type { Stock } from "../../types";
 import { useDragScroll } from "../../hooks/useDragScroll";
+import { useFitViewport } from "../../hooks/useFitViewport";
 import type { SortKey } from "../../lib/stocks";
 import { columnFor, VIEW_COLUMNS, WIDE_ONLY, WIDER_ONLY, type Ctx, type Layout } from "./columns";
 
@@ -18,6 +19,7 @@ export default function StockTable({ rows, layout, priceDate, favs, onSort, onTo
   const keys = VIEW_COLUMNS[layout];
   const ctx: Ctx = { priceDate, favs, onToggleFav };
   const wrap = useDragScroll<HTMLDivElement>();
+  useFitViewport(wrap);
   return (
     <div className="table-wrap" ref={wrap}>
       <table className={layout}>
