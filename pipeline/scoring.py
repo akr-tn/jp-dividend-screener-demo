@@ -32,7 +32,7 @@
   (valuation_gate)。1つしか割安を示さない銘柄は「検討」止まり。買い時を絞るための条件。
 - 安定性が STABILITY_MIN 点、成長性が GROWTH_MIN 点に届かない銘柄も、「買い時」にしない(balance_gate)。
   割安でも、配当や財務が不安定、または成長しない銘柄を、除くため。使える指標が少ない(配点の40%未満)ときは、判定しない。
-- 時価総額が BUY_MIN_MARKET_CAP(300億円)未満の銘柄も、「買い時」にしない(size_limit)。小型の低流動株が、
+- 時価総額が BUY_MIN_MARKET_CAP(500億円)未満の銘柄も、「買い時」にしない(size_limit)。小型の低流動株が、
   高利回りだけで買い時に偏るのを避けるため。時価総額が取れない銘柄は、この条件の対象外(除かない)。
 """
 from typing import Callable, NamedTuple, Optional
@@ -40,7 +40,7 @@ from typing import Callable, NamedTuple, Optional
 LABEL_BUY, LABEL_CONSIDER, LABEL_WAIT = "買い時", "検討", "様子見"
 THRESHOLD_BUY, THRESHOLD_CONSIDER = 70, 50
 WARNING_CAP = THRESHOLD_BUY - 1
-BUY_MIN_MARKET_CAP = 300e8   # 買い時にする時価総額の下限(円)=300億円
+BUY_MIN_MARKET_CAP = 500e8   # 買い時にする時価総額の下限(円)=500億円
 STABILITY_MIN, GROWTH_MIN = 50, 40   # 「買い時」にするための、安定性・成長性の点数(0〜100)の下限(経験則。検証できていない)
 GATE_MIN_AVAILABLE = 0.4   # 安定性・成長性の判定は、使える指標の配点が、満点の40%以上あるときだけ行う
 

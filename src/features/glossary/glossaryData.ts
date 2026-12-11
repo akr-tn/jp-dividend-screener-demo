@@ -390,7 +390,7 @@ export function buildGlossary(c: QualityCriteria): Section[] {
         {
           id: "mcap", name: "時価総額", aka: ["規模"],
           summary: "株価 × 発行済み株式数。会社の市場での値段。",
-          body: ["300億円未満の銘柄は、スコアが高くても、「有望」にしません(小型・低流動の高利回り株に、偏らないように)。優良銘柄の基準は、" + c.min_market_cap_oku.toLocaleString("ja-JP") + "億円以上です。"],
+          body: ["500億円未満の銘柄は、スコアが高くても、「有望」にしません(小型・低流動の高利回り株に、偏らないように)。優良銘柄の基準は、" + c.min_market_cap_oku.toLocaleString("ja-JP") + "億円以上です。"],
           where: "詳細・絞り込み",
         },
         {
@@ -425,7 +425,7 @@ export function buildGlossary(c: QualityCriteria): Section[] {
           body: ["データ上の名前は、「有望」が「買い時」です。次の条件を満たさないと、スコアが高くても、「検討」止まりです。",
                  "・安定性が50点未満、または成長性が40点未満。",
                  "・過去比較の4つ(利回り・PER・PBR・株価位置)のうち、割安を示すものが、2つ未満。",
-                 "・時価総額が300億円未満。"],
+                 "・時価総額が500億円未満。"],
           where: "一覧・詳細",
         },
         {
