@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { normalizePrefs, type ListPrefs } from "./prefs";
 import { defaultFilters, type SortKey } from "./stocks";
+import { defaultWatchSort } from "./watch";
 
-const fallback: ListPrefs = { view: "all", layout: "simple", filters: defaultFilters, sortKey: "score", sortDir: -1 };
+const fallback: ListPrefs = { view: "all", layout: "simple", filters: defaultFilters, sortKey: "score", sortDir: -1, watchSort: defaultWatchSort };
 const isKey = (k: string): k is SortKey => ["score", "yield", "inc"].includes(k);
 
 describe("normalizePrefs", () => {
@@ -44,5 +45,13 @@ describe("normalizePrefs", () => {
   it("以前の「優良銘柄」タブ(view: quality)で保存した人は、「優良のみ」にする", () => {
     expect(normalizePrefs({ view: "quality" }, fallback, isKey).filters.onlyQuality).toBe(true);
     expect(normalizePrefs({ view: "all" }, fallback, isKey).filters.onlyQuality).toBe(false);
+  });
+
+  it("ウォッチタブの並び順も、残す。以前の保存データ(なし)や、知らない値は、初期の並び(○の多い順)にする", () => {
+    expect(normalizePrefs({ watchSort: { key: "yield", dir: 1 } }, fallback, isKey).watchSort).toEqual({ key: "yield", dir: 1 });
+    expect(normalizePrefs({ watchSort: { key: "total", dir: -1 } }, fallback, isKey).watchSort).toEqual({ key: "total", dir: -1 });
+    expect(normalizePrefs({}, fallback, isKey).watchSort).toEqual(defaultWatchSort);
+    expect(normalizePrefs({ watchSort: { key: "zzz", dir: 7 } }, fallback, isKey).watchSort).toEqual(defaultWatchSort);
+    expect(normalizePrefs({ watchSort: "x" }, fallback, isKey).watchSort).toEqual(defaultWatchSort);
   });
 });

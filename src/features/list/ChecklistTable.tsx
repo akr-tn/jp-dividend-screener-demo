@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useDragScroll } from "../../hooks/useDragScroll";
 import type { ChecklistItem, Stock } from "../../types";
 import { fmt } from "../../lib/format";
 import { groupScore, inBuyZone } from "../../lib/stocks";
 import { tierOf } from "../../lib/wording";
-import { defaultWatchDir, passCount, sortWatch, type WatchSortDir, type WatchSortKey } from "../../lib/watch";
+import { defaultWatchDir, passCount, sortWatch, type WatchSort, type WatchSortKey } from "../../lib/watch";
 
 /** ウォッチ銘柄の分析用チェックリスト(10項目)。総合スコアとは別で、採点には使わない。 */
 const GROUPS: { title: string; span: number }[] = [
@@ -28,13 +28,15 @@ const mark = (c: ChecklistItem) => (c.ok === true ? "○" : c.ok === false ? "×
 interface Props {
   rows: Stock[];
   onOpen: (code: string) => void;
+  /** 並び順。詳細画面から戻っても残すため、状態は親が持つ */
+  sort: WatchSort;
+  onSort: (s: WatchSort) => void;
 }
 
-export default function ChecklistTable({ rows, onOpen }: Props) {
+export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort }: Props) {
   const wrap = useDragScroll<HTMLDivElement>();
-  const [sort, setSort] = useState<{ key: WatchSortKey; dir: WatchSortDir }>({ key: "pass", dir: -1 });   // 初めは、○の多い順
   const sorted = useMemo(() => sortWatch(rows, sort.key, sort.dir), [rows, sort]);
-  const onSort = (key: WatchSortKey) => setSort((p) => (p.key === key ? { key, dir: p.dir === 1 ? -1 : 1 } : { key, dir: defaultWatchDir(key) }));
+  const onSort = (key: WatchSortKey) => setSort(sort.key === key ? { key, dir: sort.dir === 1 ? -1 : 1 } : { key, dir: defaultWatchDir(key) });
   const arrow = (key: WatchSortKey) => (sort.key === key ? (sort.dir === 1 ? " ▲" : " ▼") : "");
   const hasData = rows.some((s) => s.checklist);
   return (

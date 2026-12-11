@@ -81,7 +81,7 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
       </details>}
       {watching ? <>
         <p className="sub scroll-hint">← 横にスクロールすると、続きの項目が見えます。銘柄を押すと、詳細を開きます。</p>
-        <ChecklistTable rows={rows} onOpen={onOpen} />
+        <ChecklistTable rows={rows} onOpen={onOpen} sort={prefs.watchSort} onSort={(s) => onPrefs({ ...prefs, watchSort: s })} />
       </> : <>
         {layout === "full" && <p className="sub scroll-hint always">← 横にドラッグ(スマホ・タブレットは、スワイプ)すると、続きの列が見えます(銘柄は左に固定)</p>}
         <StockTable rows={rows} layout={layout} priceDate={priceDate} favs={favs} onSort={onSort} onToggleFav={onToggleFav} onOpen={onOpen} />
