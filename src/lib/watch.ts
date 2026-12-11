@@ -3,8 +3,12 @@ import type { Stock } from "../types";
 /** ウォッチ銘柄のチェックリストで、○(満たす)の数 */
 export const passCount = (s: Stock): number => (s.checklist ?? []).filter((c) => c.ok === true).length;
 
-export type WatchSortKey = "code" | "name" | "pass" | "yield" | "total";
+export const WATCH_SORT_KEYS = ["code", "name", "pass", "yield", "total"] as const;
+export type WatchSortKey = (typeof WATCH_SORT_KEYS)[number];
 export type WatchSortDir = 1 | -1;   // 1=昇順、-1=降順
+export interface WatchSort { key: WatchSortKey; dir: WatchSortDir }
+/** 初めは、○の多い順 */
+export const defaultWatchSort: WatchSort = { key: "pass", dir: -1 };
 
 /** 列を初めて押したときの並び順。コード・銘柄名は昇順、○の数・利回り・総合は大きい順 */
 export const defaultWatchDir = (k: WatchSortKey): WatchSortDir => (k === "code" || k === "name" ? 1 : -1);

@@ -1,5 +1,6 @@
 import type { SortDir, SortKey } from "./stocks";
 import { defaultFilters, type Filters } from "./stocks";
+import { WATCH_SORT_KEYS, type WatchSort } from "./watch";
 
 /** 一覧の表示設定(絞り込み・並び順・かんたん/くわしく)。詳細画面から戻っても、再読み込みしても残す */
 export interface ListPrefs {
@@ -10,12 +11,21 @@ export interface ListPrefs {
   filters: Filters;
   sortKey: SortKey;
   sortDir: SortDir;
+  /** ウォッチタブの並び順(「すべて」とは別に持つ) */
+  watchSort: WatchSort;
 }
 
 export const PREFS_KEY = "list-prefs-v1";
 
 const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
 const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : d);
+
+function normalizeWatchSort(raw: unknown, fallback: WatchSort): WatchSort {
+  if (typeof raw !== "object" || raw === null) return fallback;
+  const w = raw as Record<string, unknown>;
+  const key = (WATCH_SORT_KEYS as readonly unknown[]).includes(w.key) ? (w.key as WatchSort["key"]) : fallback.key;
+  return { key, dir: w.dir === 1 || w.dir === -1 ? w.dir : fallback.dir };
+}
 
 /** 保存された値(信用できない)を検証して、ListPrefs にする。形が合わない項目は初期値に戻す。 */
 export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k: string) => k is SortKey): ListPrefs {
@@ -41,5 +51,6 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
     },
     sortKey: typeof r.sortKey === "string" && isSortKey(r.sortKey) ? r.sortKey : fallback.sortKey,
     sortDir: r.sortDir === 1 || r.sortDir === -1 ? r.sortDir : fallback.sortDir,
+    watchSort: normalizeWatchSort(r.watchSort, fallback.watchSort),
   };
 }
