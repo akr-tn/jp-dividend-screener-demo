@@ -87,3 +87,34 @@ describe("元のデータ(source / fields)", () => {
     expect(ids("貸借対照表")).toContain("equity-ratio");
   });
 });
+
+describe("参考(このアプリでは使っていない、一般的な指標)", () => {
+  const secs = buildGlossary(criteria);
+  const ref = secs.filter((s) => s.id.startsWith("ref-"));
+  const refTerms = ref.flatMap((s) => s.terms);
+
+  it("参考の分類が3つあり、20項目以上ある。IDは、ref- で始まる", () => {
+    expect(ref.length).toBe(3);
+    expect(refTerms.length).toBeGreaterThanOrEqual(20);
+    for (const t of refTerms) expect(t.id.startsWith("ref-"), t.id).toBe(true);
+    for (const s of secs.filter((x) => !x.id.startsWith("ref-"))) for (const t of s.terms) expect(t.id.startsWith("ref-"), t.id).toBe(false);
+  });
+  it("どの項目にも、画面のどこで使っているか(未使用など)と、出すための材料が書いてある", () => {
+    for (const t of refTerms) {
+      expect(t.where, `${t.id} の where`).toBeTruthy();
+      expect(t.source, `${t.id} の source`).toBeTruthy();
+    }
+  });
+  it("よく使われる指標が、そろっている", () => {
+    const names = refTerms.map((t) => t.name).join("\n");
+    for (const w of ["PSR", "PEG", "EV/EBITDA", "ROA", "ROIC", "DOE", "総還元性向", "インタレスト・カバレッジ", "当座比率", "権利確定日", "税金", "ベータ", "シャープレシオ", "信用倍率", "MACD", "ボリンジャー", "SEC", "乖離率", "トラッキング"]) {
+      expect(names, w).toContain(w);
+    }
+  });
+  it("検索で、別名からも見つかる", () => {
+    const ids = (q: string) => filterGlossary(secs, q).flatMap((x) => x.terms.map((t) => t.id));
+    expect(ids("グレアム")).toContain("ref-per-pbr");
+    expect(ids("権利落ち")).toContain("ref-kenri");
+    expect(ids("外国税額控除")).toContain("ref-tax");
+  });
+});

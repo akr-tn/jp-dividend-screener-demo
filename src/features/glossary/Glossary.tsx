@@ -36,7 +36,7 @@ export default function Glossary({ criteria }: { criteria: QualityCriteria }) {
                   {t.body.map((b, i) => <p key={i} className="gl-body">{b}</p>)}
                   {t.source && (
                     <p className="gl-src">
-                      <b>元のデータ</b> {t.source}
+                      <b>{t.id.startsWith("ref-") ? "出すには" : "元のデータ"}</b> {t.source}
                       {t.fields && t.fields.length > 0 && <span className="gl-fields" title="Yahoo(yfinance)での項目名">{t.fields.map((f) => <code key={f}>{f}</code>)}</span>}
                     </p>
                   )}
