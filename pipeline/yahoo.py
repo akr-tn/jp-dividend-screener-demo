@@ -23,7 +23,7 @@ class NoDataError(Exception):
     """株価がまったく取れない(上場廃止・コード変更・Yahoo側の欠落)。再試行しても同じなので、失敗として扱う。"""
 
 
-def pick(df, col, keys):
+def first_value(df, col, keys):
     """決算表(df)の1つの列(col)から、keys の順に探して、最初に取れた値を返す。なければ None。
     日本株は、項目名が株ごとに違うことがあるので、候補を並べる(例: 売上高は、Total Revenue がなく Operating Revenue だけのことが多い)。"""
     for k in keys:
@@ -49,7 +49,7 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
         df = t.financials
         for col in df.columns:
             g = lambda k: (None if k not in df.index or df.at[k, col] != df.at[k, col] else float(df.at[k, col]))
-            fin.append({"year": col.year, "period_end": col.strftime("%Y-%m-%d"), "revenue": pick(df, col, ("Total Revenue", "Operating Revenue")),
+            fin.append({"year": col.year, "period_end": col.strftime("%Y-%m-%d"), "revenue": first_value(df, col, ("Total Revenue", "Operating Revenue")),
                         "op_income": g("Operating Income"), "net_income": g("Net Income"),
                         "eps": g("Diluted EPS")})
         fin.sort(key=lambda r: r["year"])
