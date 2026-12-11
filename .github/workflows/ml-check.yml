@@ -23,6 +23,15 @@ jobs:
         run: python -m pipeline.backtest --out bt
       - name: ML check
         run: python -m scripts_tmp.ml_check bt/panel.csv.gz ml-report.md
+      # 目的に合わせた検証(減配の予測・優良の中の買い時)。減配の有無を足したpanel2を作る(約20分。保存して使い回す)
+      - id: panel2
+        uses: actions/cache@v6
+        with:
+          path: bt/panel2.csv.gz
+          key: ml-panel2-v1
+      - name: Goal-aligned check
+        run: python -m scripts_tmp.ml_check2 bt/panel2.csv.gz ml-report2.md
       - name: Summary
         if: always()
-        run: if [ -f ml-report.md ]; then cat ml-report.md >> "$GITHUB_STEP_SUMMARY"; fi
+        run: |
+          for f in ml-report.md ml-report2.md; do if [ -f $f ]; then cat $f >> "$GITHUB_STEP_SUMMARY"; fi; done
