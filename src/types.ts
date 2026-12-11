@@ -277,6 +277,17 @@ export interface EtfFx {
   /** 週ごとの推移 */
   chart?: Point[];
 }
+/** VIX指数(米国株の恐怖指数)。最新の値と、取得できた期間(最大11年)の中での水準。古いデータにはない */
+export interface EtfVix {
+  code: string; date: string; value: number;
+  years: number; avg: number; median: number; min: number; max: number;
+  /** 期間中の日のうち、最新と同じか、より低かった日の割合(%)。100に近いほど、期間中でいちばん不安が強い */
+  percentile: number;
+  /** 1年前の値との差(ポイント。プラスが、不安が強まった)。1年分の履歴がなければ null */
+  chg_1y: number | null;
+  /** 週ごとの推移 */
+  chart: Point[];
+}
 export interface EtfDataset {
-  generated: string; sample: boolean; mock: boolean; failed: string[]; fx: EtfFx | null; groups: EtfGroup[]; etfs: Etf[];
+  generated: string; sample: boolean; mock: boolean; failed: string[]; fx: EtfFx | null; vix?: EtfVix | null; groups: EtfGroup[]; etfs: Etf[];
 }
