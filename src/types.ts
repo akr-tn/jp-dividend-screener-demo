@@ -1,4 +1,4 @@
-export type Label = "買い時" | "検討" | "様子見";
+export type Label = "買い時" | "検討" | "様子見" | "見送り";
 
 export interface Metrics {
   price: number | null;
@@ -73,7 +73,7 @@ export interface Metrics {
   /** EPS(1株利益)の年平均成長率(%)と、使った期の数。概算。最初か最後が赤字ならnull(古いデータには、ない) */
   eps_cagr?: number | null;
   eps_years?: number | null;
-  /** 利回りの背景。increase=増配(配当が10%以上増えた) / drop=株価の大幅下落(1年で-25%以下、または3年の高値から-40%以下) / both=両方 */
+  /** 利回りの背景。increase=増配(配当が10%以上増えた) / drop=株価の大幅下落(1年で-25%以下、または3年の高値から-30%以下) / both=両方 */
   yield_cause?: "increase" | "drop" | "both" | null;
   /** 株価が大きく下がった銘柄で、業績・配当の悪化の兆候(赤字・大幅減益・直近の減配)が重なるか */
   drop_weak?: boolean | null;

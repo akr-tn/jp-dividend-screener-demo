@@ -37,8 +37,9 @@
 """
 from typing import Callable, NamedTuple, Optional
 
-LABEL_BUY, LABEL_CONSIDER, LABEL_WAIT = "買い時", "検討", "様子見"
-THRESHOLD_BUY, THRESHOLD_CONSIDER = 70, 50
+# 判定は4つ(画面ではさらに、買い時かつ優良を「厳選」と呼ぶ。src/lib/wording.ts)。上から 買い時(70〜) / 検討(65〜) / 様子見(50〜) / 見送り(50未満)
+LABEL_BUY, LABEL_CONSIDER, LABEL_WAIT, LABEL_PASS = "買い時", "検討", "様子見", "見送り"
+THRESHOLD_BUY, THRESHOLD_CONSIDER, THRESHOLD_WAIT = 70, 65, 50   # 65と50は経験則(検証できていない)
 WARNING_CAP = THRESHOLD_BUY - 1
 BUY_MIN_MARKET_CAP = 500e8   # 買い時にする時価総額の下限(円)=500億円
 STABILITY_MIN, GROWTH_MIN = 50, 40   # 「買い時」にするための、安定性・成長性の点数(0〜100)の下限(経験則。検証できていない)
@@ -421,7 +422,11 @@ def size_limit(m: dict) -> dict:
 
 
 def label_for(score: int) -> str:
-    return LABEL_BUY if score >= THRESHOLD_BUY else LABEL_CONSIDER if score >= THRESHOLD_CONSIDER else LABEL_WAIT
+    if score >= THRESHOLD_BUY:
+        return LABEL_BUY
+    if score >= THRESHOLD_CONSIDER:
+        return LABEL_CONSIDER
+    return LABEL_WAIT if score >= THRESHOLD_WAIT else LABEL_PASS
 
 
 def group_scores(rules: list) -> list:

@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { DISCLAIMER, GUIDE, labelText } from "./wording";
+import { DISCLAIMER, GUIDE, labelText, tierOf } from "./wording";
+import type { Label } from "../types";
 
 describe("画面の言葉", () => {
   it("データ上の判定名は変えず、表示だけ「候補」「注目」にする", () => {
     expect(labelText("買い時")).toBe("候補");
     expect(labelText("検討")).toBe("注目");
     expect(labelText("様子見")).toBe("様子見");
+    expect(labelText("見送り")).toBe("見送り");
+  });
+  it("5段階: 候補(買い時)のうち優良だけが「厳選」になる", () => {
+    const t = (label: Label, quality: boolean) => tierOf({ signal: { label }, quality });
+    expect(t("買い時", true)).toBe("厳選");
+    expect(t("買い時", false)).toBe("候補");
+    expect(t("検討", true)).toBe("注目");          // 優良でも、候補に届かなければ厳選にならない
+    expect(t("様子見", false)).toBe("様子見");
+    expect(t("見送り", true)).toBe("見送り");
   });
   it("目安の水準は「買い時」とは呼ばない", () => {
     for (const v of Object.values(GUIDE)) expect(v).not.toContain("買い時");

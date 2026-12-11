@@ -72,7 +72,7 @@ def test_build_end_to_end():
     assert s["metrics"]["increase_years"] >= 4
     assert s["metrics"]["yield"] is not None and s["metrics"]["yield"] > 0
     assert 0 <= s["signal"]["score"] <= 100
-    assert s["signal"]["label"] in ("買い時", "検討", "様子見")
+    assert s["signal"]["label"] in ("買い時", "検討", "様子見", "見送り")
 
 
 def test_dividend_cagr():
@@ -307,11 +307,13 @@ def test_yield_cause_separates_dividend_increase_from_price_drop():
     assert yield_cause(12.0, 5.0, -5.0) == "increase"          # 配当が12%増え、株価は下がっていない
     assert yield_cause(0.0, -25.0, -10.0) == "drop"            # 1年で25%下落
     assert yield_cause(0.0, 3.0, -40.0) == "drop"              # 高値から40%下落
+    assert yield_cause(0.0, 3.0, -30.0) == "drop"              # 高値から30%下落(境界)
+    assert yield_cause(0.0, 3.0, -29.9) is None
     assert yield_cause(12.0, -30.0, -45.0) == "both"           # 増配しているのに、株価が大きく下がった
     assert yield_cause(2.0, -5.0, -10.0) is None               # どちらでもない
     assert yield_cause(None, None, None) is None               # 取れなければ判定しない
     assert yield_cause(10.0, 0.0, 0.0) == "increase" and yield_cause(9.9, 0.0, 0.0) is None   # 10%は含む
-    assert yield_cause(0.0, -24.9, -39.9) is None                                              # 基準に届かなければ出さない
+    assert yield_cause(0.0, -24.9, -29.9) is None                                              # 基準に届かなければ出さない
     assert dividend_change_fy({2024: 100.0, 2025: 110.0}) == 10.0
     assert dividend_change_fy({2023: 100.0, 2025: 110.0}) is None   # 年が飛んでいれば、判定しない
     assert dividend_change_fy({2025: 110.0}) is None

@@ -22,7 +22,8 @@ BAD = {
 
 def test_labels():
     assert label_for(70) == "買い時" and label_for(69) == "検討"
-    assert label_for(50) == "検討" and label_for(49) == "様子見"
+    assert label_for(65) == "検討" and label_for(64) == "様子見"
+    assert label_for(50) == "様子見" and label_for(49) == "見送り"
 
 
 def test_best_case_is_100_with_all_eight_categories():
@@ -36,7 +37,7 @@ def test_best_case_is_100_with_all_eight_categories():
 
 def test_worst_case_is_wait():
     sig = buy_signal(BAD)
-    assert sig["label"] == "様子見" and sig["score"] < 20
+    assert sig["label"] == "見送り" and sig["score"] < 20
 
 
 def test_missing_metrics_are_excluded_not_penalised():

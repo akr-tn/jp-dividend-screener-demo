@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Stock } from "../../types";
 import { groupScore, inBuyZone, isHighDev, isStalePrice, type SortKey } from "../../lib/stocks";
 import { fmt, md, price, yen } from "../../lib/format";
-import { causeBadges, labelText } from "../../lib/wording";
+import { causeBadges, tierOf } from "../../lib/wording";
 
 export interface Ctx {
   priceDate: string | null;
@@ -132,7 +132,7 @@ const COLUMNS: Record<SortKey, Column> = {
     render: (s) => (
       <>
         {s.signal.warnings.length > 0 && <span className="warn-mark" title={s.signal.warnings.join("\n")}>⚠</span>}
-        <span className={`badge b-${s.signal.label}`}>{labelText(s.signal.label)}</span> <b>{s.signal.score}</b>
+        <span className={`badge t-${tierOf(s)}`}>{tierOf(s)}</span> <b>{s.signal.score}</b>
         {s.metrics.to_buy_pct != null && !inBuyZone(s) && (
           <div className="sub" title={s.metrics.buy_price == null ? undefined : `目安株価 ${price(s.metrics.buy_price)}`}>
             あと▲{s.metrics.to_buy_pct.toFixed(1)}%
@@ -146,7 +146,7 @@ const COLUMNS: Record<SortKey, Column> = {
     render: (s) => (
       <>
         {s.signal.warnings.length > 0 && <span className="warn-mark" title={s.signal.warnings.join("\n")}>⚠</span>}
-        {s.signal.score} <span className={`badge b-${s.signal.label}`}>{labelText(s.signal.label)}</span>
+        {s.signal.score} <span className={`badge t-${tierOf(s)}`}>{tierOf(s)}</span>
       </>
     ),
   },

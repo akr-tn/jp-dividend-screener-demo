@@ -35,7 +35,7 @@ th.fav-cell{font-size:16px;color:#f59e0b}
 }
 td.fav-cell:hover .star-btn{color:#f59e0b}
 .badge{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid}
-.b-買い時{color:var(--good);border-color:var(--good)}.b-検討{color:var(--warn);border-color:var(--warn)}.b-様子見{color:var(--mut);border-color:var(--line)}
+.t-厳選{color:var(--card);background:var(--good);border-color:var(--good)}.t-候補{color:var(--good);border-color:var(--good)}.t-注目{color:var(--warn);border-color:var(--warn)}.t-様子見{color:var(--mut);border-color:var(--line)}.t-見送り{color:var(--mut);border-color:var(--line);opacity:.6}
 button.back{border:0;background:none;color:var(--acc);cursor:pointer;font-size:14px;padding:0 0 8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
 .card h3{margin:0 0 8px;font-size:14px}
