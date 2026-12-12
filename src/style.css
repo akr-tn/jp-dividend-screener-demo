@@ -280,10 +280,13 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .gl-fields{display:flex;flex-wrap:wrap;gap:3px 5px;margin-top:3px}
 .gl-fields code{font-size:11px;padding:0 5px;border-radius:4px;background:var(--card);border:1px solid var(--line);color:var(--mut)}
 
-/* 項目名(見出し)の行を、表の上に固定する(どちらにするかは、useFitViewport が決める)。
-   fit-page: 横にはみ出さない表。枠はスクロールする要素にせず(clip)、見出しは、ページのスクロールで、画面の上に固定される
-   fit-inner: 横にはみ出す表(パソコンの幅)。表の高さを画面の下までに合わせてあり、表の中で縦にスクロールする。左に固定する列(★・コード・銘柄)の見出しは、左上の角なので、いちばん手前に置く */
+/* 項目名(見出し)の行を、画面の上に固定する(どちらにするかは、useStickyHeader が決める)。
+   fit-page: 横にはみ出さない表。枠はスクロールする要素にせず(clip)、見出しは、CSS の sticky で固定される
+   fit-js: 横にはみ出す表。見出しの行は、スクロールに合わせて、JS で下にずらす(transform)。ずらした見出しが、本文の上に重なるように、前に出す。
+   左に固定する列(★・コード・銘柄)の見出しは、横にも動かないので、いちばん手前に置く */
 .table-wrap.fit-page{overflow:clip}
-.table-wrap.fit-page thead th,.table-wrap.fit-inner thead th{position:sticky;top:0;z-index:5;background:var(--card);box-shadow:inset 0 -1px 0 var(--line)}
-.table-wrap.fit-inner thead th.fav-cell,.table-wrap.fit-inner thead th.code-cell,.table-wrap.fit-inner thead th.stock-cell{z-index:6}
-table.chk thead tr.grp th{position:static !important;z-index:auto;box-shadow:none}   /* 2段の見出しのうち、上の「グループ名」の段は、固定しない(項目名の段だけ固定) */
+.table-wrap.fit-page thead th{position:sticky;top:0;z-index:5;background:var(--card);box-shadow:inset 0 -1px 0 var(--line)}
+.table-wrap.fit-js thead th{z-index:5;background:var(--card);box-shadow:inset 0 -1px 0 var(--line)}
+.table-wrap.fit-js thead th:not(.fav-cell):not(.code-cell):not(.stock-cell){position:relative}
+.table-wrap.fit-js thead th.fav-cell,.table-wrap.fit-js thead th.code-cell,.table-wrap.fit-js thead th.stock-cell{z-index:6}
+table.chk thead tr.grp th{position:static !important;transform:none !important;z-index:auto;box-shadow:none}   /* 2段の見出しのうち、上の「グループ名」の段は、固定しない(項目名の段だけ固定) */
