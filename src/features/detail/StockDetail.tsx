@@ -6,6 +6,7 @@ import type { RefLine } from "../../components/charts/LineChart";
 import BarChart from "../../components/charts/BarChart";
 import LineChart from "../../components/charts/LineChart";
 import FinancialsTable from "./FinancialsTable";
+import QuarterlyCard from "./QuarterlyCard";
 import SignalCard from "./SignalCard";
 import ChecklistCard from "./ChecklistCard";
 
@@ -95,6 +96,11 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
         <Kpi label="株価位置(10年レンジ)">{m.price_pos == null ? "-" : `下から${m.price_pos}%`}</Kpi>
         <Kpi label="高値からの下落(3年)">{fmt(m.drawdown_3y, 1, "%")}</Kpi>
         <Kpi label="RSI(14日)">{fmt(m.rsi14, 0)}</Kpi>
+        <Kpi label="52週の高値">{price(m.w52_high)}</Kpi>
+        <Kpi label="52週の安値">{price(m.w52_low)}</Kpi>
+        <Kpi label="52週レンジ内の位置">{m.w52_pos == null ? "-" : `下から${fmt(m.w52_pos, 0)}%`}</Kpi>
+        <Kpi label="52週高値からの下落">{fmt(m.w52_from_high, 1, "%")}</Kpi>
+        <Kpi label="ベータ(市場との連動)">{fmt(m.beta, 2)}</Kpi>
         <Kpi label="PER(同業比)">{fmt(m.per_vs_sector, 2, "倍")}</Kpi>
         <Kpi label="PBR(同業比)">{fmt(m.pbr_vs_sector, 2, "倍")}</Kpi>
       </div>
@@ -132,6 +138,12 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
         <Card title="株価推移"><LineChart points={s.price_history} /></Card>
         <Card title="業績(年次)"><FinancialsTable rows={s.financials} /></Card>
       </div>
+
+      {s.quarters && (
+        <div className="two">
+          <Card title="業績(四半期)"><QuarterlyCard quarters={s.quarters} yoy={m.quarter_yoy} /></Card>
+        </div>
+      )}
     </section>
   );
 }

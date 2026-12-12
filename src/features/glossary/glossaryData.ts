@@ -50,6 +50,8 @@ const SOURCES: Record<string, { source: string; fields?: string[] }> = {
   drawdown: { source: "計算。株価の履歴(直近3年分の終値)の、最高値からの下落率です。", fields: ["Close"] },
   ma200: { source: "計算。株価の履歴の、直近200営業日の終値の平均と、現在の株価を比べます。", fields: ["Close"] },
   rsi: { source: "計算。株価の履歴の、直近14営業日の終値の上げ下げから出します。", fields: ["Close"] },
+  w52: { source: "Yahooの値(52週の高値・安値は、日中の値)。現在の株価での位置・高値からの下落は、計算です。", fields: ["fiftyTwoWeekHigh", "fiftyTwoWeekLow"] },
+  quarterly: { source: "Yahooの四半期の損益(quarterly_income_stmt)。前年同期比は、計算です。1銘柄あたり、リクエストが1つ増えます。", fields: ["Total Revenue", "Operating Revenue", "Operating Income", "Net Income"] },
   pos52: { source: "計算。株価の履歴の、直近約250営業日(1年)の終値の、安値〜高値のなかでの位置です(終値ベースで、日中の高値・安値ではありません)。", fields: ["Close"] },
 
   roe: { source: "Yahooの値(Yahooが出している、自己資本利益率)。", fields: ["returnOnEquity"] },
@@ -304,6 +306,12 @@ export function buildGlossary(c: QualityCriteria): Section[] {
           body: ["60%以下で、割安寄りに数えます(30%以下で、さらに高く)。"],
           where: "詳細(タイミング)",
         },
+        {
+          id: "w52", name: "52週の高値・安値", aka: ["52週高値", "52週安値", "年初来"],
+          summary: "直近1年の、日中の高値・安値。いまの株価の位置と、高値からの下落も出します。",
+          body: ["「52週レンジ内の位置」(採点に使う)は、終値ベースで、ここの日中の値とは、少し違います。この表示は、見るだけで、買い時の判定には使いません。"],
+          where: "詳細(参考表示)",
+        },
       ],
     },
     {
@@ -335,6 +343,13 @@ export function buildGlossary(c: QualityCriteria): Section[] {
           summary: "直近の決算期の売上(利益)が、前の期から、何%増えたか。",
           body: ["0%以上(増収・増益)で評価します。ウォッチのチェックリストは、売上が長期的に上昇傾向かを見ます(上昇率は問いません)。"],
           where: "詳細",
+        },
+        {
+          id: "quarterly", name: "四半期の決算(前年同期比)", aka: ["四半期", "Q決算", "前年同期比"],
+          summary: "直近の四半期(3か月)の売上・営業利益・純利益と、1年前の同じ四半期との比較。",
+          body: ["両方がプラスなら増減率(%)、前年同期がゼロ以下だと率が極端になるので、「黒字転換・赤字転落・赤字継続」で示します。",
+                 "最新の四半期が、株価の日付より約5か月以上前のときは、注意を出します(決算の反映の遅れ)。営業利益のない銀行などは、売上・純利益のみ。1四半期ごとの値で、累計ではありません。表示だけで、買い時の判定には使いません。"],
+          where: "詳細(参考表示)",
         },
         {
           id: "loss", name: "赤字", aka: ["純損失"],
@@ -703,8 +718,8 @@ export function buildGlossary(c: QualityCriteria): Section[] {
         {
           id: "ref-beta", name: "ベータ(β)", aka: ["ベータ", "β"],
           summary: "市場全体(TOPIXなど)が動いたときに、その銘柄が、どれくらい動く傾向があるか。",
-          body: ["1より大きければ、市場より大きく動き、1より小さければ、市場より小さく動きます。ディフェンシブ株は、1より小さくなりやすいです。米国ETFの詳細には、Yahooが出している3年のベータを、参考として出しています。"],
-          where: "米国ETFの詳細(参考表示)",
+          body: ["1より大きければ、市場より大きく動き、1より小さければ、市場より小さく動きます。ディフェンシブ株は、1より小さくなりやすいです。詳細には、Yahooが出しているベータを、参考として出しています(米国ETFは3年)。表示だけで、判定には使いません。"],
+          where: "詳細(参考表示)",
         },
         {
           id: "ref-sharpe", name: "シャープレシオ", aka: ["シャープ"],

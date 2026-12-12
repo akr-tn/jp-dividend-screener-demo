@@ -294,3 +294,6 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .sticky-head thead th{background:var(--card)}
 .sticky-head thead th.fav-cell,.sticky-head thead th.code-cell,.sticky-head thead th.stock-cell{z-index:6;background:var(--card)}
 .sticky-head table.chk thead tr.grp th{position:static}
+.q-yoy{margin-top:8px}.q-yoy-row{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.q-chip{padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid var(--line);white-space:nowrap}
+.q-chip.good{color:var(--good);border-color:var(--good)}.q-chip.bad{color:var(--bad);border-color:var(--bad)}

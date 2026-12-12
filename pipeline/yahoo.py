@@ -55,6 +55,18 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
         fin.sort(key=lambda r: r["year"])
     except Exception as e:
         print(f"  financials skipped: {e}")
+    # 四半期の損益(画面に出すだけで、採点には使わない)。1銘柄あたり、リクエストが1つ増える
+    quarterly = []
+    try:
+        qd = t.quarterly_income_stmt
+        for col in qd.columns:
+            quarterly.append({"period_end": col.strftime("%Y-%m-%d"),
+                              "revenue": first_value(qd, col, ("Total Revenue", "Operating Revenue")),
+                              "op_income": first_value(qd, col, ("Operating Income",)),
+                              "net_income": first_value(qd, col, ("Net Income",))})
+        quarterly.sort(key=lambda r: r["period_end"])
+    except Exception as e:
+        print(f"  quarterly skipped: {e}")
     balance = []
     try:
         bs = t.balance_sheet
@@ -111,8 +123,10 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
             "inst_pct": pct(info.get("heldPercentInstitutions")),
             "target_mean": info.get("targetMeanPrice"), "target_n": info.get("numberOfAnalystOpinions"),
             "rec_key": info.get("recommendationKey"),
+            # 52週の高値・安値(日中の値)とベータ。表示だけで、採点には使わない。取得済みの info から取るだけ
+            "w52_high": info.get("fiftyTwoWeekHigh"), "w52_low": info.get("fiftyTwoWeekLow"), "beta": info.get("beta"),
         },
-        "financials": fin, "balance": balance, "cashflow": cashflow,
+        "financials": fin, "balance": balance, "cashflow": cashflow, "quarterly": quarterly,
     }
 
 

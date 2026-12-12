@@ -386,6 +386,34 @@ def profile_fields(p):
             "employees": int(emp) if isinstance(emp, (int, float)) and emp > 0 else None}
 
 
+def change_info(cur, prev):
+    """前年同期との比較。両方プラスなら増減率(%)。基準がゼロ以下だと率が極端になるので、区分(黒字転換など)で返す"""
+    if cur is None or prev is None:
+        return None
+    if cur > 0 and prev > 0:
+        return {"cur": cur, "prev": prev, "pct": round((cur / prev - 1) * 100, 1), "kind": "pct"}
+    kind = "黒字転換" if prev <= 0 < cur else "赤字転落" if cur <= 0 < prev else "赤字継続"
+    return {"cur": cur, "prev": prev, "pct": None, "kind": kind}
+
+
+def quarter_yoy(quarters, price_date):
+    """最新の四半期を、1年前の同じ四半期と比べる。1年前が見つからなければ None。
+    最新の四半期が株価の日付から150日以上前なら stale(決算の反映が遅れている)"""
+    qs = sorted((q for q in quarters or [] if q.get("period_end")), key=lambda q: q["period_end"])
+    if not qs:
+        return None
+    last = qs[-1]
+    y, mo = int(last["period_end"][:4]), last["period_end"][5:7]
+    prev = next((q for q in qs if q["period_end"][:4] == str(y - 1) and q["period_end"][5:7] == mo), None)
+    if prev is None:
+        return None
+    stale = False
+    if price_date:
+        stale = (date.fromisoformat(price_date) - date.fromisoformat(last["period_end"])).days > 150
+    items = {k: change_info(last.get(k), prev.get(k)) for k in ("revenue", "op_income", "net_income")}
+    return {"period_end": last["period_end"], "prev_end": prev["period_end"], "stale": stale, "items": items}
+
+
 def build(raw, today=None, quality=None):
     """raw -> 画面用データ。quality は優良銘柄の基準(screening.json の quality 節)。"""
     today = today or date.today()
@@ -443,6 +471,13 @@ def build(raw, today=None, quality=None):
         m["high52"], m["low52"] = max(yr), min(yr)
         if px and m["high52"] > m["low52"]:
             m["pos52"] = round((px - m["low52"]) / (m["high52"] - m["low52"]) * 100, 1)
+    # 52週の高値・安値(Yahoo の値=日中)と、いまの株価の位置。表示だけ。採点の pos52 は終値ベースで別
+    fu = raw["fundamentals"]
+    hi, lo = fu.get("w52_high"), fu.get("w52_low")
+    m["w52_high"], m["w52_low"], m["beta"] = hi, lo, fu.get("beta")
+    m["w52_pos"] = round((px - lo) / (hi - lo) * 100, 1) if px and hi and lo is not None and hi > lo else None
+    m["w52_from_high"] = round((px / hi - 1) * 100, 1) if px and hi else None
+    m["quarter_yoy"] = quarter_yoy(raw.get("quarterly"), m["price_date"])
     m["earnings_stable"], m["latest_loss"] = earnings_flags(raw.get("financials", []))
     m["equity_ratio"] = equity_ratio(raw.get("balance"), raw.get("sector"))
     m["eps_cagr"], m["eps_years"] = eps_growth(fin_eps)
@@ -470,5 +505,6 @@ def build(raw, today=None, quality=None):
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],
         "yield_history": yh, "price_history": weekly(recent),
         "financials": [{k: v for k, v in f.items() if k != "period_end"} for f in raw.get("financials", [])],
+        "quarters": (raw.get("quarterly") or [])[-5:],
         "updated": today.isoformat(),
     }

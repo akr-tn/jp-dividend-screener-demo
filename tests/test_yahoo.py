@@ -32,12 +32,15 @@ class FakeTicker:
         idx = pd.bdate_range("2015-12-01", "2026-12-01")
         self._hist = pd.DataFrame({"Close": 1000.0, "Volume": 10000.0}, index=idx)
         self.dividends = pd.Series({pd.Timestamp("2026-03-30"): 30.0, pd.Timestamp("2025-09-29"): 30.0})
-        self.info = {"trailingPE": 10.0}
+        self.info = {"trailingPE": 10.0, "fiftyTwoWeekHigh": 1200.0, "fiftyTwoWeekLow": 800.0, "beta": 0.8}
         cols = [pd.Timestamp("2026-03-31"), pd.Timestamp("2025-03-31")]
         self.financials = pd.DataFrame({cols[0]: {"Operating Revenue": 200.0, "Operating Income": 20.0, "Net Income": 15.0},
                                         cols[1]: {"Operating Revenue": 180.0, "Operating Income": 18.0, "Net Income": 14.0}})
         self.balance_sheet = pd.DataFrame({cols[0]: {"Stockholders Equity": 100.0, "Ordinary Shares Number": 10.0, "Total Assets": 300.0}})
         self.cashflow = pd.DataFrame({cols[0]: {"Operating Cash Flow": 30.0, "Cash Dividends Paid": -5.0}})
+        qc = [pd.Timestamp("2026-06-30"), pd.Timestamp("2026-03-31")]
+        self.quarterly_income_stmt = pd.DataFrame({qc[0]: {"Operating Revenue": 55.0, "Net Income": 4.0},   # 営業利益の行が無い(銀行など)
+                                                   qc[1]: {"Operating Revenue": 50.0, "Operating Income": 6.0, "Net Income": 5.0}})
 
     def history(self, **kw):
         return self._hist
@@ -52,3 +55,13 @@ def test_fetch_returns_financials_balance_and_cashflow_with_revenue(monkeypatch)
     assert raw["financials"][-1]["revenue"] == 200.0 and raw["financials"][-1]["op_income"] == 20.0
     assert raw["balance"][0]["equity"] == 100.0 and raw["balance"][0]["assets"] == 300.0
     assert raw["cashflow"][0]["div_paid"] == 5.0
+
+
+def test_fetch_returns_quarterly_and_52w_for_display(monkeypatch):
+    """四半期の損益(古い順)と、52週の高値・安値・ベータが取れること。営業利益の行が無い四半期は None"""
+    monkeypatch.setattr(yahoo.yf, "Ticker", FakeTicker)
+    raw = yahoo.fetch("9999", "", name="テスト")
+    assert [q["period_end"] for q in raw["quarterly"]] == ["2026-03-31", "2026-06-30"]
+    assert raw["quarterly"][-1]["revenue"] == 55.0 and raw["quarterly"][-1]["op_income"] is None
+    f = raw["fundamentals"]
+    assert (f["w52_high"], f["w52_low"], f["beta"]) == (1200.0, 800.0, 0.8)

@@ -51,7 +51,9 @@ def gen(code, policy, today, name=None):
          "fwd_per": round(rnd.uniform(7, 24), 1), "fwd_eps": round(prices[-1][1] / 13, 1),
          "yield5y_avg": round(rnd.uniform(2, 5), 2), "ex_div_date": f"{today.year + 1}-03-30",
          "earnings_date": f"{today.year + 1}-02-04", "inst_pct": round(rnd.uniform(15, 60), 1),
-         "target_mean": round(prices[-1][1] * rnd.uniform(0.9, 1.3), 1), "target_n": rnd.randint(1, 12), "rec_key": "buy"}
+         "target_mean": round(prices[-1][1] * rnd.uniform(0.9, 1.3), 1), "target_n": rnd.randint(1, 12), "rec_key": "buy",
+         "w52_high": round(max(p[1] for p in prices[-250:]) * 1.02, 1), "w52_low": round(min(p[1] for p in prices[-250:]) * 0.98, 1),
+         "beta": round(rnd.uniform(0.3, 1.3), 2)}
     rev = rnd.uniform(3, 15) * 1e12
     fin = []
     eps0, eps_g = rnd.uniform(150, 400), rnd.uniform(-0.06, 0.12)   # EPSは、年ごとに、ある程度なめらかに増減する
@@ -59,6 +61,13 @@ def gen(code, policy, today, name=None):
         rev *= rnd.uniform(0.95, 1.1)
         fin.append({"year": y, "period_end": f"{y}-03-31", "revenue": rev, "op_income": rev * f["op_margin"] / 100,
                     "net_income": rev * f["op_margin"] / 100 * 0.7, "eps": round(eps0 * (1 + eps_g) ** (y - (today.year - 4)), 1)})
+    quarterly = []
+    for k in range(6, -1, -1):   # 直近7四半期(最新は前四半期末)
+        m_ = (today.month - 1) // 3 * 3 - 3 * k
+        y_, mo_ = today.year + (m_ - 1) // 12, (m_ - 1) % 12 + 1
+        q = rev / 4 * rnd.uniform(0.9, 1.1)
+        quarterly.append({"period_end": f"{y_}-{mo_:02d}-{[31,28,31,30,31,30,31,31,30,31,30,31][mo_-1]}", "revenue": q,
+                          "op_income": q * f["op_margin"] / 100 * rnd.uniform(0.6, 1.4), "net_income": q * f["op_margin"] / 100 * 0.7 * rnd.uniform(0.5, 1.5)})
     return {"code": code, "name": name or NAMES.get(code, code), "sector": SECTORS.get(code), "size": SIZES.get(code),
             "style": STYLES.get(code), "policy": policy, "watch": True,
             "prices": prices, "dividends": divs, "fundamentals": f,
@@ -70,7 +79,7 @@ def gen(code, policy, today, name=None):
             "cashflow": [{"period_end": x["period_end"], "op_cf": x["net_income"] * rnd.uniform(0.8, 2.2),
                           "div_paid": x["net_income"] * rnd.uniform(0.2, 0.6), "buyback": x["net_income"] * rnd.uniform(0, 0.3),
                           "capex": -x["net_income"] * 0.4} for x in fin],
-            "avg_turnover": rnd.uniform(5e6, 5e9), "financials": fin,
+            "avg_turnover": rnd.uniform(5e6, 5e9), "financials": fin, "quarterly": quarterly,
             "profile": {"business": f"{name or NAMES.get(code, code)} is a synthetic sample company used only to check the screen. "
                                     "It operates several business segments, sells products and services in Japan and overseas, and pays a regular dividend.",
                         "industry": "Sample Industry", "website": "https://example.com", "employees": rnd.randint(500, 80000)}}
