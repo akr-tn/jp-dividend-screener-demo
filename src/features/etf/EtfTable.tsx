@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import type { Etf } from "../../types";
 import { fmt } from "../../lib/format";
 import { useDragScroll } from "../../hooks/useDragScroll";
@@ -70,8 +70,11 @@ interface Props {
 
 export default function EtfTable({ rows, sortKey, sortDir, onSort, money, onOpen }: Props) {
   const wrap = useDragScroll<HTMLDivElement>();
-  useStickyHeader(wrap);
+  const head = useRef<HTMLDivElement>(null);
+  useStickyHeader(wrap, head);
   return (
+    <>
+    <div className="sticky-head" ref={head} />   {/* 横にスクロールする表の、固定する見出し(useStickyHeader が、中身を作る) */}
     <div className="table-wrap" ref={wrap}>
       <table className="etf">
         <thead>
@@ -93,5 +96,6 @@ export default function EtfTable({ rows, sortKey, sortDir, onSort, money, onOpen
       </table>
       {rows.length === 0 && <p className="empty">該当するETFがありません</p>}
     </div>
+    </>
   );
 }

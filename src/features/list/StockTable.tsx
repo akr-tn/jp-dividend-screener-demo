@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import type { Stock } from "../../types";
 import { useDragScroll } from "../../hooks/useDragScroll";
 import { useStickyHeader } from "../../hooks/useStickyHeader";
@@ -19,8 +20,11 @@ export default function StockTable({ rows, layout, priceDate, favs, onSort, onTo
   const keys = VIEW_COLUMNS[layout];
   const ctx: Ctx = { priceDate, favs, onToggleFav };
   const wrap = useDragScroll<HTMLDivElement>();
-  useStickyHeader(wrap);
+  const head = useRef<HTMLDivElement>(null);
+  useStickyHeader(wrap, head);
   return (
+    <>
+    <div className="sticky-head" ref={head} />   {/* 横にスクロールする表の、固定する見出し(useStickyHeader が、中身を作る) */}
     <div className="table-wrap" ref={wrap}>
       <table className={layout}>
         {/* 列の幅は固定にする(表示する行で幅が変わって、表が揺れないように) */}
@@ -57,5 +61,6 @@ export default function StockTable({ rows, layout, priceDate, favs, onSort, onTo
       </table>
       {rows.length === 0 && <p className="empty">該当する銘柄がありません</p>}
     </div>
+    </>
   );
 }

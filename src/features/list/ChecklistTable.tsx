@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useDragScroll } from "../../hooks/useDragScroll";
 import { useStickyHeader } from "../../hooks/useStickyHeader";
 import type { ChecklistItem, Stock } from "../../types";
@@ -36,12 +36,15 @@ interface Props {
 
 export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort }: Props) {
   const wrap = useDragScroll<HTMLDivElement>();
-  useStickyHeader(wrap);
+  const head = useRef<HTMLDivElement>(null);
+  useStickyHeader(wrap, head);
   const sorted = useMemo(() => sortWatch(rows, sort.key, sort.dir), [rows, sort]);
   const onSort = (key: WatchSortKey) => setSort(sort.key === key ? { key, dir: sort.dir === 1 ? -1 : 1 } : { key, dir: defaultWatchDir(key) });
   const arrow = (key: WatchSortKey) => (sort.key === key ? (sort.dir === 1 ? " ▲" : " ▼") : "");
   const hasData = rows.some((s) => s.checklist);
   return (
+    <>
+    <div className="sticky-head" ref={head} />   {/* 横にスクロールする表の、固定する見出し(useStickyHeader が、中身を作る) */}
     <div className="table-wrap" ref={wrap}>
       <table className="chk">
         <thead>
@@ -100,5 +103,6 @@ export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort }: 
       {rows.length > 0 && !hasData && <p className="empty">チェックリストは、取得データの更新後に表示されます</p>}
       <p className="sub chk-note">利回りは税引前。10項目のうち、○=満たす、×=満たさない、-=判定できない(データなし・金融業は対象外・配当方針のメモなし)。総合スコアには使いません。</p>
     </div>
+    </>
   );
 }
