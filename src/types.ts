@@ -32,6 +32,14 @@ export interface Metrics {
   low52?: number;
   /** 52週レンジ内の位置(0=安値, 100=高値) */
   pos52?: number;
+  /** 52週の高値・安値(Yahoo の値=日中)と、その中での位置・高値からの下落(%)。ベータ(市場全体に対する値動きの大きさ)。表示だけで採点には使わない。古いデータには無い */
+  w52_high?: number | null;
+  w52_low?: number | null;
+  w52_pos?: number | null;
+  w52_from_high?: number | null;
+  beta?: number | null;
+  /** 最新の四半期の、前年同期との比較。古いデータ・取れない銘柄には無い */
+  quarter_yoy?: QuarterYoy | null;
   /** 配当の年平均成長率(%)。期間不足ならnull */
   dividend_cagr: number | null;
   annual_years: number;
@@ -129,6 +137,27 @@ export interface Gate {
   need: number;
 }
 export interface AnnualDividend { year: number; dividend: number }
+/** 四半期(3か月)の損益。単位は円 */
+export interface Quarter {
+  period_end: string;
+  revenue: number | null;
+  op_income: number | null;
+  net_income: number | null;
+}
+/** 前年同期との比較。両方プラスなら増減率(pct)、基準がゼロ以下なら区分(kind)で示す */
+export interface QuarterChange {
+  cur: number;
+  prev: number;
+  pct: number | null;
+  kind: "pct" | "黒字転換" | "赤字転落" | "赤字継続";
+}
+export interface QuarterYoy {
+  period_end: string;
+  prev_end: string;
+  /** 最新の四半期が、株価の日付より150日以上前(決算の反映が遅れている) */
+  stale: boolean;
+  items: { revenue: QuarterChange | null; op_income: QuarterChange | null; net_income: QuarterChange | null };
+}
 export interface Financial {
   year: number;
   revenue: number | null;
@@ -172,6 +201,8 @@ export interface Stock {
   yield_history: Point[];
   price_history: Point[];
   financials: Financial[];
+  /** 直近の四半期(最大5つ)。古いデータには無い */
+  quarters?: Quarter[];
   updated: string;
 }
 

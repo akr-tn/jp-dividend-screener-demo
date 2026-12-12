@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 
-from pipeline.metrics import (annual_dividends, build, deviation_score, drawdown_from_high, pbr_history, per_history, price_on,
+from pipeline.metrics import (annual_dividends, build, change_info, quarter_yoy, deviation_score, drawdown_from_high, pbr_history, per_history, price_on,
                               price_position, rsi, streaks, ttm_at, vs_history, window_percentile, yield_history)
 
 TODAY = date(2026, 6, 15)
@@ -381,3 +381,40 @@ def test_weekly_thins_to_every_five_points_and_always_keeps_the_latest():
     assert weekly(list(range(11))) == [0, 5, 10]            # 最新が、5つおきの点に当たる
     assert weekly(list(range(12))) == [0, 5, 10, 11]        # 当たらなければ、最新を足す
     assert weekly([]) == [] and weekly([7]) == [7]
+
+
+def test_change_info_uses_pct_only_when_both_positive():
+    assert change_info(120.0, 100.0) == {"cur": 120.0, "prev": 100.0, "pct": 20.0, "kind": "pct"}
+    assert change_info(5.0, -3.0)["kind"] == "黒字転換" and change_info(5.0, -3.0)["pct"] is None
+    assert change_info(-1.0, 4.0)["kind"] == "赤字転落"
+    assert change_info(-1.0, -4.0)["kind"] == "赤字継続"
+    assert change_info(None, 4.0) is None
+
+
+def test_quarter_yoy_compares_same_quarter_a_year_earlier_and_flags_stale():
+    qs = [{"period_end": "2025-06-30", "revenue": 100.0, "op_income": 10.0, "net_income": 5.0},
+          {"period_end": "2025-09-30", "revenue": 90.0, "op_income": 9.0, "net_income": 4.0},
+          {"period_end": "2026-06-30", "revenue": 110.0, "op_income": None, "net_income": -2.0}]
+    y = quarter_yoy(qs, "2026-07-15")
+    assert (y["period_end"], y["prev_end"], y["stale"]) == ("2026-06-30", "2025-06-30", False)
+    assert y["items"]["revenue"]["pct"] == 10.0
+    assert y["items"]["op_income"] is None
+    assert y["items"]["net_income"]["kind"] == "赤字転落"
+    assert quarter_yoy(qs, "2026-12-15")["stale"] is True      # 最新の四半期が5か月以上前
+    assert quarter_yoy(qs[:2], "2026-07-15") is None            # 最新(2025-09)の1年前(2024-09)が無い
+    assert quarter_yoy([], "2026-07-15") is None
+    assert quarter_yoy([qs[2]], "2026-07-15") is None            # 1年前の同じ四半期が無い
+
+
+def test_build_tolerates_old_raw_without_quarterly_and_w52_and_does_not_change_score():
+    """古い取得データ(四半期・52週のキーが無い)でも落ちない。表示用の追加は、採点を変えない"""
+    from pipeline import sample
+    raw = sample.gen("8058", "", date(2026, 6, 15))
+    full = build(raw, today=date(2026, 6, 15))
+    for k in ("w52_high", "w52_low", "beta"):
+        raw["fundamentals"].pop(k, None)
+    raw.pop("quarterly", None)
+    old = build(raw, today=date(2026, 6, 15))
+    assert old["metrics"]["w52_pos"] is None and old["metrics"]["quarter_yoy"] is None and old["quarters"] == []
+    assert old["signal"]["score"] == full["signal"]["score"] and old["signal"]["label"] == full["signal"]["label"]
+    assert full["metrics"]["w52_pos"] is not None and full["metrics"]["quarter_yoy"] is not None
