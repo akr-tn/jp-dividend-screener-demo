@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Point } from "../types";
-import { quantile, yieldGuideLines } from "./yieldLines";
+import { quantile, sigmaInfo, yieldGuideLines } from "./yieldLines";
 
 const pts = (vs: number[]): Point[] => vs.map((v, i) => [`2020-${String((i % 12) + 1).padStart(2, "0")}-28`, v]);
 
@@ -31,5 +31,36 @@ describe("yieldGuideLines", () => {
   it("利回りがほぼ一定で、目安より高い線が作れないときは、出さない", () => {
     const flat = Array.from({ length: 30 }, () => 3);
     expect(yieldGuideLines(pts(flat), 3, 3).map((l) => l.label)).toEqual(["平均", "目安ライン"]);
+  });
+});
+
+describe("σの線", () => {
+  const ys = Array.from({ length: 100 }, (_, i) => 1 + i / 10);   // 1.0〜10.9(平均5.95、σ≒2.89)
+  it("sigmaInfo: 平均・母標準偏差・平均+1σ〜3σを出す(偏差値と同じ計算)", () => {
+    const info = sigmaInfo(pts(ys))!;
+    const mean = ys.reduce((a, b) => a + b, 0) / ys.length;
+    const sd = Math.sqrt(ys.reduce((a, b) => a + (b - mean) ** 2, 0) / ys.length);
+    expect(info.mean).toBeCloseTo(mean, 10);
+    expect(info.sd).toBeCloseTo(sd, 10);
+    expect(info.levels.map((l) => l.value)).toEqual([mean + sd, mean + 2 * sd, mean + 3 * sd]);
+    expect(info.z).toBeCloseTo((10.9 - mean) / sd, 10);          // いちばん新しい月
+  });
+  it("最大(10.9)の1.15倍=12.5を超える線は、出さない(shown=false)", () => {
+    const info = sigmaInfo(pts(ys))!;
+    expect(info.levels.map((l) => l.shown)).toEqual([true, true, false]);   // +3σ=14.6
+  });
+  it("点数が24未満、またはばらつきがないときは null", () => {
+    expect(sigmaInfo(pts(ys.slice(0, 23)))).toBeNull();
+    expect(sigmaInfo(pts(Array(30).fill(3)))).toBeNull();
+  });
+  it("yieldGuideLines(σ): 平均(推移の平均)・目安ライン・平均+1σ・2σ。Yahooの平均は使わない", () => {
+    const lines = yieldGuideLines(pts(ys), 99, quantile(ys, 0.75), "sigma");
+    expect(lines.map((l) => l.label)).toEqual(["平均", "目安ライン", "平均+1σ", "平均+2σ"]);
+    expect(lines[0].value).toBeCloseTo(5.95, 10);
+  });
+  it("目安ラインがなくても、σの線は出る。履歴が短いと線はなし。初期(mode省略)は上位%", () => {
+    expect(yieldGuideLines(pts(ys), 5, null, "sigma").map((l) => l.label)).toEqual(["平均", "平均+1σ", "平均+2σ"]);
+    expect(yieldGuideLines(pts(ys.slice(0, 10)), 5, 3, "sigma")).toEqual([]);
+    expect(yieldGuideLines(pts(ys), 5, quantile(ys, 0.75)).map((l) => l.label)).toContain("上位20%");
   });
 });

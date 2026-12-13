@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import type { Etf, EtfDataset } from "../../types";
 import { fmt, md, ymd } from "../../lib/format";
 import { etfBuy, etfInZone, fxLevel, makeMoney, noDividends, type Ccy } from "../../lib/etf";
-import { yieldGuideLines } from "../../lib/yieldLines";
 import BarChart from "../../components/charts/BarChart";
 import LineChart from "../../components/charts/LineChart";
+import YieldChart from "../../components/charts/YieldChart";
 
 function Kpi({ label, children }: { label: string; children: ReactNode }) {
   return <div className="kpi"><div className="l">{label}</div><div className="v">{children}</div></div>;
@@ -47,7 +47,6 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
   const ret = (k: "ret_1y" | "ret_3y" | "ret_5y") => (yen ? yen[k] : m[k]);
   const unit = yen ? "円" : "ドル";
   const group = data.groups.find((g) => g.name === e.group);
-  const lines = yieldGuideLines(e.yield_history, m.yield_avg, m.buy_yield);
   const sectorMax = Math.max(1, ...e.sectors.map((s) => s.pct));
   return (
     <>
@@ -137,7 +136,7 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
       )}
 
       <div className="two">
-        <Card title={`利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}><LineChart points={e.yield_history} lines={lines} unit="%" /></Card>
+        <Card title={`利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}><YieldChart points={e.yield_history} avg={m.yield_avg} buyYield={m.buy_yield} /></Card>
         <Card title={`年間の分配金(暦年・${unit})`}><BarChart rows={yen ? yen.annual_dividends : e.annual_dividends} digits={yen ? 0 : 2} /></Card>
       </div>
       <div className="two">
