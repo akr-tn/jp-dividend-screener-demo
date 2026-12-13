@@ -1,5 +1,5 @@
 import type { Point } from "../../types";
-import { H, PAD as P, W } from "./layout";
+import { H, PAD as P, W, yRange } from "./layout";
 
 export interface RefLine {
   value: number;
@@ -10,6 +10,14 @@ export interface RefLine {
   faint?: boolean;
 }
 
+/** 背景に敷く帯(from〜to。to が無限大なら、上端まで)。縦軸の範囲には含めず、はみ出す分は、切る */
+export interface Band {
+  from: number;
+  to: number;
+  /** 塗りの濃さ(0〜1)。色は、--good */
+  opacity: number;
+}
+
 /** 基準線のラベル同士の、縦の最小の間隔(viewBox基準) */
 const LABEL_GAP = 11;
 
@@ -17,16 +25,16 @@ interface Props {
   points: Point[];
   /** 基準線(平均・買い時ラインなど、任意) */
   lines?: RefLine[];
+  /** 背景の帯(σの範囲など、任意) */
+  bands?: Band[];
   unit?: string;
 }
 
-export default function LineChart({ points, lines = [], unit = "" }: Props) {
+export default function LineChart({ points, lines = [], bands = [], unit = "" }: Props) {
   if (!points.length) return <span className="sub">データなし</span>;
   const ys = points.map((p) => p[1]);
   const ref = lines.map((l) => l.value);
-  let lo = Math.min(...ys, ...ref), hi = Math.max(...ys, ...ref);
-  const pad = (hi - lo) * 0.08 || 1;
-  lo -= pad; hi += pad;
+  const { lo, hi } = yRange(ys, ref);
   const t0 = +new Date(points[0][0]);
   const t1 = +new Date(points[points.length - 1][0]) || t0 + 1;
   const X = (d: string) => P.l + ((+new Date(d) - t0) / (t1 - t0)) * (W - P.l - P.r);
@@ -63,8 +71,15 @@ export default function LineChart({ points, lines = [], unit = "" }: Props) {
     if (!moved) break;
   }
 
+  const yTop = P.t, yBottom = H - P.b;
+  const clampY = (v: number) => Math.min(yBottom, Math.max(yTop, Y(v)));
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="img">
+      {/* 背景の帯は、いちばん奥に(目盛りの線・基準線・推移の線は、その手前) */}
+      {bands.map((b, i) => {
+        const y0 = clampY(b.to), y1 = clampY(b.from);
+        return y1 - y0 > 0.5 ? <rect key={i} x={P.l} y={y0} width={W - P.l - P.r} height={y1 - y0} fill="var(--good)" fillOpacity={b.opacity} /> : null;
+      })}
       {[0, 1, 2, 3, 4].map((i) => {
         const v = lo + ((hi - lo) * i) / 4, y = Y(v);
         return (
