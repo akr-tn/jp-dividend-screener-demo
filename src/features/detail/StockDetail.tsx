@@ -3,7 +3,7 @@ import type { Stock } from "../../types";
 import { fmt, md, oku, price, yen, ymd } from "../../lib/format";
 import { causeBadges, tierOf } from "../../lib/wording";
 import BarChart from "../../components/charts/BarChart";
-import LineChart from "../../components/charts/LineChart";
+import PriceChart from "../../components/charts/PriceChart";
 import YieldChart from "../../components/charts/YieldChart";
 import FinancialsTable from "./FinancialsTable";
 import QuarterlyCard from "./QuarterlyCard";
@@ -132,7 +132,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
       </div>
 
       <div className="two">
-        <Card title="株価推移"><LineChart points={s.price_history} /></Card>
+        <Card title="株価推移"><PriceChart points={s.price_history} /></Card>
         <Card title="業績(年次)"><FinancialsTable rows={s.financials} /></Card>
       </div>
 

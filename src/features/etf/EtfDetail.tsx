@@ -3,7 +3,7 @@ import type { Etf, EtfDataset } from "../../types";
 import { fmt, md, ymd } from "../../lib/format";
 import { etfBuy, etfInZone, fxLevel, makeMoney, noDividends, type Ccy } from "../../lib/etf";
 import BarChart from "../../components/charts/BarChart";
-import LineChart from "../../components/charts/LineChart";
+import PriceChart from "../../components/charts/PriceChart";
 import YieldChart from "../../components/charts/YieldChart";
 
 function Kpi({ label, children }: { label: string; children: ReactNode }) {
@@ -140,7 +140,7 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
         <Card title={`年間の分配金(暦年・${unit})`}><BarChart rows={yen ? yen.annual_dividends : e.annual_dividends} digits={yen ? 0 : 2} /></Card>
       </div>
       <div className="two">
-        <Card title={`株価推移(${unit})`}><LineChart points={yen ? yen.price_history : e.price_history} /></Card>
+        <Card title={`株価推移(${unit})`}><PriceChart points={yen ? yen.price_history : e.price_history} /></Card>
         <Card title="業種の比率">
           {e.sectors.length === 0 ? <span className="sub">データなし</span> : (
             <div className="cats">
