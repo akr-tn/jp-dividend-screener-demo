@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Etf, EtfDataset } from "../../types";
 import { fmt, md, ymd } from "../../lib/format";
 import { etfBuy, etfInZone, fxLevel, makeMoney, noDividends, type Ccy } from "../../lib/etf";
-import type { RefLine } from "../../components/charts/LineChart";
+import { yieldGuideLines } from "../../lib/yieldLines";
 import BarChart from "../../components/charts/BarChart";
 import LineChart from "../../components/charts/LineChart";
 
@@ -47,9 +47,7 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
   const ret = (k: "ret_1y" | "ret_3y" | "ret_5y") => (yen ? yen[k] : m[k]);
   const unit = yen ? "円" : "ドル";
   const group = data.groups.find((g) => g.name === e.group);
-  const lines: RefLine[] = [];
-  if (m.yield_avg != null) lines.push({ value: m.yield_avg, label: "平均" });
-  if (m.buy_yield != null) lines.push({ value: m.buy_yield, label: "目安ライン", color: "var(--good)", left: true });
+  const lines = yieldGuideLines(e.yield_history, m.yield_avg, m.buy_yield);
   const sectorMax = Math.max(1, ...e.sectors.map((s) => s.pct));
   return (
     <>

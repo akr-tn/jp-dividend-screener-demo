@@ -8,7 +8,12 @@ export interface RefLine {
   color?: string;
   /** ラベルを左寄せにする(複数の線のラベルが重ならないように) */
   left?: boolean;
+  /** 補助の線(目安ラインより細く、薄く出す) */
+  faint?: boolean;
 }
+
+/** 基準線のラベル同士の、縦の最小の間隔(viewBox基準) */
+const LABEL_GAP = 11;
 
 interface Props {
   points: Point[];
@@ -42,6 +47,16 @@ export default function LineChart({ points, lines = [], unit = "" }: Props) {
     if (x - lastX > 30) { years.push({ x, y }); lastX = x; }
   }
 
+  // 基準線のラベルは、線の少し上。同じ側で近すぎるものは、少しずつ上にずらして、重ならないようにする
+  const labelY = lines.map((l) => Y(l.value) - 3);
+  for (const side of [true, false]) {
+    const idx = lines.map((_, i) => i).filter((i) => !!lines[i].left === side).sort((a, b) => lines[b].value - lines[a].value);
+    for (let k = 1; k < idx.length; k++) {
+      const prev = labelY[idx[k - 1]];
+      if (labelY[idx[k]] - prev < LABEL_GAP) labelY[idx[k]] = prev + LABEL_GAP;
+    }
+  }
+
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="img">
       {[0, 1, 2, 3, 4].map((i) => {
@@ -54,17 +69,16 @@ export default function LineChart({ points, lines = [], unit = "" }: Props) {
         );
       })}
       {years.map((t) => <text key={t.y} x={t.x} y={H - 5}>{t.y}</text>)}
-      {lines.map((l) => {
-        const color = l.color ?? "var(--warn)";
-        return (
-          <g key={l.label}>
-            <line x1={P.l} x2={W - P.r} y1={Y(l.value)} y2={Y(l.value)} stroke={color} strokeDasharray="4 3" />
-            <text x={l.left ? P.l + 4 : W - P.r} y={Y(l.value) - 3} textAnchor={l.left ? "start" : "end"}
-              style={{ fill: color }}>{l.label} {l.value.toFixed(2)}{unit}</text>
-          </g>
-        );
-      })}
+      {lines.map((l) => (
+        <line key={l.label} x1={P.l} x2={W - P.r} y1={Y(l.value)} y2={Y(l.value)} stroke={l.color ?? "var(--warn)"}
+          strokeDasharray={l.faint ? "2 3" : "4 3"} strokeOpacity={l.faint ? 0.7 : 1} />
+      ))}
       <path d={path} fill="none" stroke="var(--acc)" strokeWidth={1.8} />
+      {/* ラベルは、推移の線より手前に。縁取りをして、線に重なっても読めるようにする */}
+      {lines.map((l, i) => (
+        <text key={l.label} x={l.left ? P.l + 4 : W - P.r} y={labelY[i]} textAnchor={l.left ? "start" : "end"}
+          style={{ fill: l.color ?? "var(--warn)", stroke: "var(--card)", strokeWidth: 3, paintOrder: "stroke" }}>{l.label} {l.value.toFixed(2)}{unit}</text>
+      ))}
     </svg>
   );
 }

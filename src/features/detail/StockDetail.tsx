@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Stock } from "../../types";
 import { fmt, md, oku, price, yen, ymd } from "../../lib/format";
 import { causeBadges, tierOf } from "../../lib/wording";
-import type { RefLine } from "../../components/charts/LineChart";
+import { yieldGuideLines } from "../../lib/yieldLines";
 import BarChart from "../../components/charts/BarChart";
 import LineChart from "../../components/charts/LineChart";
 import FinancialsTable from "./FinancialsTable";
@@ -48,9 +48,7 @@ function Extras({ s }: { s: Stock }) {
 
 export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack: () => void }) {
   const m = s.metrics, g = s.signal;
-  const yieldLines: RefLine[] = [];
-  if (m.yield_avg != null) yieldLines.push({ value: m.yield_avg, label: "平均" });
-  if (m.buy_yield != null) yieldLines.push({ value: m.buy_yield, label: "目安ライン", color: "var(--good)", left: true });
+  const yieldLines = yieldGuideLines(s.yield_history, m.yield_avg, m.buy_yield);
   return (
     <section>
       <button className="back" onClick={onBack}>← 一覧へ</button>
