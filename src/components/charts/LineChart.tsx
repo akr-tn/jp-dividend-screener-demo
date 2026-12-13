@@ -90,7 +90,7 @@ export default function LineChart({ points, lines = [], bands = [], envelope, un
       {/* 背景の帯は、いちばん奥に(目盛りの線・基準線・推移の線は、その手前) */}
       {bands.map((b, i) => {
         const y0 = clampY(b.to), y1 = clampY(b.from);
-        return y1 - y0 > 0.5 ? <rect key={i} x={P.l} y={y0} width={W - P.l - P.r} height={y1 - y0} fill="var(--good)" fillOpacity={b.opacity} /> : null;
+        return y1 - y0 > 0.5 ? <rect key={i} x={P.l} y={y0} width={W - P.l - P.r} height={y1 - y0} fill="var(--good)" fillOpacity={b.opacity} stroke="var(--card)" strokeWidth={1} /> : null;
       })}
       {[0, 1, 2, 3, 4].map((i) => {
         const v = lo + ((hi - lo) * i) / 4, y = Y(v);
