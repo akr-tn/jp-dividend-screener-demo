@@ -96,9 +96,9 @@ export interface VixLevel { tone: VixTone; label: string; note: string }
  * move=30日予想変動幅。VIXは、S&P500の変動を1年あたりに直した値なので、÷√12(約3.46)で、1か月の幅になる(約68%の確率で収まる、という意味)。
  */
 export const VIX_LEVELS: (VixLevel & { from: number; range: string; move: string; history: string })[] = [
-  { from: 0, range: "10未満", move: "±2.9%未満", tone: "calm", label: "平穏", note: "市場は極めて落ち着いていて、楽観に偏っています。急な下落への備えは薄くなりがちです。",
-    history: "極めて落ち着き・楽観偏重。めったに出ない低い水準です。" },
-  { from: 10, range: "10〜20", move: "±2.9〜5.8%", tone: "mid", label: "平常", note: "ふだんの水準です。",
+  { from: 0, range: "15未満", move: "±4.3%未満", tone: "calm", label: "平穏", note: "市場は落ち着いていて、楽観に偏っています。急な下落への備えは薄くなりがちです。",
+    history: "落ち着き・楽観偏重。株価が安定して上がっている時期に多い水準です。" },
+  { from: 15, range: "15〜20", move: "±4.3〜5.8%", tone: "mid", label: "平常", note: "ふだんの水準です。",
     history: "平常・安定圏。長い目で見た平均に近い、ふつうの状態です。" },
   { from: 20, range: "20〜30", move: "±5.8〜8.7%", tone: "warn", label: "警戒", note: "不安が強まっています。株価が荒れやすく、ETFの利回りが、株価の下落で高く出ていることがあります。",
     history: "警戒感が上昇している時期です。景気や金利、決算への不安で、株価が動きやすくなります。" },
