@@ -15,14 +15,15 @@ describe("quantile", () => {
 
 describe("yieldGuideLines", () => {
   const ys = Array.from({ length: 100 }, (_, i) => 1 + i / 10);   // 1.0〜10.9
-  it("目安ラインのほかに、上位20%・15%・10%を、高い順に出す", () => {
+  it("目安ラインのほかに、上位15%・5%を、高い順に出す", () => {
     const buy = quantile(ys, 0.75)!;
     const lines = yieldGuideLines(pts(ys), 5, buy);
-    expect(lines.map((l) => l.label)).toEqual(["平均", "目安ライン", "上位20%", "上位15%", "上位10%"]);
+    expect(lines.map((l) => l.label)).toEqual(["平均", "目安ライン", "上位15%", "上位5%"]);
     const vals = lines.slice(1).map((l) => l.value);
     expect(vals).toEqual([...vals].sort((a, b) => a - b));            // 上位の割合が小さいほど、高い利回り
     expect(lines[1].value).toBe(buy);                                // 25%は、計算済みの値をそのまま使う
-    expect(lines[4].value).toBeCloseTo(quantile(ys, 0.9)!, 10);
+    expect(lines[2].value).toBeCloseTo(quantile(ys, 0.85)!, 10);
+    expect(lines[3].value).toBeCloseTo(quantile(ys, 0.95)!, 10);
   });
   it("目安ラインがないとき(履歴が短いなど)は、平均だけ", () => {
     expect(yieldGuideLines(pts(ys), 5, null).map((l) => l.label)).toEqual(["平均"]);
