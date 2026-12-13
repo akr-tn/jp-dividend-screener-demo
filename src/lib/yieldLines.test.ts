@@ -16,12 +16,12 @@ describe("quantile", () => {
 describe("yieldGuideLines", () => {
   const ys = Array.from({ length: 100 }, (_, i) => 1 + i / 10);   // 1.0〜10.9
   it("目安ラインのほかに、上位10%・5%を、高い順に出す", () => {
-    const buy = quantile(ys, 0.75)!;
+    const buy = quantile(ys, 0.8)!;
     const lines = yieldGuideLines(pts(ys), 5, buy);
     expect(lines.map((l) => l.label)).toEqual(["平均", "目安ライン", "上位10%", "上位5%"]);
     const vals = lines.slice(1).map((l) => l.value);
     expect(vals).toEqual([...vals].sort((a, b) => a - b));            // 上位の割合が小さいほど、高い利回り
-    expect(lines[1].value).toBe(buy);                                // 25%は、計算済みの値をそのまま使う
+    expect(lines[1].value).toBe(buy);                                // 目安(20%)は、計算済みの値をそのまま使う
     expect(lines[2].value).toBeCloseTo(quantile(ys, 0.9)!, 10);
     expect(lines[3].value).toBeCloseTo(quantile(ys, 0.95)!, 10);
   });
@@ -63,7 +63,7 @@ describe("σの帯(背景)", () => {
 describe("yieldGuideLines の平均", () => {
   const ys = Array.from({ length: 100 }, (_, i) => 1 + i / 10);
   it("背景のσの帯と合わせて、推移の平均を使う(渡された avg は使わない)。利回り5%の線は出さない", () => {
-    const lines = yieldGuideLines(pts(ys), 99, quantile(ys, 0.75));
+    const lines = yieldGuideLines(pts(ys), 99, quantile(ys, 0.8));
     expect(lines[0].label).toBe("平均");
     expect(lines[0].value).toBeCloseTo(5.95, 10);
     expect(lines.map((l) => l.label)).not.toContain("利回り5%");
