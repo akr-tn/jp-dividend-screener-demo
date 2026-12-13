@@ -91,18 +91,21 @@ export function fxLevel(fx: EtfFx | null | undefined): FxLevel | null {
 export type VixTone = "calm" | "mid" | "warn" | "fear" | "panic";
 export interface VixLevel { tone: VixTone; label: string; note: string }
 
-/** VIXの水準の区分(一般に使われる目安)。from以上・次のfrom未満。画面の「どんな状況か」の一覧と、判定の両方が、これを使う */
-export const VIX_LEVELS: (VixLevel & { from: number; range: string; history: string })[] = [
-  { from: 0, range: "15未満", tone: "calm", label: "平穏", note: "市場は落ち着いています。株価は上がりやすい反面、急な下落への備えは薄くなりがちです。",
-    history: "好景気で、株価が安定して上がっている時期に多い水準です。" },
-  { from: 15, range: "15〜20", tone: "mid", label: "平常", note: "ふだんの水準です。",
-    history: "長い目で見た平均に近い、ふつうの状態です。" },
-  { from: 20, range: "20〜30", tone: "warn", label: "警戒", note: "不安が強まっています。株価が荒れやすく、ETFの利回りが、株価の下落で高く出ていることがあります。",
-    history: "景気や金利、決算への不安で、株価が数%動く日が増える時期です。" },
-  { from: 30, range: "30〜40", tone: "fear", label: "恐怖", note: "市場が強い不安の中にあります。株価が大きく動きやすい局面です。落ち着くまで、待つ考え方もあります。",
-    history: "株価が急に下がる局面(大きな下落の最中)で出ます。投げ売りも出やすく、1日で数%動くことも珍しくありません。" },
-  { from: 40, range: "40以上", tone: "panic", label: "パニック", note: "市場が混乱しています。めったに出ない水準で、株価が、極端に動きやすい局面です。",
-    history: "2008年のリーマン・ショックや、2020年3月のコロナ・ショックのような、金融危機級の混乱の時に出ました(どちらも80前後まで上がりました)。" },
+/**
+ * VIXの水準の区分(一般に使われる目安)。from以上・次のfrom未満。画面の「どんな状況か」の一覧と、判定の両方が、これを使う。
+ * move=30日予想変動幅。VIXは、S&P500の変動を1年あたりに直した値なので、÷√12(約3.46)で、1か月の幅になる(約68%の確率で収まる、という意味)。
+ */
+export const VIX_LEVELS: (VixLevel & { from: number; range: string; move: string; history: string })[] = [
+  { from: 0, range: "10未満", move: "±2.9%未満", tone: "calm", label: "平穏", note: "市場は極めて落ち着いていて、楽観に偏っています。急な下落への備えは薄くなりがちです。",
+    history: "極めて落ち着き・楽観偏重。めったに出ない低い水準です。" },
+  { from: 10, range: "10〜20", move: "±2.9〜5.8%", tone: "mid", label: "平常", note: "ふだんの水準です。",
+    history: "平常・安定圏。長い目で見た平均に近い、ふつうの状態です。" },
+  { from: 20, range: "20〜30", move: "±5.8〜8.7%", tone: "warn", label: "警戒", note: "不安が強まっています。株価が荒れやすく、ETFの利回りが、株価の下落で高く出ていることがあります。",
+    history: "警戒感が上昇している時期です。景気や金利、決算への不安で、株価が動きやすくなります。" },
+  { from: 30, range: "30〜40", move: "±8.7〜11.5%", tone: "fear", label: "強い警戒", note: "市場が強い不安の中にあります。株価が大きく動きやすい局面です。落ち着くまで、待つ考え方もあります。",
+    history: "強い警戒・荒れた相場。大きな下落の最中に出て、1日で数%動くことも珍しくありません。" },
+  { from: 40, range: "40以上", move: "±11.5%以上", tone: "panic", label: "パニック", note: "市場が混乱しています。めったに出ない水準で、株価が、極端に動きやすい局面です。",
+    history: "パニック・危機的局面。2008年のリーマン・ショックや、2020年3月のコロナ・ショックでは、80前後まで上がりました。" },
 ];
 
 /** VIXの水準。VIXがなければ null。買い時・要確認の判定には使わない */
