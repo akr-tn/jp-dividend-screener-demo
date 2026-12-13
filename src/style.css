@@ -260,9 +260,11 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .ccy-switch button+button{border-left:1px solid var(--line)}
 .ccy-switch button.on{background:var(--acc);color:#fff}
 .ccy-switch button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-/* 利回りの推移の、線の基準(上位%/σ)の切り替えと、σの説明 */
-.yl-bar{display:flex;align-items:center;gap:8px;margin:0 0 6px}
-.yl-bar .ccy-switch button{padding:3px 10px;font-size:12px}
+/* 利回りの推移の、背景の色(σ)の凡例と、説明 */
+.yl-legend{display:flex;flex-wrap:wrap;gap:2px 12px;margin:6px 0 0;padding:0;list-style:none;font-size:12px}
+.yl-legend li{display:inline-flex;align-items:center;gap:5px}
+.yl-legend li.off{opacity:.55}
+.yl-legend .sw{width:12px;height:12px;border:1px solid var(--line);border-radius:2px;flex:none}
 .yl-note{margin:6px 0 0;font-size:12px;line-height:1.5}
 
 /* 指標の説明のタブ */
