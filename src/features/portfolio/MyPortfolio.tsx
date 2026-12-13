@@ -1,0 +1,149 @@
+import { useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import type { EtfDataset, Stock } from "../../types";
+import { buildPositions, JP_TAX, summarize, US_TAX_EFFECTIVE, type Position } from "../../lib/holdings";
+import { decodeCsv, parseSbi } from "../../lib/sbi";
+import { fmt, jpy } from "../../lib/format";
+import { useMyHoldings } from "../../hooks/useMyHoldings";
+import Bars from "./Bars";
+
+interface Props {
+  stocks: Stock[];
+  etfs: EtfDataset | null;
+  etfError: string | null;
+  onOpen: (code: string) => void;
+  onOpenEtf: (symbol: string) => void;
+}
+
+function Kpi({ label, children, sub }: { label: string; children: ReactNode; sub?: string }) {
+  return <div className="kpi"><div className="l">{label}</div><div className="v">{children}</div>{sub && <div className="sub">{sub}</div>}</div>;
+}
+
+const signed = (v: number | null, f: (x: number) => string) => (v == null ? "-" : (v > 0 ? "+" : "") + f(v));
+
+function Row({ p, total, onOpen, onOpenEtf }: { p: Position; total: number; onOpen: (c: string) => void; onOpenEtf: (s: string) => void }) {
+  const open = p.stock ? () => onOpen(p.stock!.code) : p.etf ? () => onOpenEtf(p.etf!.symbol) : null;
+  return (
+    <tr>
+      <td className="hold-name">
+        {open ? <button className="pf-name" onClick={open} title="詳細を開く">{p.name}</button> : <span className="pf-name plain">{p.name}</span>}
+        <div className="sub">{p.code ? `${p.code} ・ ` : ""}{p.group}{p.accounts > 1 ? ` ・ ${p.accounts}口座` : ""}</div>
+        {p.note && <div className="sub hold-note">{p.note}</div>}
+      </td>
+      <td className="num">{p.value != null ? jpy(p.value) : "-"}<div className="sub">{p.qty.toLocaleString("ja-JP")}{p.kind === "fund" ? "口" : "株"}</div></td>
+      <td className="num">{p.value && total > 0 ? `${((p.value / total) * 100).toFixed(1)}%` : "-"}</td>
+      <td className="num"><b>{fmt(p.yieldNow, 2, "%")}</b></td>
+      <td className="num">{fmt(p.yieldCost, 2, "%")}</td>
+      <td className="num">{p.dividend != null ? jpy(p.dividend) : "-"}</td>
+      <td>{p.tier ? <span className={`badge t-${p.tier}`}>{p.tier}</span> : "-"}</td>
+    </tr>
+  );
+}
+
+/** 自分の保有銘柄(SBI証券の保有証券のCSV)を、ブラウザの中だけで読み、利回り・比率を見せる */
+export default function MyPortfolio({ stocks, etfs, etfError, onOpen, onOpenEtf }: Props) {
+  const [saved, setSaved] = useMyHoldings();
+  const [error, setError] = useState<string | null>(null);
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const [drag, setDrag] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  const read = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null); setSkipped([]);
+    try {
+      const r = parseSbi(decodeCsv(await file.arrayBuffer()));
+      if (r.noHeader) { setError("このCSVからは、銘柄と数量の列が見つかりませんでした。SBI証券の「保有証券」の一覧のCSVを選んでください。"); return; }
+      if (!r.holdings.length) { setError("銘柄の行が読み取れませんでした(数量が0、または空です)。"); return; }
+      setSkipped(r.skipped);
+      setSaved({ fileName: file.name, savedAt: new Date().toLocaleString("ja-JP"), holdings: r.holdings });
+    } catch {
+      setError("ファイルを読み込めませんでした。");
+    }
+    if (input.current) input.current.value = "";   // 同じファイルを、続けて選べるように
+  };
+  const onDrop = (e: DragEvent) => { e.preventDefault(); setDrag(false); void read(e.dataTransfer.files[0]); };
+
+  const positions = useMemo(() => (saved ? buildPositions(saved.holdings, stocks, etfs) : []), [saved, stocks, etfs]);
+  const sum = useMemo(() => summarize(positions), [positions]);
+  const usPending = !!saved?.holdings.some((h) => h.section === "us") && !etfs && !etfError;
+
+  const picker = (label: string, cls = "") => (
+    <label className={`hold-btn ${cls}`}>
+      {label}
+      <input ref={input} type="file" accept=".csv,text/csv,text/plain" hidden onChange={(e) => void read(e.target.files?.[0])} />
+    </label>
+  );
+
+  if (!saved) {
+    return (
+      <div className="pf hold">
+        <div className={"card hold-drop" + (drag ? " drag" : "")}
+          onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}>
+          <h3>自分の保有銘柄を見る</h3>
+          <p>SBI証券の「保有証券」のCSVを選ぶと、評価額・利回り・年間配当・比率(円グラフ)を表示します。</p>
+          <ol className="sub hold-steps">
+            <li>SBI証券にログイン →「口座管理」→「保有証券」</li>
+            <li>画面の下の「CSVダウンロード」を押す</li>
+            <li>保存したCSVを、ここに、ドラッグするか、下のボタンで選ぶ</li>
+          </ol>
+          {picker("CSVファイルを選ぶ", "primary")}
+          {error && <p className="hold-error" role="alert">{error}</p>}
+          <p className="sub hold-privacy">🔒 CSVは、このブラウザの中だけで読みます。サーバーには送りません。次回から選び直さなくて済むよう、このブラウザにだけ保存します(あとで、画面から消せます)。</p>
+        </div>
+      </div>
+    );
+  }
+
+  const unknown = positions.filter((p) => p.value == null).length;
+  return (
+    <div className="pf hold">
+      <div className="hold-bar">
+        <span className="sub">{saved.fileName || "保存した保有"}({saved.savedAt}に読み込み)・{positions.length}銘柄</span>
+        <span className="hold-actions">
+          {picker("別のCSVに入れ替える")}
+          <button className="hold-btn danger" onClick={() => { if (window.confirm("保存した保有銘柄を、このブラウザから消します。よいですか。")) { setSaved(null); setSkipped([]); setError(null); } }}>削除</button>
+        </span>
+      </div>
+      {error && <p className="hold-error" role="alert">{error}</p>}
+      {skipped.length > 0 && <p className="sub hold-error">数量が読み取れず、取り込めなかった行: {skipped.join("、")}</p>}
+      {etfError && <p className="hold-error">{etfError}(米国ETFの評価額・配当は、計算できません)</p>}
+      {usPending && <p className="sub">米国ETFのデータを読み込み中…</p>}
+
+      <div className="grid pf-kpis">
+        <Kpi label="評価額の合計">{jpy(sum.value)}</Kpi>
+        <Kpi label="評価損益" sub={signed(sum.pnlPct, (x) => `${x.toFixed(1)}%`)}>{signed(sum.pnl, (x) => jpy(Math.abs(x)).replace("¥", (x < 0 ? "-" : "") + "¥"))}</Kpi>
+        <Kpi label="現在の利回り" sub={`評価額で見た、配当のある銘柄の利回り`}>{fmt(sum.yieldNow, 2, "%")}</Kpi>
+        <Kpi label="取得利回り" sub="買ったときの金額で見た利回り">{fmt(sum.yieldCost, 2, "%")}</Kpi>
+        <Kpi label="年間配当(税引前)" sub={`直近12か月の実績×株数`}>{jpy(sum.dividend)}</Kpi>
+        <Kpi label="年間配当(税引後の目安)" sub={`税 日本株 ${(JP_TAX * 100).toFixed(3)}%${positions.some((p) => p.kind === "etf") ? `・米国ETF 約${(US_TAX_EFFECTIVE * 100).toFixed(1)}%` : ""}`}>{jpy(sum.dividendAfterTax)}</Kpi>
+      </div>
+      {sum.coverage < 0.999 && sum.value > 0 && (
+        <p className="sub hold-cover">利回り・配当は、評価額の {(sum.coverage * 100).toFixed(0)}% にあたる銘柄(日本株・米国ETF)だけで計算しています。投資信託や、データにない銘柄は含みません。{unknown > 0 && `評価額を出せなかった銘柄が${unknown}件あり、合計に含めていません。`}</p>
+      )}
+
+      <h3 className="pf-h">保有の一覧</h3>
+      <div className="hold-scroll">
+        <table className="hold-table">
+          <thead><tr><th>銘柄</th><th className="num">評価額</th><th className="num">比率</th><th className="num" title="年間配当 ÷ 評価額">現在利回り</th><th className="num" title="年間配当 ÷ 取得額">取得利回り</th><th className="num">年間配当(税引前)</th><th>判定</th></tr></thead>
+          <tbody>{positions.map((p) => <Row key={p.key} p={p} total={sum.value} onOpen={onOpen} onOpenEtf={onOpenEtf} />)}</tbody>
+        </table>
+      </div>
+
+      <h3 className="pf-h">全体の構成(評価額の比率)</h3>
+      <div className="two">
+        <Bars title="資産の種類" rows={sum.byAsset} />
+        <Bars title="銘柄の比率" rows={sum.byPosition} />
+        <Bars title="業種・グループの比率" rows={sum.byGroup} />
+        <Bars title="規模の比率(日本株)" rows={sum.bySize} />
+        <Bars title="景気区分の比率(日本株)" rows={sum.byStyle} />
+        <Bars title="判定の比率(日本株)" rows={sum.byTier} />
+      </div>
+
+      <ul className="sub pf-notes">
+        <li>配当は、直近12か月の実績で、将来は保証されません。税引後は概算で、NISAは考えていません。</li>
+        <li>米国ETFは、CSVの取得単価を、ドルと見なして、為替(最新)で円に直します。評価額も、アプリのデータの株価と為替で出します。</li>
+        <li>機械的な集計で、投資の助言ではありません。投資は、自己責任でお願いします。</li>
+      </ul>
+    </div>
+  );
+}

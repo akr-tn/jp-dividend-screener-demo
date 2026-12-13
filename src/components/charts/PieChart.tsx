@@ -1,5 +1,4 @@
-import type { Share } from "../../lib/portfolio";
-import { arcPath, pieSlices } from "../../lib/pie";
+import { arcPath, pieSlices, type Share } from "../../lib/pie";
 
 const SIZE = 120, C = SIZE / 2, R = 54;
 
