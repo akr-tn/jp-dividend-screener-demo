@@ -6,7 +6,7 @@ import LineChart, { type Band } from "./LineChart";
 
 /**
  * 利回りの推移のグラフ(日本株・米国ETFの詳細で共通)。
- * 線は、過去の順位(平均・目安ライン=上位25%・上位10%・上位5%)。背景の色は、σ(平均+1σ・2σ・3σ)。切り替えなしで、両方が見える。
+ * 線は、過去の順位(平均・目安ライン=上位20%・上位10%・上位5%)。背景の色は、σ(平均+1σ・2σ・3σ)。切り替えなしで、両方が見える。
  */
 export default function YieldChart({ points, avg, buyYield }: { points: Point[]; avg: number | null | undefined; buyYield: number | null | undefined }) {
   const lines = yieldGuideLines(points, avg, buyYield);

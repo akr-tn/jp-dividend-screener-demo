@@ -58,9 +58,9 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
           {e.category && <span className="tag" title="Yahoo Financeの分類(英語)">{e.category}</span>}
           {e.family && <span className="tag" title="運用会社">{e.family}</span>}
           {noDividends(e) && <span className="tag" title="金の現物など、分配金(配当・利息)を出さないETFです。利回り・目安・分配の成長は出せません">分配金なし</span>}
-          {etfBuy(e) === "buy" && <span className="q-badge" title="利回りが、過去10年の月末利回りの上位25%ライン(目安)以上で、直近の通年の分配も減っていません。利回りの位置だけの簡易判定で、割安を保証しません">買い時</span>}
+          {etfBuy(e) === "buy" && <span className="q-badge" title="利回りが、過去10年の月末利回りの上位20%ライン(目安)以上で、直近の通年の分配も減っていません。利回りの位置だけの簡易判定で、割安を保証しません">買い時</span>}
           {etfBuy(e) === "check" && <span className="c-badge c-check" title="利回りは目安以上ですが、直近の通年の分配が減っています。利回りが、株価の下落や、分配の不安定さで高く出ている可能性があります">要確認</span>}
-          {etfInZone(e) && <span className="c-badge c-increase" title="現在の利回りが、過去10年の月末利回りの上位25%ライン(目安)以上です。割安とは限りません">利回り 目安以上</span>}
+          {etfInZone(e) && <span className="c-badge c-increase" title="現在の利回りが、過去10年の月末利回りの上位20%ライン(目安)以上です。割安とは限りません">利回り 目安以上</span>}
         </div>
       </div>
       {e.name_en && <p className="sub" lang="en">{e.name_en}</p>}

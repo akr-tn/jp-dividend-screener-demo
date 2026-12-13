@@ -87,7 +87,7 @@ export interface Metrics {
   drop_weak?: boolean | null;
   /** RSI(14日)。30以下は売られすぎの目安 */
   rsi14: number | null;
-  /** 買い時利回り(%): 履歴期間(最大10年)の月末利回りの上位25%ライン(第3四分位数)。履歴が24ヶ月未満ならnull */
+  /** 買い時利回り(%): 履歴期間(最大10年)の月末利回りの上位20%ライン。履歴が24ヶ月未満ならnull */
   buy_yield: number | null;
   /** 買い時株価(円) = 直近12ヶ月の配当 ÷ 買い時利回り */
   buy_price: number | null;
@@ -259,7 +259,7 @@ export interface EtfMetrics {
   /** Yahooが出している利回り(%)。参考 */
   yield_yahoo: number | null;
   yield_avg: number | null; yield_years: number | null; yield_dev: number | null;
-  /** 目安利回り(過去10年の月末利回りの上位25%ライン)・目安株価・目安まで下がる必要のある率(%。0以下なら目安以上) */
+  /** 目安利回り(過去10年の月末利回りの上位20%ライン)・目安株価・目安まで下がる必要のある率(%。0以下なら目安以上) */
   buy_yield: number | null; buy_price: number | null; to_buy_pct: number | null;
   /** 分配金(暦年の合計)の年平均成長率(%) */
   div_cagr_3y: number | null; div_cagr_5y: number | null; div_chg_last: number | null;

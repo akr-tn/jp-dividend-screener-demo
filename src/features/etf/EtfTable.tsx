@@ -30,7 +30,7 @@ const COLS: Col[] = [
     <>
       <div className="name-line">
         <span className="name-text" title={e.name_en ? `${e.name}\n${e.name_en}` : e.name}>{e.name}</span>
-        {etfBuy(e) === "buy" && <span className="q-badge" title="利回りが、過去10年の月末利回りの上位25%ライン(目安)以上で、直近の通年の分配も減っていません。決算がないので、日本株の買い時のような総合判定ではなく、利回りの位置だけの簡易判定です">買い時</span>}
+        {etfBuy(e) === "buy" && <span className="q-badge" title="利回りが、過去10年の月末利回りの上位20%ライン(目安)以上で、直近の通年の分配も減っていません。決算がないので、日本株の買い時のような総合判定ではなく、利回りの位置だけの簡易判定です">買い時</span>}
         {etfBuy(e) === "check" && <span className="c-badge c-check" title="利回りは目安以上ですが、直近の通年の分配が減っています。利回りが、株価の下落や、分配の不安定さで高く出ている可能性があるので、買い時とはせず、要確認にしています">要確認</span>}
       </div>
       <span className="sub sector-line">{e.group}</span>
@@ -38,7 +38,7 @@ const COLS: Col[] = [
   ) },
   { key: "price", label: "株価", title: "ドル建ての株価(終値)", titleJpy: "円に換算した株価(終値 × 最新の円/ドル)", numeric: true, render: (e, m) => m.price(e.metrics.price) },
   { key: "yield", label: "利回り", numeric: true,
-    title: "直近12か月の分配金の合計 ÷ 株価(税引前)。下段の「目安」は、過去10年の月末利回りの上位25%ライン。現在の利回りが目安以上なら、緑で表示します",
+    title: "直近12か月の分配金の合計 ÷ 株価(税引前)。下段の「目安」は、過去10年の月末利回りの上位20%ライン。現在の利回りが目安以上なら、緑で表示します",
     rowCls: (e) => (etfInZone(e) ? "in-zone" : ""),
     render: (e) => (noDividends(e) ? <><b>-</b><div className="sub">分配金なし</div></> : <><b>{fmt(e.metrics.yield, 2, "%")}</b><div className="sub">目安 {fmt(e.metrics.buy_yield, 2, "%")}</div></>) },
   { key: "expense", label: "経費率", title: "保有にかかる年間の費用(信託報酬など)。低いほど有利", numeric: true, render: (e) => fmt(e.metrics.expense_ratio, 2, "%") },
