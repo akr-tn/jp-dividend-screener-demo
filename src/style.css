@@ -194,6 +194,13 @@ table.simple td.n,table.simple th.n{white-space:nowrap}
 .c-vix-mid{color:var(--mut);background:var(--bg);border:1px solid var(--line)}
 .c-vix-warn{color:#8a4b08;background:#fdf1dc;border:1px solid #e3b25e}
 .c-vix-fear{color:#9b1c1c;background:#fde8e8;border:1px solid #e59a9a}
+.c-vix-panic{color:#fff;background:#9b1c1c;border:1px solid #7a1313}
+.vix-levels{list-style:none;margin:8px 0 4px;padding:0;display:grid;gap:4px}
+.vix-levels li{display:grid;grid-template-columns:auto 4.6em 1fr;gap:6px 8px;align-items:baseline;padding:4px 6px;border-radius:6px;font-size:12px;line-height:1.5}
+.vix-levels li.now{background:var(--bg);outline:1px solid var(--line)}
+.vix-move{display:block;font-style:normal;font-weight:600;color:var(--fg)}
+.vix-levels .c-badge{justify-self:start;min-width:4.4em;text-align:center}
+@media (max-width:600px){.vix-levels li{grid-template-columns:auto 1fr}.vix-levels li .sub{grid-column:1 / -1}}
 .parts-note{margin:8px 0 0;line-height:1.6}
 .q-badge{white-space:nowrap;margin-left:6px;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600;color:var(--card);background:var(--good);vertical-align:1px}
 
