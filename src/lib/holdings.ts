@@ -134,7 +134,8 @@ export interface HoldingsSummary {
   yieldCost: number | null;
   /** 評価額のうち、配当のデータがある銘柄の割合(0〜1)。低いと、利回りの信頼度が低い */
   coverage: number;
-  byPosition: Share[];
+  /** 銘柄の比率。日本株・米国・投資信託で、それぞれ分ける(それぞれの中での、評価額の比率) */
+  byPosition: Record<Section, Share[]>;
   byGroup: Share[];
   bySize: Share[];
   byStyle: Share[];
@@ -172,7 +173,11 @@ export function summarize(ps: Position[]): HoldingsSummary {
     yieldNow: divValue > 0 ? (dividend / divValue) * 100 : null,
     yieldCost: costSet.length ? (sum(costSet.map((p) => p.dividend)) / sum(costSet.map((p) => p.costTotal))) * 100 : null,
     coverage: value > 0 ? divValue / value : 0,
-    byPosition: valued.map((p) => ({ label: p.name, weight: p.value as number })),
+    byPosition: {
+      jp: valued.filter((p) => p.section === "jp").map((p) => ({ label: p.name, weight: p.value as number })),
+      us: valued.filter((p) => p.section === "us").map((p) => ({ label: p.name, weight: p.value as number })),
+      fund: valued.filter((p) => p.section === "fund").map((p) => ({ label: p.name, weight: p.value as number })),
+    },
     byGroup: shares(valued, (p) => p.group),
     bySize: shares(valued, (p) => p.size),
     byStyle: shares(valued, (p) => p.style),
