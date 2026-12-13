@@ -18,10 +18,10 @@ export const SIGMA_MIN_POINTS = 24;
 
 /** 平均より上の、σごとの帯(背景に敷く)。濃いほど、平均から離れた、高い利回り */
 export const SIGMA_BANDS = [
-  { label: "平均〜+1σ", k: 0, opacity: 0.06 },
-  { label: "+1σ〜+2σ", k: 1, opacity: 0.12 },
-  { label: "+2σ〜+3σ", k: 2, opacity: 0.19 },
-  { label: "+3σ以上", k: 3, opacity: 0.27 },
+  { label: "平均〜+1σ", k: 0, opacity: 0.12 },
+  { label: "+1σ〜+2σ", k: 1, opacity: 0.26 },
+  { label: "+2σ〜+3σ", k: 2, opacity: 0.42 },
+  { label: "+3σ以上", k: 3, opacity: 0.6 },
 ] as const;
 
 export interface SigmaBand { label: string; from: number; to: number; opacity: number }
