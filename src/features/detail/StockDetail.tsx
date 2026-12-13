@@ -61,6 +61,13 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
         <div><span className="score">{g.score}</span> <span className={`badge t-${tierOf(s)}`}>{tierOf(s)}</span></div>
       </div>
 
+      {/* 3つのグラフは、詳細の先頭に(広い画面では、横に3つ。スマホでは、縦に並ぶ) */}
+      <div className="two charts">
+        <Card title={`配当利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}><YieldChart points={s.yield_history} avg={m.yield_avg} buyYield={m.buy_yield} /></Card>
+        <Card title={`1株当たり年間配当(${m.fy_month === 12 ? "暦年" : `${m.fy_month}月期`})`}><BarChart rows={s.annual_dividends} /></Card>
+        <Card title="株価推移"><PriceChart points={s.price_history} /></Card>
+      </div>
+
       <div className="grid" style={{ margin: "12px 0" }}>
         <Kpi label={`株価(${md(m.price_date)}時点)`}>{price(m.price)}</Kpi>
         <Kpi label="配当利回り">{fmt(m.yield, 2, "%")}</Kpi>
@@ -127,20 +134,9 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
       )}
 
       <div className="two">
-        <Card title={`配当利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}><YieldChart points={s.yield_history} avg={m.yield_avg} buyYield={m.buy_yield} /></Card>
-        <Card title={`1株当たり年間配当(${m.fy_month === 12 ? "暦年" : `${m.fy_month}月期`})`}><BarChart rows={s.annual_dividends} /></Card>
-      </div>
-
-      <div className="two">
-        <Card title="株価推移"><PriceChart points={s.price_history} /></Card>
         <Card title="業績(年次)"><FinancialsTable rows={s.financials} /></Card>
+        {s.quarters && <Card title="業績(四半期)"><QuarterlyCard quarters={s.quarters} yoy={m.quarter_yoy} /></Card>}
       </div>
-
-      {s.quarters && (
-        <div className="two">
-          <Card title="業績(四半期)"><QuarterlyCard quarters={s.quarters} yoy={m.quarter_yoy} /></Card>
-        </div>
-      )}
     </section>
   );
 }
