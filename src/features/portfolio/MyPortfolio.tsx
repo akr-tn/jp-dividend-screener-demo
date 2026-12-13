@@ -132,7 +132,9 @@ export default function MyPortfolio({ stocks, etfs, etfError, onOpen, onOpenEtf 
       <h3 className="pf-h">全体の構成(評価額の比率)</h3>
       <div className="two">
         <Bars title="資産の種類" rows={sum.byAsset} />
-        <Bars title="銘柄の比率" rows={sum.byPosition} />
+        <Bars title="銘柄の比率(日本株)" rows={sum.byPosition.jp} />
+        <Bars title="銘柄の比率(米国ETF・米国株)" rows={sum.byPosition.us} />
+        <Bars title="銘柄の比率(投資信託)" rows={sum.byPosition.fund} />
         <Bars title="業種・グループの比率" rows={sum.byGroup} />
         <Bars title="規模の比率(日本株)" rows={sum.bySize} />
         <Bars title="景気区分の比率(日本株)" rows={sum.byStyle} />

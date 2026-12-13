@@ -94,7 +94,12 @@ describe("全体の集計(summarize)", () => {
     expect(sm.bySize).toEqual([{ label: "大型", weight: 928000 }]);       // 投信には、規模がない
     expect(sm.byTier.map((s) => s.label)).toEqual(["厳選", "注目"]);        // 買い時かつ優良=厳選
   });
+  it("銘柄の比率は、日本株・米国・投資信託で、分ける", () => {
+    expect(sm.byPosition.jp.map((s) => [s.label, s.weight])).toEqual([["銘柄1928", 648000], ["銘柄7203", 280000]]);
+    expect(sm.byPosition.fund).toEqual([{ label: "投信", weight: 1000000 }]);
+    expect(sm.byPosition.us).toEqual([]);
+  });
   it("空の保有でも、落ちない", () => {
-    expect(summarize([])).toMatchObject({ count: 0, value: 0, yieldNow: null, pnl: null, coverage: 0, byPosition: [] });
+    expect(summarize([])).toMatchObject({ count: 0, value: 0, yieldNow: null, pnl: null, coverage: 0, byPosition: { jp: [], us: [], fund: [] } });
   });
 });
