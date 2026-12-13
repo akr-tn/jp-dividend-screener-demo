@@ -310,34 +310,11 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .q-yoy{margin-top:8px}.q-yoy-row{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
 .q-chip{padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid var(--line);white-space:nowrap}
 .q-chip.good{color:var(--good);border-color:var(--good)}.q-chip.bad{color:var(--bad);border-color:var(--bad)}
-/* おすすめポートフォリオ */
-.pf-controls{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:4px 0 10px}
-.pf-controls .layout-toggle{margin-left:0}
-.pf-controls .layout-toggle button{padding:4px 12px;font-size:13px;border:0;border-radius:0;background:none;color:var(--mut);cursor:pointer}
-.pf-controls .layout-toggle button.on{background:var(--acc);color:#fff;font-weight:600}
-.pf-amount{display:flex;align-items:center;gap:6px;font-size:13px}
-.pf-amount input{width:92px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);font:inherit;text-align:right}
-.pf-choices{display:flex;gap:4px}
-.pf-choices button{border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:6px;padding:2px 8px;font-size:12px;cursor:pointer}
-.pf-choices button.on{border-color:var(--acc);color:var(--acc);font-weight:600}
-.pf-types{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:12px}
-.pf-type{display:flex;flex-direction:column;gap:2px;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:8px 12px;cursor:pointer;font:inherit}
-.pf-type b{font-size:14px}.pf-type span{font-size:12px;color:var(--mut);line-height:1.4}
-.pf-type.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+/* 保有銘柄(ポートフォリオ)の円グラフ・比率 */
 .pf-kpis{margin-bottom:10px}.pf-kpis .kpi .sub{font-size:11px}
-.pf-fx{margin:0 0 6px}
 .pf-h{margin:14px 0 8px;font-size:15px}
-.pf-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
-.pf-item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-.pf-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-.pf-title{display:flex;flex-direction:column;min-width:0}
 .pf-name{border:0;background:none;padding:0;text-align:left;font:inherit;font-weight:650;color:var(--acc);cursor:pointer}
 .pf-name:hover{text-decoration:underline}
-.pf-w{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}.pf-w small{display:block;font-size:11px;font-weight:400;color:var(--mut)}
-.pf-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:4px 10px;margin:8px 0;font-size:13px;font-variant-numeric:tabular-nums}
-.pf-nums .l{display:block;font-size:11px;color:var(--mut)}
-.pf-chips{display:flex;flex-wrap:wrap;gap:4px}
-.pf-chip{font-size:11px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
 .pf-bars{display:flex;flex-direction:column;gap:4px}
 .pf-bar{display:grid;grid-template-columns:130px 1fr 40px;align-items:center;gap:8px;font-size:13px}
 .pf-bar-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -346,7 +323,7 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .pf-sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:baseline}
 .pf-bar b{text-align:right;font-variant-numeric:tabular-nums}
 .pf-notes{margin:10px 0 0;padding-left:18px}.pf-notes li{margin-bottom:4px}
-@media(max-width:640px){.pf-list{grid-template-columns:1fr}.pf-bar{grid-template-columns:110px 1fr 40px}}
+@media(max-width:640px){.pf-bar{grid-template-columns:110px 1fr 40px}}
 @media(max-width:520px){.pf-pie{grid-template-columns:1fr;justify-items:center}.pf-pie .pf-bars{width:100%}}
 /* 一覧のタブ(すべて・ウォッチ・米国ETF・ポートフォリオ・指標の説明)。狭い画面では、タブを1行で横にスクロールし、件数・表示切替は次の行に置く */
 .tab-buttons{display:flex;gap:4px;min-width:0}
@@ -359,3 +336,30 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
   .tabs.list-head .layout-toggle{margin:4px 0 6px auto}
 }
 .vix-note{margin:6px 0 0;font-size:12px;line-height:1.5}
+
+/* 自分の保有銘柄(ポートフォリオ) */
+.hold-drop{max-width:640px;margin:8px auto;text-align:left;border:2px dashed var(--line)}
+.hold-drop.drag{border-color:var(--acc);background:var(--bg)}
+.hold-drop h3{margin:0 0 6px}.hold-drop p{margin:6px 0}
+.hold-steps{margin:6px 0 12px;padding-left:20px;line-height:1.7}
+.hold-btn{display:inline-block;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;padding:5px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+.hold-btn:hover{border-color:var(--acc);color:var(--acc)}
+.hold-btn.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;padding:8px 18px;font-size:14px}
+.hold-btn.primary:hover{color:#fff;opacity:.9}
+.hold-btn.danger:hover{border-color:#c0392b;color:#c0392b}
+.hold-error{color:#c0392b;font-size:13px;margin:8px 0}
+.hold-privacy{margin-top:12px}
+.hold-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin:4px 0 10px}
+.hold-actions{display:flex;gap:6px}
+.hold-cover{margin:0 0 6px}
+.hold-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.hold-table{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
+.hold-table th,.hold-table td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}
+.hold-table tbody tr:last-child td{border-bottom:0}
+.hold-table th{font-size:12px;color:var(--mut);font-weight:600;white-space:nowrap;background:var(--card)}
+.hold-table .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hold-table td.hold-name{min-width:170px;max-width:260px;white-space:normal;overflow-wrap:anywhere}
+.hold-table td.hold-name .pf-name{white-space:normal;text-align:left;display:inline}
+.hold-note{color:#b26a00}
+.pf-name.plain{cursor:default;color:var(--fg)}
+.pf-name.plain:hover{text-decoration:none}

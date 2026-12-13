@@ -7,8 +7,7 @@ import FilterBar from "./FilterBar";
 import StockTable from "./StockTable";
 import ChecklistTable from "./ChecklistTable";
 import EtfList from "../etf/EtfList";
-import PortfolioView from "../portfolio/PortfolioView";
-import type { PortfolioPrefs } from "../../lib/portfolio";
+import MyPortfolio from "../portfolio/MyPortfolio";
 import Glossary from "../glossary/Glossary";
 import type { Layout } from "./columns";
 
@@ -30,12 +29,9 @@ interface Props {
   etfPrefs: EtfPrefs;
   onEtfPrefs: (p: EtfPrefs) => void;
   onOpenEtf: (symbol: string) => void;
-  /** おすすめポートフォリオの設定 */
-  pfPrefs: PortfolioPrefs;
-  onPfPrefs: (p: PortfolioPrefs) => void;
 }
 
-export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs, favs, onToggleFav, onOpen, etfs, etfError, etfPrefs, onEtfPrefs, onOpenEtf, pfPrefs, onPfPrefs }: Props) {
+export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs, favs, onToggleFav, onOpen, etfs, etfError, etfPrefs, onEtfPrefs, onOpenEtf }: Props) {
   const { layout, filters, sortKey, sortDir, view } = prefs;
   const watching = view === "watch";
   const etfView = view === "etf";
@@ -66,7 +62,7 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
           <button className={etfView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "etf" })}
             title="VYM・HDV・SPYD・SCHD など、米国の主要な配当ETF(日本株とは別のデータ)">米国ETF</button>
           <button className={pfView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "portfolio" })}
-            title="いまのデータから、日本株と米国ETFの、おすすめの組み合わせを、3つの型(安定重視・バランス・高利回り重視)で出す">ポートフォリオ</button>
+            title="SBI証券の保有証券のCSVを読み込んで、自分の保有銘柄の利回り・年間配当・比率を見る(CSVは、このブラウザの中だけで処理します)">ポートフォリオ</button>
           <button className={guideView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "glossary" })}
             title="一覧や詳細に出てくる指標・判定・警告の意味と、見方の目安">指標の説明</button>
         </div>
@@ -78,7 +74,7 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
             title="すべての指標を並べて見る(横にスクロールしても、銘柄は左に固定)">くわしく</button>
         </div>}
       </div>
-      {guideView ? <Glossary criteria={criteria} /> : pfView ? <PortfolioView stocks={stocks} etfs={etfs} etfError={etfError} prefs={pfPrefs} onPrefs={onPfPrefs} onOpen={onOpen} onOpenEtf={onOpenEtf} /> : etfView ? <EtfList etfs={etfs} error={etfError} prefs={etfPrefs} onPrefs={onEtfPrefs} onOpen={onOpenEtf} /> : <>
+      {guideView ? <Glossary criteria={criteria} /> : pfView ? <MyPortfolio stocks={stocks} etfs={etfs} etfError={etfError} onOpen={onOpen} onOpenEtf={onOpenEtf} /> : etfView ? <EtfList etfs={etfs} error={etfError} prefs={etfPrefs} onPrefs={onEtfPrefs} onOpen={onOpenEtf} /> : <>
       <FilterBar filters={filters} onChange={(f) => onPrefs({ ...prefs, filters: f })} qualityCount={qualityCount} />
       {/* 優良の基準は、いつも同じ場所に置く(「優良のみ」を押しても、表の位置がずれないように) */}
       {!watching && <details className="q-note">

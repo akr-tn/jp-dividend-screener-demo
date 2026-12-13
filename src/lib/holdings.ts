@@ -1,0 +1,182 @@
+import type { Etf, EtfDataset, Size, Stock, Style } from "../types";
+import type { RawHolding, Section } from "./sbi";
+import type { Share } from "./pie";
+import { tierOf, type Tier } from "./wording";
+
+/** 国内の配当にかかる税(所得税・住民税・復興特別所得税) */
+export const JP_TAX = 0.20315;
+/** 米国ETFの分配金。米国で10%引かれたあと、日本の税がかかるとした、実効の税率の目安 */
+export const US_TAX_EFFECTIVE = 1 - (1 - 0.10) * (1 - JP_TAX);
+
+export type PosKind = "stock" | "etf" | "fund" | "other";
+
+export interface Position {
+  key: string;
+  section: Section;
+  code: string | null;
+  name: string;
+  kind: PosKind;
+  qty: number;
+  /** 取得単価(円・1株あたり)。口座が複数ある銘柄は、数量で加重した平均 */
+  cost: number | null;
+  /** 取得額の合計(円) */
+  costTotal: number | null;
+  /** 現在値(円・1株あたり) */
+  price: number | null;
+  /** 評価額(円) */
+  value: number | null;
+  /** 年間配当(円・税引前)。直近12か月の実績×株数。配当のデータがなければ null */
+  dividend: number | null;
+  dividendAfterTax: number | null;
+  /** 現在値で見た利回り(%)・取得額で見た利回り(%) */
+  yieldNow: number | null;
+  yieldCost: number | null;
+  /** 業種(日本株)・グループ(ETF)・「投資信託」など */
+  group: string;
+  size: Size | null;
+  style: Style | null;
+  stock?: Stock;
+  etf?: Etf;
+  tier: Tier | null;
+  /** 口座の数(特定・NISAなどで、同じ銘柄を複数持っているとき) */
+  accounts: number;
+  /** 画面に出す、補足(データにない、など) */
+  note: string | null;
+}
+
+const sum = (xs: (number | null | undefined)[]): number => xs.reduce<number>((a, x) => a + (x ?? 0), 0);
+const allNum = (xs: (number | null)[]): xs is number[] => xs.every((x) => x != null);
+
+/** 保有を、データにある銘柄・ETFと結びつけ、同じ銘柄の複数の口座は、1つにまとめる。評価額の大きい順 */
+export function buildPositions(raw: RawHolding[], stocks: Stock[], etfs: EtfDataset | null): Position[] {
+  const byCode = new Map(stocks.map((s) => [s.code, s]));
+  const bySymbol = new Map((etfs?.etfs ?? []).map((e) => [e.symbol, e]));
+  const fx = etfs?.fx?.rate ?? null;
+
+  const groups = new Map<string, RawHolding[]>();
+  for (const h of raw) {
+    const k = `${h.section}:${h.code ?? h.name}`;
+    groups.set(k, [...(groups.get(k) ?? []), h]);
+  }
+
+  const out: Position[] = [];
+  for (const [key, hs] of groups) {
+    const first = hs[0];
+    const qty = sum(hs.map((h) => h.qty));
+    const costs = hs.map((h) => (h.cost != null ? h.cost * h.qty : null));
+    // 取得単価は、すべての口座で分かるときだけ出す(一部だけだと、平均がずれるため)
+    const costNative = allNum(costs) ? sum(costs) / qty : null;
+    const pos: Position = {
+      key, section: first.section, code: first.code, name: first.name, kind: "other", qty,
+      cost: null, costTotal: null, price: null, value: null, dividend: null, dividendAfterTax: null, yieldNow: null, yieldCost: null,
+      group: "不明", size: null, style: null, tier: null, accounts: hs.length, note: null,
+    };
+    const csvValue = allNum(hs.map((h) => h.value)) ? sum(hs.map((h) => h.value)) : null;
+    const csvPrice = hs.find((h) => h.price != null)?.price ?? null;
+
+    if (first.section === "fund") {
+      pos.kind = "fund"; pos.group = "投資信託";
+      pos.value = csvValue;
+      pos.cost = null;   // 投資信託の取得単価は、1万口あたりなど、単位がまちまちなので、使わない
+      pos.note = "投資信託は、配当(分配金)を計算していません";
+    } else if (first.section === "us") {
+      const e = first.code ? bySymbol.get(first.code) : undefined;
+      if (e && fx != null && e.metrics.price != null) {
+        pos.kind = "etf"; pos.etf = e; pos.group = e.group;
+        pos.name = e.name;
+        pos.price = e.metrics.price * fx;
+        pos.value = qty * pos.price;
+        // 外国株のCSVの取得単価は、ドルとして、円に直す(CSVに通貨の見出しがないため、ドルと見なす)
+        pos.cost = costNative != null ? costNative * fx : null;
+        const dps = (e.metrics.ttm_dividend ?? 0) * fx;
+        pos.dividend = qty * dps;
+        pos.dividendAfterTax = pos.dividend * (1 - US_TAX_EFFECTIVE);
+      } else {
+        pos.note = e ? "為替のデータがなく、円に直せません" : "このアプリにない米国株・ETFです(評価額・配当は計算しません)";
+      }
+    } else {
+      const s = first.code ? byCode.get(first.code) : undefined;
+      pos.cost = costNative;
+      if (s) {
+        pos.kind = "stock"; pos.stock = s; pos.name = s.name; pos.group = s.sector ?? "不明";
+        pos.size = s.size; pos.style = s.style; pos.tier = tierOf(s);
+        pos.price = csvPrice ?? s.metrics.price;
+        pos.value = csvValue ?? (pos.price != null ? qty * pos.price : null);
+        pos.dividend = qty * (s.metrics.ttm_dividend || 0);
+        pos.dividendAfterTax = pos.dividend * (1 - JP_TAX);
+      } else {
+        pos.kind = first.code ? "stock" : "other";
+        pos.price = csvPrice;
+        pos.value = csvValue ?? (csvPrice != null ? qty * csvPrice : null);
+        pos.note = first.code ? "このアプリのデータにない銘柄です(配当は計算しません)" : "証券コードを読み取れませんでした";
+      }
+    }
+    pos.costTotal = pos.cost != null ? pos.cost * qty : null;
+    if (pos.dividend != null && pos.value) pos.yieldNow = (pos.dividend / pos.value) * 100;
+    if (pos.dividend != null && pos.costTotal) pos.yieldCost = (pos.dividend / pos.costTotal) * 100;
+    out.push(pos);
+  }
+  return out.sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
+}
+
+export interface HoldingsSummary {
+  count: number;
+  /** 評価額の合計(円)。評価額が出せない銘柄は含まない */
+  value: number;
+  /** 取得額と評価額の、両方がある銘柄だけの、損益(円)と、損益率(%) */
+  pnl: number | null;
+  pnlPct: number | null;
+  /** 年間配当(税引前・税引後。円)。配当のデータがある銘柄の合計 */
+  dividend: number;
+  dividendAfterTax: number;
+  /** 配当のデータがある銘柄の、評価額の合計に対する、現在の利回り(%)。取得額に対する利回り(%) */
+  yieldNow: number | null;
+  yieldCost: number | null;
+  /** 評価額のうち、配当のデータがある銘柄の割合(0〜1)。低いと、利回りの信頼度が低い */
+  coverage: number;
+  byPosition: Share[];
+  byGroup: Share[];
+  bySize: Share[];
+  byStyle: Share[];
+  byTier: Share[];
+  byAsset: Share[];
+}
+
+const ASSET: Record<PosKind, string> = { stock: "日本株", etf: "米国ETF", fund: "投資信託", other: "その他" };
+
+function shares(ps: Position[], label: (p: Position) => string | null): Share[] {
+  const m = new Map<string, number>();
+  for (const p of ps) {
+    const l = label(p);
+    if (l && p.value) m.set(l, (m.get(l) ?? 0) + p.value);
+  }
+  return [...m.entries()].map(([label, weight]) => ({ label, weight })).sort((a, b) => b.weight - a.weight);
+}
+
+export function summarize(ps: Position[]): HoldingsSummary {
+  const valued = ps.filter((p) => p.value != null && p.value > 0);
+  const value = sum(valued.map((p) => p.value));
+  const withDiv = valued.filter((p) => p.dividend != null);
+  const divValue = sum(withDiv.map((p) => p.value));
+  const dividend = sum(withDiv.map((p) => p.dividend));
+  const pnlSet = valued.filter((p) => p.costTotal != null && p.costTotal > 0);
+  const pnlCost = sum(pnlSet.map((p) => p.costTotal));
+  const costSet = withDiv.filter((p) => p.costTotal != null && p.costTotal > 0);
+  return {
+    count: ps.length,
+    value,
+    pnl: pnlSet.length ? sum(pnlSet.map((p) => p.value)) - pnlCost : null,
+    pnlPct: pnlSet.length && pnlCost > 0 ? ((sum(pnlSet.map((p) => p.value)) - pnlCost) / pnlCost) * 100 : null,
+    dividend,
+    dividendAfterTax: sum(withDiv.map((p) => p.dividendAfterTax)),
+    yieldNow: divValue > 0 ? (dividend / divValue) * 100 : null,
+    yieldCost: costSet.length ? (sum(costSet.map((p) => p.dividend)) / sum(costSet.map((p) => p.costTotal))) * 100 : null,
+    coverage: value > 0 ? divValue / value : 0,
+    byPosition: valued.map((p) => ({ label: p.name, weight: p.value as number })),
+    byGroup: shares(valued, (p) => p.group),
+    bySize: shares(valued, (p) => p.size),
+    byStyle: shares(valued, (p) => p.style),
+    byTier: shares(valued, (p) => p.tier),
+    byAsset: shares(valued, (p) => ASSET[p.kind]),
+  };
+}

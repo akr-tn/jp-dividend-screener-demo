@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 .pytest_cache/
 cache/
+# 証券会社のCSV(保有銘柄)は、個人情報なので、コミットしない
+*.csv

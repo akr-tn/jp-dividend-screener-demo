@@ -1,4 +1,5 @@
-import type { Share } from "./portfolio";
+/** 円グラフ・比率の棒に出す、1項目(weight は、合計が1でなくてもよい) */
+export interface Share { label: string; weight: number }
 
 /** 円グラフの色(明るい・暗いどちらの背景でも見分けられる、彩度のある色)。8色+「その他」のグレー */
 export const PIE_COLORS = ["#2563eb", "#16a34a", "#f59e0b", "#dc2626", "#7c3aed", "#0891b2", "#db2777", "#65a30d"];
