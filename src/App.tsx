@@ -4,6 +4,7 @@ import { useEtfs } from "./hooks/useEtfs";
 import { useFavorites } from "./hooks/useFavorites";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { useListPrefs } from "./hooks/useListPrefs";
+import { usePortfolioPrefs } from "./hooks/usePortfolioPrefs";
 import { latestPriceDate } from "./lib/stocks";
 import StockList from "./features/list/StockList";
 import StockDetail from "./features/detail/StockDetail";
@@ -18,8 +19,9 @@ export default function App() {
   const [favs, toggleFav] = useFavorites();
   const [prefs, setPrefs] = useListPrefs();   // 一覧の絞り込み・並び順。詳細から戻っても残す
   const [etfPrefs, setEtfPrefs] = useEtfPrefs();
+  const [pfPrefs, setPfPrefs] = usePortfolioPrefs();
   const etfSymbol = code.startsWith(ETF_ROUTE) ? code.slice(ETF_ROUTE.length) : null;   // #etf:VYM はETFの詳細
-  const { etfs, etfError } = useEtfs(prefs.view === "etf" || etfSymbol !== null);       // ETFのタブか詳細を開くまで、読み込まない
+  const { etfs, etfError } = useEtfs(prefs.view === "etf" || (prefs.view === "portfolio" && pfPrefs.market === "us") || etfSymbol !== null);   // ETFのタブ・詳細、またはETFのポートフォリオを開くまで、読み込まない
   const stock = etfSymbol === null ? data?.stocks.find((s) => s.code === code) : undefined;
   const priceDate = data ? latestPriceDate(data.stocks) : null;
 
@@ -47,7 +49,8 @@ export default function App() {
           : data && (stock
             ? <StockDetail stock={stock} onBack={() => go("")} />
             : <StockList stocks={data.stocks} criteria={data.quality_criteria} priceDate={priceDate} prefs={prefs} onPrefs={setPrefs} favs={favs} onToggleFav={toggleFav} onOpen={go}
-                etfs={etfs} etfError={etfError} etfPrefs={etfPrefs} onEtfPrefs={setEtfPrefs} onOpenEtf={(sym) => go(ETF_ROUTE + sym)} />)}
+                etfs={etfs} etfError={etfError} etfPrefs={etfPrefs} onEtfPrefs={setEtfPrefs} onOpenEtf={(sym) => go(ETF_ROUTE + sym)}
+                pfPrefs={pfPrefs} onPfPrefs={setPfPrefs} />)}
       </main>
       <footer>
         データは Yahoo Finance(yfinance)由来で、遅延・誤りを含む場合があります。配当方針は手動管理です。総合スコアは機械的な目安で、過去の検証でも、割安度の指標が、その後の値上がりを示したわけではありません。投資助言ではなく、投資は自己責任で。

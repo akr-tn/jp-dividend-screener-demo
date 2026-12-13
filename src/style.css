@@ -301,3 +301,51 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .q-yoy{margin-top:8px}.q-yoy-row{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
 .q-chip{padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid var(--line);white-space:nowrap}
 .q-chip.good{color:var(--good);border-color:var(--good)}.q-chip.bad{color:var(--bad);border-color:var(--bad)}
+/* おすすめポートフォリオ */
+.pf-controls{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:4px 0 10px}
+.pf-controls .layout-toggle{margin-left:0}
+.pf-controls .layout-toggle button{padding:4px 12px;font-size:13px;border:0;border-radius:0;background:none;color:var(--mut);cursor:pointer}
+.pf-controls .layout-toggle button.on{background:var(--acc);color:#fff;font-weight:600}
+.pf-amount{display:flex;align-items:center;gap:6px;font-size:13px}
+.pf-amount input{width:92px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);font:inherit;text-align:right}
+.pf-choices{display:flex;gap:4px}
+.pf-choices button{border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:6px;padding:2px 8px;font-size:12px;cursor:pointer}
+.pf-choices button.on{border-color:var(--acc);color:var(--acc);font-weight:600}
+.pf-types{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-bottom:12px}
+.pf-type{display:flex;flex-direction:column;gap:2px;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:8px 12px;cursor:pointer;font:inherit}
+.pf-type b{font-size:14px}.pf-type span{font-size:12px;color:var(--mut);line-height:1.4}
+.pf-type.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.pf-kpis{margin-bottom:10px}.pf-kpis .kpi .sub{font-size:11px}
+.pf-fx{margin:0 0 6px}
+.pf-h{margin:14px 0 8px;font-size:15px}
+.pf-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
+.pf-item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.pf-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.pf-title{display:flex;flex-direction:column;min-width:0}
+.pf-name{border:0;background:none;padding:0;text-align:left;font:inherit;font-weight:650;color:var(--acc);cursor:pointer}
+.pf-name:hover{text-decoration:underline}
+.pf-w{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}.pf-w small{display:block;font-size:11px;font-weight:400;color:var(--mut)}
+.pf-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:4px 10px;margin:8px 0;font-size:13px;font-variant-numeric:tabular-nums}
+.pf-nums .l{display:block;font-size:11px;color:var(--mut)}
+.pf-chips{display:flex;flex-wrap:wrap;gap:4px}
+.pf-chip{font-size:11px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.pf-bars{display:flex;flex-direction:column;gap:4px}
+.pf-bar{display:grid;grid-template-columns:130px 1fr 40px;align-items:center;gap:8px;font-size:13px}
+.pf-bar-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-bar-t{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.pf-bar-t i{display:block;height:100%;background:var(--good)}
+.pf-pie{display:grid;grid-template-columns:128px 1fr;gap:16px;align-items:center}.pie{width:128px;height:128px}
+.pf-sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:baseline}
+.pf-bar b{text-align:right;font-variant-numeric:tabular-nums}
+.pf-notes{margin:10px 0 0;padding-left:18px}.pf-notes li{margin-bottom:4px}
+@media(max-width:640px){.pf-list{grid-template-columns:1fr}.pf-bar{grid-template-columns:110px 1fr 40px}}
+@media(max-width:520px){.pf-pie{grid-template-columns:1fr;justify-items:center}.pf-pie .pf-bars{width:100%}}
+/* 一覧のタブ(すべて・ウォッチ・米国ETF・ポートフォリオ・指標の説明)。狭い画面では、タブを1行で横にスクロールし、件数・表示切替は次の行に置く */
+.tab-buttons{display:flex;gap:4px;min-width:0}
+.tab-buttons button{white-space:nowrap;flex:none;margin-bottom:0}
+@media(max-width:640px){
+  .tabs.list-head{flex-wrap:wrap}
+  .tab-buttons{flex:1 1 100%;overflow-x:auto;scrollbar-width:none}
+  .tab-buttons::-webkit-scrollbar{display:none}
+  .tabs.list-head .list-count{padding:4px 2px}
+  .tabs.list-head .layout-toggle{margin:4px 0 6px auto}
+}
