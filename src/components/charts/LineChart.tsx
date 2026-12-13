@@ -18,6 +18,11 @@ export interface Band {
   opacity: number;
 }
 
+/** 推移に重ねる、上下の線(ボリンジャーバンドなど)。日付ごとの、中心・上・下 */
+export interface Envelope {
+  points: { date: string; mid: number; upper: number; lower: number }[];
+}
+
 /** 基準線のラベル同士の、縦の最小の間隔(viewBox基準) */
 const LABEL_GAP = 11;
 
@@ -27,18 +32,25 @@ interface Props {
   lines?: RefLine[];
   /** 背景の帯(σの範囲など、任意) */
   bands?: Band[];
+  /** 推移に重ねる帯(ボリンジャーバンドなど、任意)。縦軸の範囲には、含める */
+  envelope?: Envelope;
   unit?: string;
 }
 
-export default function LineChart({ points, lines = [], bands = [], unit = "" }: Props) {
+export default function LineChart({ points, lines = [], bands = [], envelope, unit = "" }: Props) {
   if (!points.length) return <span className="sub">データなし</span>;
   const ys = points.map((p) => p[1]);
-  const ref = lines.map((l) => l.value);
+  const ref = [...lines.map((l) => l.value), ...(envelope?.points.flatMap((e) => [e.upper, e.lower]) ?? [])];
   const { lo, hi } = yRange(ys, ref);
   const t0 = +new Date(points[0][0]);
   const t1 = +new Date(points[points.length - 1][0]) || t0 + 1;
   const X = (d: string) => P.l + ((+new Date(d) - t0) / (t1 - t0)) * (W - P.l - P.r);
   const Y = (v: number) => P.t + ((hi - v) / (hi - lo)) * (H - P.t - P.b);
+  const env = envelope?.points ?? [];
+  const lineOf = (key: "mid" | "upper" | "lower") => env.map((e, i) => `${i ? "L" : "M"}${X(e.date).toFixed(1)} ${Y(e[key]).toFixed(1)}`).join("");
+  const envArea = env.length > 1
+    ? `${lineOf("upper")}${[...env].reverse().map((e) => `L${X(e.date).toFixed(1)} ${Y(e.lower).toFixed(1)}`).join("")}Z`
+    : "";
   const path = points.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join("");
 
   // 年ラベル(近すぎるものは間引く)
@@ -90,6 +102,11 @@ export default function LineChart({ points, lines = [], bands = [], unit = "" }:
         );
       })}
       {years.map((t) => <text key={t.y} x={t.x} y={H - 5}>{t.y}</text>)}
+      {/* 帯(ボリンジャーバンドなど)は、基準線・推移の線の奥に */}
+      {envArea && <path d={envArea} fill="var(--acc)" fillOpacity={0.1} stroke="none" />}
+      {envArea && <path d={lineOf("upper")} fill="none" stroke="var(--acc)" strokeOpacity={0.45} strokeWidth={1} />}
+      {envArea && <path d={lineOf("lower")} fill="none" stroke="var(--acc)" strokeOpacity={0.45} strokeWidth={1} />}
+      {envArea && <path d={lineOf("mid")} fill="none" stroke="var(--mut)" strokeWidth={1} strokeDasharray="3 3" />}
       {lines.map((l) => (
         <line key={l.label} x1={P.l} x2={W - P.r} y1={Y(l.value)} y2={Y(l.value)} stroke={l.color ?? "var(--warn)"}
           strokeDasharray={l.faint ? "2 3" : "4 3"} strokeOpacity={l.faint ? 0.7 : 1} />
