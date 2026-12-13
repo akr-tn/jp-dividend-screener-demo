@@ -77,6 +77,13 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
         </p>
       )}
 
+      {/* 3つのグラフは、詳細の先頭に(広い画面では、横に3つ。スマホでは、縦に並ぶ) */}
+      <div className="two charts">
+        <Card title={`利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}><YieldChart points={e.yield_history} avg={m.yield_avg} buyYield={m.buy_yield} /></Card>
+        <Card title={`年間の分配金(暦年・${unit})`}><BarChart rows={yen ? yen.annual_dividends : e.annual_dividends} digits={yen ? 0 : 2} /></Card>
+        <Card title={`株価推移(${unit})`}><PriceChart points={yen ? yen.price_history : e.price_history} /></Card>
+      </div>
+
       <div className="grid" style={{ margin: "12px 0" }}>
         <Kpi label={`株価(${md(m.price_date)}時点)`}>{money.price(m.price)}</Kpi>
         <Kpi label="利回り(直近12か月)">{fmt(m.yield, 2, "%")}</Kpi>
@@ -136,11 +143,6 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
       )}
 
       <div className="two">
-        <Card title={`利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}><YieldChart points={e.yield_history} avg={m.yield_avg} buyYield={m.buy_yield} /></Card>
-        <Card title={`年間の分配金(暦年・${unit})`}><BarChart rows={yen ? yen.annual_dividends : e.annual_dividends} digits={yen ? 0 : 2} /></Card>
-      </div>
-      <div className="two">
-        <Card title={`株価推移(${unit})`}><PriceChart points={yen ? yen.price_history : e.price_history} /></Card>
         <Card title="業種の比率">
           {e.sectors.length === 0 ? <span className="sub">データなし</span> : (
             <div className="cats">
@@ -154,9 +156,6 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
             </div>
           )}
         </Card>
-      </div>
-
-      <div className="two">
         <Card title="組入上位(最大10銘柄)">
           {e.top_holdings.length === 0 ? <span className="sub">データなし</span> : (
             <table className="fin etf-hold">
@@ -167,13 +166,15 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
             </table>
           )}
         </Card>
-        {e.description && (
+      </div>
+      {e.description && (
+        <div className="two">
           <Card title="ファンドの概要(英語)">
             <p className="biz" lang="en" translate="yes">{e.description}</p>
             <p className="biz-note">Yahoo Financeの英文の説明です(日本語の説明は取得できません)。日本語で読むには、ブラウザの翻訳機能が使えます。</p>
           </Card>
-        )}
-      </div>
+        </div>
+      )}
       <p className="sub">
         ETFには決算がないので、総合スコアや優良の判定は付けていません。利回りは、直近12か月の分配金 ÷ 株価(ドル建て・税引前)です。
         リターンは、分配金を再投資したとして計算した過去の実績で、将来を保証しません。ドル表示のリターンは為替の変動を含みません(円を選ぶと、円建てのリターンを出します)。米国の源泉税(通常10%)は、どちらも含みません。投資は自己責任で。
