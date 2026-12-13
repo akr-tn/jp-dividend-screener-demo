@@ -11,7 +11,7 @@ export function quantile(values: number[], q: number): number | null {
 }
 
 /** 目安ライン(上位25%)のほかに、グラフへ出す、より厳しいライン。上位の割合が小さいほど、過去に高い利回りだった水準(より割安) */
-export const EXTRA_TOPS = [15, 5] as const;
+export const EXTRA_TOPS = [10, 5] as const;
 
 /** σの帯を出すのに必要な月数(偏差値と同じ) */
 export const SIGMA_MIN_POINTS = 24;
@@ -51,9 +51,9 @@ export function sigmaInfo(points: Point[]): SigmaInfo | null {
 
 /**
  * 利回りの推移のグラフに出す基準線。平均と、目安ライン(上位25%。計算済みの値 buyYield をそのまま使う)、
- * そして、上位15%・5%のライン(推移の月末利回りから、同じ計算で出す)。
+ * そして、上位10%・5%のライン(推移の月末利回りから、同じ計算で出す)。
  * 平均は、背景のσの帯と合わせて、推移の月末利回りの平均(点数が足りないときは、渡された avg)。
- * 目安ラインがない(履歴が24か月未満など)ときは、上位15%・5%も出さない。
+ * 目安ラインがない(履歴が24か月未満など)ときは、上位10%・5%も出さない。
  * ラベルは、左側に置く(右側は最新の推移の線が隠れるため。線が近いときの重なりは、LineChart 側でずらす)
  */
 export function yieldGuideLines(points: Point[], avg: number | null | undefined, buyYield: number | null | undefined): RefLine[] {
