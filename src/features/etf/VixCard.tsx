@@ -1,5 +1,5 @@
 import type { EtfVix } from "../../types";
-import { vixLevel } from "../../lib/etf";
+import { VIX_LEVELS, vixLevel } from "../../lib/etf";
 import LineChart from "../../components/charts/LineChart";
 
 /** VIX指数(米国株の恐怖指数)。いまの値と、取得できた期間の中での位置。参考の表示で、買い時・要確認の判定には使わない */
@@ -22,10 +22,19 @@ export default function VixCard({ vix }: { vix: EtfVix | null | undefined }) {
         {lv.note}
         <span className="vix-ref">(参考の表示です。買い時・要確認の判定には使っていません。)</span>
       </p>
+      <ul className="vix-levels">
+        {VIX_LEVELS.map((l) => (
+          <li key={l.tone} className={l.tone === lv.tone ? "now" : ""}>
+            <span className={`c-badge c-vix-${l.tone}`}>{l.label}</span>
+            <b>{l.range}</b>
+            <span className="sub">{l.history}{l.tone === lv.tone && " ← いま"}</span>
+          </li>
+        ))}
+      </ul>
       {vix.chart.length > 1 && (
         <details className="fx-chart">
           <summary>VIXの推移を見る</summary>
-          <LineChart points={vix.chart} lines={[{ value: 20, label: "20(警戒の目安)" }, { value: vix.median, label: "中央値" }]} unit="" />
+          <LineChart points={vix.chart} lines={[{ value: 40, label: "40(パニック)" }, { value: 30, label: "30(恐怖)" }, { value: 20, label: "20(警戒)" }, { value: vix.median, label: "中央値" }]} unit="" />
         </details>
       )}
     </div>
