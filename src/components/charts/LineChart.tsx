@@ -6,9 +6,12 @@ export interface RefLine {
   label: string;
   /** CSS変数など。省略時は --warn */
   color?: string;
-  /** ラベルを左寄せにする(複数の線のラベルが重ならないように) */
-  left?: boolean;
+  /** 補助の線(目安ラインより細く、薄く出す) */
+  faint?: boolean;
 }
+
+/** 基準線のラベル同士の、縦の最小の間隔(viewBox基準) */
+const LABEL_GAP = 11;
 
 interface Props {
   points: Point[];
@@ -42,6 +45,24 @@ export default function LineChart({ points, lines = [], unit = "" }: Props) {
     if (x - lastX > 30) { years.push({ x, y }); lastX = x; }
   }
 
+  // 基準線のラベルは、左側に、線の少し上に置く(右側は、最新の推移の線が、隠れるため)。
+  // 線が近くて重なるときは、互いに離す方向に、少しずつずらす(ずれた分、線との位置が離れる)
+  const labelY = lines.map((l) => Y(l.value) - 3);
+  const order = lines.map((_, i) => i).sort((a, b) => lines[b].value - lines[a].value);   // 上(高い値)から
+  for (let n = 0; n < 30 && order.length; n++) {
+    let moved = false;
+    for (let k = 1; k < order.length; k++) {
+      const up = order[k - 1], down = order[k];
+      const gap = labelY[down] - labelY[up];
+      if (gap < LABEL_GAP - 0.01) {
+        const d = (LABEL_GAP - gap) / 2;
+        labelY[up] -= d; labelY[down] += d; moved = true;
+      }
+    }
+    if (labelY[order[0]] < P.t + 9) { labelY[order[0]] = P.t + 9; moved = true; }   // 一番上のラベルが、枠から出ないように
+    if (!moved) break;
+  }
+
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="img">
       {[0, 1, 2, 3, 4].map((i) => {
@@ -54,17 +75,16 @@ export default function LineChart({ points, lines = [], unit = "" }: Props) {
         );
       })}
       {years.map((t) => <text key={t.y} x={t.x} y={H - 5}>{t.y}</text>)}
-      {lines.map((l) => {
-        const color = l.color ?? "var(--warn)";
-        return (
-          <g key={l.label}>
-            <line x1={P.l} x2={W - P.r} y1={Y(l.value)} y2={Y(l.value)} stroke={color} strokeDasharray="4 3" />
-            <text x={l.left ? P.l + 4 : W - P.r} y={Y(l.value) - 3} textAnchor={l.left ? "start" : "end"}
-              style={{ fill: color }}>{l.label} {l.value.toFixed(2)}{unit}</text>
-          </g>
-        );
-      })}
+      {lines.map((l) => (
+        <line key={l.label} x1={P.l} x2={W - P.r} y1={Y(l.value)} y2={Y(l.value)} stroke={l.color ?? "var(--warn)"}
+          strokeDasharray={l.faint ? "2 3" : "4 3"} strokeOpacity={l.faint ? 0.7 : 1} />
+      ))}
       <path d={path} fill="none" stroke="var(--acc)" strokeWidth={1.8} />
+      {/* ラベルは、推移の線より手前に。縁取りをして、線に重なっても読めるようにする */}
+      {lines.map((l, i) => (
+        <text key={l.label} x={P.l + 4} y={labelY[i]} textAnchor="start"
+          style={{ fill: l.color ?? "var(--warn)", stroke: "var(--card)", strokeWidth: 3, paintOrder: "stroke" }}>{l.label} {l.value.toFixed(2)}{unit}</text>
+      ))}
     </svg>
   );
 }
