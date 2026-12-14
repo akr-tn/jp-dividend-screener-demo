@@ -1,8 +1,16 @@
-"""Yahoo Finance(yfinance)から1銘柄分の生データを取得する。"""
+"""Yahoo Finance(yfinance)から1銘柄分の生データを取得する。
+
+取得は2種類ある。
+  - 全部(fetch): 株価の履歴11年・配当・info・決算(年次・四半期)・貸借対照表・キャッシュフロー・決算日。1銘柄あたり、Yahooへの問い合わせが約8回。
+  - 差分(light_update): 直近4か月の株価・配当と、info だけ(問い合わせは2回)。保存済みの生データに、足して合わせる。
+    決算などは、年4回しか変わらないので、決算発表のあと(needs_full)と、週1回の全取得のときだけ、取り直す。
+"""
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import yfinance as yf
+
+from . import parallel
 
 JST = timezone(timedelta(hours=9))
 
@@ -45,6 +53,51 @@ def calendar_earnings(t):
         return None
 
 
+def get_info(t):
+    """Ticker.info。取れなければ、1回だけ取り直し、それでも取れなければ {}(株価・決算は、info がなくても出せる)。
+    制限(429)のときは、例外のまま投げる(呼び出し側が、全体を止めて、取り直す)。"""
+    for n in range(2):
+        try:
+            return t.info or {}
+        except Exception as e:
+            if parallel.is_rate_limited(e):
+                raise
+            print(f"  info failed ({n + 1}/2): {e}")
+            time.sleep(2)
+    return {}
+
+
+def profile_from_info(info):
+    # 事業の説明(英語)。Yahoo は日本語の説明を返さない。取得済みの info から取るだけで、追加のリクエストは無い
+    return {"business": info.get("longBusinessSummary"), "industry": info.get("industry"),
+            "website": info.get("website"), "employees": info.get("fullTimeEmployees")}
+
+
+def fundamentals_from_info(info, earnings_date):
+    """info の値から、指標(PER・PBR・ROE・配当性向・時価総額など)を作る。earnings_date は、次の決算発表の予定日(別に取る)。"""
+    return {
+        "per": info.get("trailingPE"), "pbr": info.get("priceToBook"),
+        "roe": pct(info.get("returnOnEquity")), "payout": pct(info.get("payoutRatio")),
+        "eps": info.get("trailingEps"), "op_margin": pct(info.get("operatingMargins")),
+        "revenue_growth": pct(info.get("revenueGrowth")),
+        "earnings_growth": pct(info.get("earningsGrowth")), "market_cap": info.get("marketCap"),
+        # 財務健全性・キャッシュの裏付け(金融業は None になりやすく、その場合は採点対象外)
+        "debt_to_equity": info.get("debtToEquity"), "current_ratio": info.get("currentRatio"),
+        "fcf": info.get("freeCashflow"), "shares": info.get("sharesOutstanding"),
+        # 参考情報(採点には使わない)
+        "fwd_per": info.get("forwardPE"), "fwd_eps": info.get("epsForward"),
+        "yield5y_avg": info.get("fiveYearAvgDividendYield"),     # Yahoo が計算した5年平均の配当利回り(%)
+        "ex_div_date": iso_date(info.get("exDividendDate")),
+        # 次の決算発表の予定日。カレンダー(Yahooの予定。会社の発表前は、前年からの推定を含む)を優先し、なければ info から
+        "earnings_date": earnings_date,
+        "inst_pct": pct(info.get("heldPercentInstitutions")),
+        "target_mean": info.get("targetMeanPrice"), "target_n": info.get("numberOfAnalystOpinions"),
+        "rec_key": info.get("recommendationKey"),
+        # 52週の高値・安値(日中の値)とベータ。表示だけで、採点には使わない。取得済みの info から取るだけ
+        "w52_high": info.get("fiftyTwoWeekHigh"), "w52_low": info.get("fiftyTwoWeekLow"), "beta": info.get("beta"),
+    }
+
+
 def fetch(code, policy, name=None, sector=None, size=None, style=None):
     t = yf.Ticker(f"{code}.T")
     # 配当調整なしの実株価。利回り推移(10年)に、TTM配当を出すための1年分を足して11年取る
@@ -56,7 +109,7 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
     # 直近60営業日の平均売買代金(円)=流動性の指標
     recent = hist[["Close", "Volume"]].dropna().tail(60)
     avg_turnover = float((recent["Close"] * recent["Volume"]).mean()) if len(recent) else None
-    info = t.info or {}
+    info = get_info(t)
     fin = []
     try:
         df = t.financials
@@ -116,41 +169,82 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
         "code": code, "name": name or info.get("longName") or info.get("shortName") or code,
         "sector": sector or info.get("sector"), "size": size, "style": style, "policy": policy, "prices": prices, "dividends": divs,
         "avg_turnover": avg_turnover,
-        # 事業の説明(英語)。Yahoo は日本語の説明を返さない。取得済みの info から取るだけで、追加のリクエストは無い
-        "profile": {"business": info.get("longBusinessSummary"), "industry": info.get("industry"),
-                    "website": info.get("website"), "employees": info.get("fullTimeEmployees")},
-        "fundamentals": {
-            "per": info.get("trailingPE"), "pbr": info.get("priceToBook"),
-            "roe": pct(info.get("returnOnEquity")), "payout": pct(info.get("payoutRatio")),
-            "eps": info.get("trailingEps"), "op_margin": pct(info.get("operatingMargins")),
-            "revenue_growth": pct(info.get("revenueGrowth")),
-            "earnings_growth": pct(info.get("earningsGrowth")), "market_cap": info.get("marketCap"),
-            # 財務健全性・キャッシュの裏付け(金融業は None になりやすく、その場合は採点対象外)
-            "debt_to_equity": info.get("debtToEquity"), "current_ratio": info.get("currentRatio"),
-            "fcf": info.get("freeCashflow"), "shares": info.get("sharesOutstanding"),
-            # 参考情報(採点には使わない)
-            "fwd_per": info.get("forwardPE"), "fwd_eps": info.get("epsForward"),
-            "yield5y_avg": info.get("fiveYearAvgDividendYield"),     # Yahoo が計算した5年平均の配当利回り(%)
-            "ex_div_date": iso_date(info.get("exDividendDate")),
-            # 次の決算発表の予定日。カレンダー(Yahooの予定。会社の発表前は、前年からの推定を含む)を優先し、なければ info から
-            "earnings_date": calendar_earnings(t) or iso_date(info.get("earningsTimestampStart") or info.get("earningsTimestamp")),
-            "inst_pct": pct(info.get("heldPercentInstitutions")),
-            "target_mean": info.get("targetMeanPrice"), "target_n": info.get("numberOfAnalystOpinions"),
-            "rec_key": info.get("recommendationKey"),
-            # 52週の高値・安値(日中の値)とベータ。表示だけで、採点には使わない。取得済みの info から取るだけ
-            "w52_high": info.get("fiftyTwoWeekHigh"), "w52_low": info.get("fiftyTwoWeekLow"), "beta": info.get("beta"),
-        },
+        "profile": profile_from_info(info),
+        "fundamentals": fundamentals_from_info(info, calendar_earnings(t) or iso_date(info.get("earningsTimestampStart") or info.get("earningsTimestamp"))),
+        "full_on": date.today().isoformat(),   # 全部を取った日(決算などは、この日のもの)。差分の更新で、取り直すかどうかの判断に使う
         "financials": fin, "balance": balance, "cashflow": cashflow, "quarterly": quarterly,
     }
 
 
 def fetch_retry(code, policy, name, sector, size=None, style=None, tries=3):
-    for n in range(tries):
-        try:
-            return fetch(code, policy, name, sector, size, style)
-        except NoDataError:
-            raise     # 再試行しない
-        except Exception as e:
-            print(f"  retry {code} ({n + 1}/{tries}): {e}")
-            time.sleep(5 * (n + 1))
-    raise RuntimeError(f"{code}: gave up")
+    return parallel.with_retry(lambda: fetch(code, policy, name, sector, size, style), code, tries, fatal=(NoDataError,))
+
+
+# ---------- 差分の更新(株価・配当・info だけ。決算などは、保存済みのものを使う) ----------
+
+LIGHT_PERIOD = "4mo"          # 差分で取る株価の期間。直近60営業日の売買代金と、保存済みとの重なりの確認に足りる長さ
+HISTORY_YEARS_DAYS = 11 * 365 + 3
+OVERLAP_TOLERANCE = 0.005     # 保存済みと、同じ日の終値が、これ以上ずれたら、株式分割などで過去が書き換わったと見て、全部取り直す
+
+
+class NeedFull(Exception):
+    """差分では足りない(株式分割・保存済みのデータが古すぎる、など)。全部取り直す。"""
+
+
+def fetch_light(code):
+    """直近4か月の株価・配当(1回)と info(1回)だけを取る。"""
+    t = yf.Ticker(f"{code}.T")
+    hist = t.history(period=LIGHT_PERIOD, auto_adjust=False)     # 配当・株式分割の列も、一緒に返る
+    prices = [(i.strftime("%Y-%m-%d"), round(float(c), 2)) for i, c in hist["Close"].dropna().items()]
+    if not prices:
+        raise NoDataError(f"{code}: 株価が取得できません(上場廃止・コード変更の可能性)")
+    divs = [(i.strftime("%Y-%m-%d"), float(v)) for i, v in hist["Dividends"].items() if v > 0] if "Dividends" in hist else []
+    split = bool("Stock Splits" in hist and (hist["Stock Splits"].fillna(0) > 0).any())
+    recent = hist[["Close", "Volume"]].dropna().tail(60)
+    avg_turnover = float((recent["Close"] * recent["Volume"]).mean()) if len(recent) else None
+    return {"prices": prices, "dividends": divs, "split": split, "avg_turnover": avg_turnover, "info": get_info(t)}
+
+
+def merge_light(raw, light, today):
+    """保存済みの生データ(raw)に、差分(light)を足して合わせる。新しい dict を返す(raw は変えない)。
+    差分の期間の株価・配当は、Yahooの今の値で置き換える。株式分割・重なりがない・同じ日の終値が合わない、のときは NeedFull。"""
+    if light["split"]:
+        raise NeedFull("株式分割があります")
+    old = dict(raw["prices"])
+    tail = light["prices"]
+    first, last_old = tail[0][0], raw["prices"][-1][0]
+    common = [(d, c) for d, c in tail if d in old]
+    if not common:
+        raise NeedFull("保存済みの株価と、重なる日がありません(保存済みが古すぎます)")
+    # 保存済みの、いちばん新しい日は、取得が場中だと途中の値のことがあるので、確かめない
+    bad = [d for d, c in common if d != last_old and old[d] and abs(c / old[d] - 1) > OVERLAP_TOLERANCE]
+    if bad:
+        raise NeedFull(f"保存済みと終値が合いません({bad[0]} など。株式分割・修正の可能性)")
+    cut = (today - timedelta(days=HISTORY_YEARS_DAYS)).isoformat()
+    prices = [p for p in raw["prices"] if cut <= p[0] < first] + tail
+    divs = [d for d in raw["dividends"] if cut <= d[0] < first] + light["dividends"]
+    out = {**raw, "prices": prices, "dividends": divs, "avg_turnover": light["avg_turnover"] if light["avg_turnover"] is not None else raw.get("avg_turnover")}
+    info = light["info"]
+    if info:    # info が取れなかったときは、前回の値のまま
+        out["profile"] = profile_from_info(info)
+        out["fundamentals"] = fundamentals_from_info(info, (raw.get("fundamentals") or {}).get("earnings_date"))   # 決算日は、全部取るときに更新する
+    return out
+
+
+def light_update(raw, today):
+    """1銘柄の差分の更新(ネットワーク)。NeedFull なら、呼び出し側が、全部取り直す。"""
+    light = parallel.with_retry(lambda: fetch_light(raw["code"]), raw["code"], fatal=(NoDataError,))
+    return merge_light(raw, light, today)
+
+
+def needs_full(raw, today):
+    """差分ではなく、決算なども含めて取り直すか。全部を取った日(full_on)がない、または、決算発表の予定日を過ぎたのに、
+    そのあと(発表の翌日以降)まだ全部を取り直していないとき。Yahooに決算が載るまで数日かかることがあるので、発表の2日後まで、毎日取り直す。"""
+    full_on = raw.get("full_on")
+    if not full_on:
+        return True
+    ed = (raw.get("fundamentals") or {}).get("earnings_date")
+    if not ed:
+        return False
+    ed_d, fo = date.fromisoformat(ed), date.fromisoformat(full_on)
+    return today > ed_d and fo < ed_d + timedelta(days=2)

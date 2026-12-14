@@ -80,7 +80,7 @@ def gen(code, policy, today, name=None):
             "cashflow": [{"period_end": x["period_end"], "op_cf": x["net_income"] * rnd.uniform(0.8, 2.2),
                           "div_paid": x["net_income"] * rnd.uniform(0.2, 0.6), "buyback": x["net_income"] * rnd.uniform(0, 0.3),
                           "capex": -x["net_income"] * 0.4} for x in fin],
-            "avg_turnover": rnd.uniform(5e6, 5e9), "financials": fin, "quarterly": quarterly,
+            "avg_turnover": rnd.uniform(5e6, 5e9), "financials": fin, "quarterly": quarterly, "full_on": today.isoformat(),
             "profile": {"business": f"{name or NAMES.get(code, code)} is a synthetic sample company used only to check the screen. "
                                     "It operates several business segments, sells products and services in Japan and overseas, and pays a regular dividend.",
                         "industry": "Sample Industry", "website": "https://example.com", "employees": rnd.randint(500, 80000)}}

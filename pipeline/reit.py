@@ -11,7 +11,7 @@ import sys
 import time
 from datetime import date, timedelta
 
-from . import config, etf, rawcache
+from . import config, etf, parallel, rawcache
 
 # Yahooの info から残す項目。longBusinessSummary は、運用の概要(英語)
 INFO_KEYS = ("longName", "shortName", "industry", "currency", "marketCap", "priceToBook", "trailingPE", "navPrice", "totalAssets",
@@ -40,13 +40,7 @@ def fetch(code, meta):
 
 
 def fetch_retry(code, meta, tries=3):
-    for n in range(tries):
-        try:
-            return fetch(code, meta)
-        except Exception as e:
-            print(f"  retry {code} ({n + 1}/{tries}): {e}")
-            time.sleep(5 * (n + 1))
-    raise RuntimeError(f"{code}: gave up")
+    return parallel.with_retry(lambda: fetch(code, meta), code, tries)
 
 
 def build(raw, today=None):
@@ -81,15 +75,16 @@ def screen_reits():
 
 
 def refresh_raw(tickers):
+    def one(t):
+        print("fetch", t["code"])
+        return {"tk": dict(t), "raw": fetch_retry(t["code"], t)}
     records, failed = [], []
-    for t in tickers:
-        try:
-            print("fetch", t["code"])
-            records.append({"tk": dict(t), "raw": fetch_retry(t["code"], t)})
-        except Exception as ex:
-            print("  FAILED", ex)
+    for t, (ok, v) in zip(tickers, parallel.map_ordered(one, tickers, "REITs")):
+        if ok:
+            records.append(v)
+        else:
+            print("  FAILED", v)
             failed.append(t["code"])
-        time.sleep(1.5)
     return records, failed
 
 

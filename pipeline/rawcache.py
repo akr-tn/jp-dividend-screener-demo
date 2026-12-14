@@ -1,6 +1,7 @@
 """取得した生データ(Yahooの出力)の保存と読み込み。
 
-更新ジョブは、定期実行のときだけ全銘柄を取得(30分以上)し、生データを保存する。コードや設定を直しただけの
+更新ジョブは、全銘柄を取得して(全取得)、生データを保存する。毎日の定期実行は、保存済みの生データに、直近の株価・配当・
+info だけを足す(差分の更新)。決算などは、決算発表のあとと、週1回の全取得のときだけ取り直す。コードや設定を直しただけの
 `main` への反映では、保存済みの生データから計算し直すだけで公開できる(1〜2分)。計算前の生データを保存するので、
 指標やスコアのロジックを直しても、取得し直さずに反映できる。
 """
@@ -15,11 +16,13 @@ RAW_VERSION = 1
 MAX_AGE_DAYS = 7
 
 
-def save(path: Path, records: list[dict], failed: list[str], fetched_on: date) -> bool:
-    """records: [{"tk": 候補の情報(code, watch, reason, ...), "raw": yahoo.fetch の出力}]。失敗しても処理は止めない。"""
+def save(path: Path, records: list[dict], failed: list[str], fetched_on: date, full_on: date | None = None) -> bool:
+    """records: [{"tk": 候補の情報(code, watch, reason, ...), "raw": yahoo.fetch の出力}]。失敗しても処理は止めない。
+    fetched_on: 取得した日(差分の更新でも、その日になる)。full_on: 全銘柄を取り直した日(差分の更新では、変わらない。省略すると fetched_on)。"""
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        payload = {"version": RAW_VERSION, "fetched_on": fetched_on.isoformat(), "failed": failed, "records": records}
+        payload = {"version": RAW_VERSION, "fetched_on": fetched_on.isoformat(), "full_on": (full_on or fetched_on).isoformat(),
+                   "failed": failed, "records": records}
         with gzip.open(path, "wt", encoding="utf-8", compresslevel=6) as f:
             json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
         return True
@@ -29,7 +32,7 @@ def save(path: Path, records: list[dict], failed: list[str], fetched_on: date) -
 
 
 def load(path: Path, today: date | None = None, max_age_days: int = MAX_AGE_DAYS) -> dict | None:
-    """使える生データがあれば {"fetched_on": date, "records": [...], "failed": [...]}、なければ None。
+    """使える生データがあれば {"fetched_on": date, "full_on": date, "records": [...], "failed": [...]}、なければ None。
 
     ファイルがない・壊れている・形式のバージョンが違う・古すぎる、のどれでも None(=全取得に戻る)。
     """
@@ -45,7 +48,8 @@ def load(path: Path, today: date | None = None, max_age_days: int = MAX_AGE_DAYS
         if (today or date.today()) - fetched_on > timedelta(days=max_age_days):
             print(f"RAW CACHE IGNORED: fetched on {fetched_on}, older than {max_age_days} days")
             return None
-        return {"fetched_on": fetched_on, "records": data["records"], "failed": list(data.get("failed", []))}
+        full_on = date.fromisoformat(data["full_on"]) if data.get("full_on") else fetched_on   # 古い保存(full_on なし)は、取得した日に全部取ったもの
+        return {"fetched_on": fetched_on, "full_on": full_on, "records": data["records"], "failed": list(data.get("failed", []))}
     except Exception as e:
         print(f"RAW CACHE IGNORED: unreadable ({e})")
         return None

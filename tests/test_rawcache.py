@@ -264,3 +264,155 @@ def test_reuse_drops_cached_records_without_prices():
 def test_watchlist_has_no_known_delisted_codes():
     codes = {t["code"] for t in config.load_tickers()}
     assert not codes & {"8355", "9613"}                        # 上場廃止(静岡銀行→5831、NTTデータ)
+
+
+# ---------- 差分の更新(update): 保存済みの生データに、株価・配当・info だけを足す ----------
+def test_resolve_mode_accepts_update():
+    assert fetch.resolve_mode("update") == "update" and fetch.resolve_mode(" UPDATE ") == "update"
+    assert fetch.resolve_mode("reuse") == "reuse" and fetch.resolve_mode("refresh") == "refresh"
+    assert fetch.resolve_mode("") == "refresh"
+
+
+def test_rawcache_remembers_the_last_full_fetch_date(tmp_path):
+    p = tmp_path / "raw.json.gz"
+    rawcache.save(p, [rec("8058")], [], TODAY + timedelta(days=2), TODAY)                # 差分の更新: 取得日は進むが、全取得の日は変わらない
+    back = rawcache.load(p, today=TODAY + timedelta(days=2))
+    assert back["fetched_on"] == TODAY + timedelta(days=2) and back["full_on"] == TODAY
+    rawcache.save(p, [rec("8058")], [], TODAY)                                           # 省略すると、取得日(全取得)
+    assert rawcache.load(p, today=TODAY)["full_on"] == TODAY
+    with gzip.open(p, "wt", encoding="utf-8") as f:                                      # full_on のない、古い保存
+        json.dump({"version": rawcache.RAW_VERSION, "fetched_on": TODAY.isoformat(), "failed": [], "records": [rec("8058")]}, f)
+    assert rawcache.load(p, today=TODAY)["full_on"] == TODAY
+
+
+def set_today(monkeypatch, d):
+    monkeypatch.setattr(fetch, "date", type("D", (date,), {"today": staticmethod(lambda: d)}))
+
+
+@pytest.fixture
+def seeded(env, monkeypatch):
+    """TODAY に、8058・9433 を全取得した状態(保存済みの生データあり)。log は、全部取り(fetch_raw)した銘柄"""
+    log = []
+    tickers = [{"code": "8058"}, {"code": "9433"}]
+    fake_fetch(monkeypatch, tickers, log)
+    monkeypatch.setattr(fetch, "load_tickers", lambda: tickers)   # 差分・再計算は、tickers.json との突き合わせで、足りない銘柄を取る
+    monkeypatch.setenv("FETCH_MODE", "refresh")
+    fetch.main()
+    log.clear()
+    (env / "gh_out").write_text("")
+    monkeypatch.setenv("FETCH_MODE", "update")
+    return env, log
+
+
+def fake_light(monkeypatch, light_log, behave=None):
+    def light_update(raw, today):
+        light_log.append(raw["code"])
+        if behave and raw["code"] in behave:
+            raise behave[raw["code"]]
+        return {**raw, "avg_turnover": 42.0}
+    monkeypatch.setattr(fetch.yahoo, "light_update", light_update)
+
+
+def test_update_runs_light_updates_only_and_keeps_the_full_fetch_date(seeded, monkeypatch):
+    env, log = seeded
+    light = []
+    fake_light(monkeypatch, light)
+    set_today(monkeypatch, TODAY + timedelta(days=1))
+    fetch.main()
+    assert light == ["8058", "9433"] and log == []                                      # 全部取り(fetch_raw)はしない
+    assert "save_cache=true" in (env / "gh_out").read_text()                             # 記録が変わったので、保存し直す
+    assert read(env)["generated"] == (TODAY + timedelta(days=1)).isoformat()             # 今日の更新として出す
+    cache = rawcache.load(env / "cache" / "raw.json.gz", today=TODAY + timedelta(days=1))
+    assert cache["fetched_on"] == TODAY + timedelta(days=1) and cache["full_on"] == TODAY
+    assert all(r["raw"]["avg_turnover"] == 42.0 for r in cache["records"])
+
+
+def test_update_refetches_fully_only_the_stocks_that_need_it(seeded, monkeypatch):
+    env, log = seeded
+    light = []
+    fake_light(monkeypatch, light)
+    monkeypatch.setattr(fetch.yahoo, "needs_full", lambda raw, today: raw["code"] == "9433")   # 9433 は、決算発表のあと
+    set_today(monkeypatch, TODAY + timedelta(days=1))
+    fetch.main()
+    assert log == ["9433"] and light == ["8058"]
+
+
+def test_update_refetches_fully_when_the_light_update_says_so(seeded, monkeypatch):
+    """株式分割などで、差分では足りないとき(NeedFull)は、その銘柄だけ、全部取り直す"""
+    env, log = seeded
+    light = []
+    fake_light(monkeypatch, light, {"8058": fetch.yahoo.NeedFull("株式分割があります")})
+    set_today(monkeypatch, TODAY + timedelta(days=1))
+    fetch.main()
+    assert light == ["8058", "9433"] and log == ["8058"]
+    assert {s["code"] for s in read(env)["stocks"]} == {"8058", "9433"}
+
+
+def test_update_keeps_the_previous_data_when_a_stock_cannot_be_updated(seeded, monkeypatch):
+    env, log = seeded
+    fake_light(monkeypatch, [], {"8058": RuntimeError("timeout")})
+    set_today(monkeypatch, TODAY + timedelta(days=1))
+    fetch.main()
+    assert {s["code"] for s in read(env)["stocks"]} == {"8058", "9433"}                  # 取れなかった銘柄も、前回のデータで残す
+    assert read(env)["failed"] == []                                                     # 失敗には数えない(次の更新で、また試す)
+    cache = rawcache.load(env / "cache" / "raw.json.gz", today=TODAY + timedelta(days=1))
+    by = {r["tk"]["code"]: r["raw"] for r in cache["records"]}
+    assert by["8058"]["avg_turnover"] != 42.0 and by["9433"]["avg_turnover"] == 42.0
+
+
+def test_update_drops_a_delisted_stock_and_remembers_it_as_failed(seeded, monkeypatch):
+    env, log = seeded
+    fake_light(monkeypatch, [], {"9433": fetch.yahoo.NoDataError("9433: 株価が取得できません")})
+    set_today(monkeypatch, TODAY + timedelta(days=1))
+    fetch.main()
+    out = read(env)
+    assert [s["code"] for s in out["stocks"]] == ["8058"] and out["failed"] == ["9433"]
+
+
+def test_update_does_not_retry_failed_tickers_but_fetches_newly_added_ones(seeded, monkeypatch):
+    env, log = seeded
+    light = []
+    fake_light(monkeypatch, light)
+    monkeypatch.setattr(fetch, "load_tickers", lambda: [{"code": "8058"}, {"code": "9433"}, {"code": "8031", "name": "三井物産"}])
+    set_today(monkeypatch, TODAY + timedelta(days=1))
+    fetch.main()
+    assert light == ["8058", "9433"] and log == ["8031"]                                 # 新しく足した銘柄は、全部取る(差分の元がない)
+    assert {s["code"] for s in read(env)["stocks"]} == {"8058", "9433", "8031"}
+
+
+def test_update_becomes_a_full_refresh_after_five_days(seeded, monkeypatch):
+    """週1回ほどは、全銘柄を取り直す(決算・自動選定の入れ替え)。前の全取得から5日(暦日)たつと、update でも全取得"""
+    env, log = seeded
+    light = []
+    fake_light(monkeypatch, light)
+    set_today(monkeypatch, TODAY + timedelta(days=fetch.FULL_REFRESH_DAYS - 1))
+    fetch.main()
+    assert log == [] and len(light) == 2                                                 # 4日目までは、差分
+    set_today(monkeypatch, TODAY + timedelta(days=fetch.FULL_REFRESH_DAYS))
+    light.clear()
+    fetch.main()
+    assert sorted(log) == ["8058", "9433"] and light == []                                # 5日目は、全取得
+    assert rawcache.load(env / "cache" / "raw.json.gz", today=TODAY + timedelta(days=5))["full_on"] == TODAY + timedelta(days=5)
+
+
+def test_update_without_a_cache_falls_back_to_a_full_fetch(env, monkeypatch):
+    log = []
+    fake_fetch(monkeypatch, [{"code": "8058"}], log)
+    fake_light(monkeypatch, [])
+    monkeypatch.setenv("FETCH_MODE", "update")
+    fetch.main()
+    assert log == ["8058"] and (env / "cache" / "raw.json.gz").exists()
+    assert rawcache.load(env / "cache" / "raw.json.gz", today=TODAY)["full_on"] == TODAY
+
+
+def test_etf_and_reit_are_fully_fetched_in_update_mode(monkeypatch):
+    """ETF・J-REITは少ない(約100本)ので、差分の更新のときも、全部取る。再計算(reuse)のときだけ、取らない"""
+    seen = {}
+    monkeypatch.undo()
+    monkeypatch.setattr(fetch.etf, "run", lambda refresh: seen.setdefault("etf", refresh))
+    monkeypatch.setattr(fetch.reit, "run", lambda refresh: seen.setdefault("reit", refresh))
+    for mode, want in (("update", True), ("refresh", True), ("reuse", False)):
+        seen.clear()
+        monkeypatch.setenv("FETCH_MODE", mode)
+        fetch.run_etf(), fetch.run_reit()
+        assert seen == {"etf": want, "reit": want}, mode
