@@ -20,6 +20,17 @@ const ETF_ROUTE = "etf:";
 /** J-REITの詳細は #reit:8951 の形(株の詳細は #8058、ETFは #etf:VYM) */
 const REIT_ROUTE = "reit:";
 
+/** 一覧のデータ(stocks.json)を読み込んでいる間の表示。表の形の場所取りを出して、固まっていないことが分かるようにする */
+function Loading({ error }: { error: string | null }) {
+  if (error) return <p className="hold-error" role="alert">{error}。<button type="button" className="retry" onClick={() => location.reload()}>再読み込み</button></p>;
+  return (
+    <div className="loading" role="status" aria-live="polite">
+      <p className="loading-msg">データを読み込み中…(初回は、数秒かかることがあります)</p>
+      <div className="skel-list" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <div key={i} className="skel-row" />)}</div>
+    </div>
+  );
+}
+
 export default function App() {
   const { data, error } = useDataset();
   const [code, go] = useHashRoute();
@@ -59,7 +70,8 @@ export default function App() {
           ? <ReitDetail reits={reits} error={reitError} code={reitCode} onBack={() => go("")} />
           : etfSymbol !== null
           ? <EtfDetail etfs={etfs} error={etfError} symbol={etfSymbol} ccy={etfPrefs.ccy} onCcy={(c) => setEtfPrefs({ ...etfPrefs, ccy: c })} onBack={() => go("")} />
-          : data && (stock
+          : !data ? <Loading error={error} />
+          : (stock
             ? <StockDetail stock={stock} onBack={() => go("")} />
             : <StockList stocks={data.stocks} criteria={data.quality_criteria} priceDate={priceDate} prefs={prefs} onPrefs={setPrefs} favs={favs} onToggleFav={toggleFav} held={held} holdings={holdings} onHoldings={setHoldings} onOpen={go}
                 etfs={etfs} etfError={etfError} etfPrefs={etfPrefs} onEtfPrefs={setEtfPrefs} onOpenEtf={(sym) => go(ETF_ROUTE + sym)}

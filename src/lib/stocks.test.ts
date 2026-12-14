@@ -16,7 +16,6 @@ function stock(code: string, name: string, over: { yield?: number | null; nocut?
       roe: null, payout: null, eps: null, op_margin: null, revenue_growth: null, earnings_growth: null, market_cap: null,
     },
     signal: { score: over.score ?? 50, label: over.label ?? "検討", raw_score: over.score ?? 50, reasons: [], categories: [], warnings: [], gate: { passed: true, favorable: [], available: [], need: 0 } },
-    annual_dividends: [], yield_history: [], price_history: [], financials: [],
   };
 }
 

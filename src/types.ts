@@ -115,7 +115,8 @@ export interface Signal {
   label: Label;
   /** 上限を掛ける前の素点 */
   raw_score: number;
-  reasons: Reason[];
+  /** 各ルールの根拠。一覧(stocks.json)には含まれず、詳細(StockDetailData.reasons)にある。古いデータでは、ここにも入っている */
+  reasons?: Reason[];
   categories: CategoryScore[];
   /** 3つの点数。古いデータには、ない */
   groups?: SignalGroup[];
@@ -193,6 +194,16 @@ export interface Stock {
   /** ウォッチ銘柄の分析用チェックリスト(10項目)。採点には使わない。古いデータには無い */
   checklist?: ChecklistItem[];
   policy: string;
+  metrics: Metrics;
+  signal: Signal;
+  updated: string;
+}
+
+/**
+ * 詳細の画面だけで使う、重い項目(public/data/stock/<コード>.json)。一覧(stocks.json)には含まれず、詳細を開いたときに読む。
+ * 古いデータ(分ける前)では、Stock の中に、同じ項目が入っている(lib/stockDetail.ts の detailOf が、どちらでも同じ形にする)
+ */
+export interface StockDetailData {
   /** 事業の説明(英語。Yahooは日本語を返さない)。古いデータには無い */
   business?: string | null;
   /** 英語の業種名(例: Telecom Services)。日本語の業種は sector */
@@ -201,15 +212,14 @@ export interface Stock {
   employees?: number | null;
   /** 採点には使わない参考情報(予想PER・次の権利落ち日・配当の現金支払い・アナリスト目標など)。古いデータには無い */
   extras?: Extras;
-  metrics: Metrics;
-  signal: Signal;
   annual_dividends: AnnualDividend[];
   yield_history: Point[];
   price_history: Point[];
   financials: Financial[];
   /** 直近の四半期(最大5つ)。古いデータには無い */
   quarters?: Quarter[];
-  updated: string;
+  /** 判定の各ルールの根拠(Signal.reasons) */
+  reasons: Reason[];
 }
 
 export interface ChecklistItem {

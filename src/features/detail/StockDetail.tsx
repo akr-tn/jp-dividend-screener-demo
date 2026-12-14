@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import type { Stock } from "../../types";
+import type { Extras as ExtrasData, Stock } from "../../types";
+import { useStockDetail } from "../../hooks/useStockDetail";
 import { fmt, md, oku, price, yen, ymd } from "../../lib/format";
 import { causeBadges, tierOf } from "../../lib/wording";
 import BarChart from "../../components/charts/BarChart";
@@ -21,8 +22,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 const REC: Record<string, string> = { strong_buy: "強い買い", buy: "買い", hold: "中立", underperform: "やや売り", sell: "売り" };
 
 /** 採点には使わない参考情報。取れた項目だけを並べる。 */
-function Extras({ s }: { s: Stock }) {
-  const x = s.extras!;
+function Extras({ s, x }: { s: Stock; x: ExtrasData }) {
   const items: [string, string | null][] = [
     ["次の権利落ち日", x.ex_div_date ? ymd(x.ex_div_date) : null],
     ["次回の決算発表(予定)", x.next_earnings ? ymd(x.next_earnings) : null],
@@ -46,8 +46,16 @@ function Extras({ s }: { s: Stock }) {
   );
 }
 
+/** 詳細の重い項目(グラフ・業績など)を読み込んでいる間の、場所取り。読み込めなかったときは、やり直しのボタンを出す */
+function Pending({ error, retry, label }: { error: boolean; retry: () => void; label: string }) {
+  return error
+    ? <p className="hold-error" role="alert">{label}を読み込めません。<button type="button" className="retry" onClick={retry}>やり直す</button></p>
+    : <div className="skeleton" role="status" aria-live="polite">{label}を読み込み中…</div>;
+}
+
 export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack: () => void }) {
   const m = s.metrics, g = s.signal;
+  const { detail: d, error, retry } = useStockDetail(s);
   return (
     <section>
       <button className="back" onClick={onBack}>← 一覧へ</button>
@@ -63,9 +71,9 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
 
       {/* 3つのグラフは、詳細の先頭に(広い画面では、横に3つ。スマホでは、縦に並ぶ) */}
       <div className="two charts">
-        <Card title={`配当利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}><YieldChart points={s.yield_history} avg={m.yield_avg} buyYield={m.buy_yield} /></Card>
-        <Card title={`1株当たり年間配当(${m.fy_month === 12 ? "暦年" : `${m.fy_month}月期`})`}><BarChart rows={s.annual_dividends} /></Card>
-        <Card title="株価推移"><PriceChart points={s.price_history} /></Card>
+        <Card title={`配当利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}>{d ? <YieldChart points={d.yield_history} avg={m.yield_avg} buyYield={m.buy_yield} /> : <Pending error={error} retry={retry} label="グラフ" />}</Card>
+        <Card title={`1株当たり年間配当(${m.fy_month === 12 ? "暦年" : `${m.fy_month}月期`})`}>{d ? <BarChart rows={d.annual_dividends} /> : <Pending error={error} retry={retry} label="グラフ" />}</Card>
+        <Card title="株価推移">{d ? <PriceChart points={d.price_history} /> : <Pending error={error} retry={retry} label="グラフ" />}</Card>
       </div>
 
       <div className="grid" style={{ margin: "12px 0" }}>
@@ -110,7 +118,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
       </div>
 
       <div className="two">
-        <SignalCard signal={g} />
+        <SignalCard signal={g} reasons={d?.reasons} />
         <Card title="配当方針">
           <p style={{ margin: 0 }}>{s.policy || "未登録"}</p>
           <div className="sub" style={{ marginTop: 6 }}>tickers.json で手動管理。最新はIR資料で確認してください。</div>
@@ -118,25 +126,28 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
       </div>
       <ChecklistCard stock={s} />
 
-      {s.extras && <Extras s={s} />}
+      {!d && <Pending error={error} retry={retry} label="事業の概要・業績" />}
+      {d?.extras && <Extras s={s} x={d.extras} />}
 
-      {s.business && (
+      {d?.business && (
         <Card title="事業の概要(英語)">
           <p className="biz-ind">
             {s.sector && <span>{s.sector}</span>}
-            {s.industry_en && <span lang="en" translate="yes">{s.industry_en}</span>}
-            {s.employees != null && <span>従業員 {s.employees.toLocaleString("ja-JP")}人</span>}
-            {s.website && /^https?:\/\//.test(s.website) && <a href={s.website} target="_blank" rel="noopener noreferrer">公式サイト</a>}
+            {d.industry_en && <span lang="en" translate="yes">{d.industry_en}</span>}
+            {d.employees != null && <span>従業員 {d.employees.toLocaleString("ja-JP")}人</span>}
+            {d.website && /^https?:\/\//.test(d.website) && <a href={d.website} target="_blank" rel="noopener noreferrer">公式サイト</a>}
           </p>
-          <p className="biz" lang="en" translate="yes">{s.business}</p>
+          <p className="biz" lang="en" translate="yes">{d.business}</p>
           <p className="biz-note">Yahoo Financeの英文の説明です(日本語の説明は取得できません)。日本語で読むには、ブラウザの翻訳機能が使えます。</p>
         </Card>
       )}
 
-      <div className="two">
-        <Card title="業績(年次)"><FinancialsTable rows={s.financials} /></Card>
-        {s.quarters && <Card title="業績(四半期)"><QuarterlyCard quarters={s.quarters} yoy={m.quarter_yoy} /></Card>}
-      </div>
+      {d && (
+        <div className="two">
+          <Card title="業績(年次)"><FinancialsTable rows={d.financials} /></Card>
+          {d.quarters && <Card title="業績(四半期)"><QuarterlyCard quarters={d.quarters} yoy={m.quarter_yoy} /></Card>}
+        </div>
+      )}
     </section>
   );
 }

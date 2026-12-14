@@ -1,8 +1,17 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 // Python(pipeline)が出力する stocks.json と、src/types.ts の型が食い違っていないかの契約テスト
 const data = JSON.parse(readFileSync("public/data/stocks.json", "utf-8"));
+
+/**
+ * 詳細の重い項目(グラフ・業績・判定の根拠など)。新しい形式では、一覧(stocks.json)から外れ、public/data/stock/<コード>.json にある。
+ * コミット済みの実データが、まだ古い形式(一覧の中に入っている)のときは、一覧の中のものを検証する
+ */
+const detailOf = (s: { code: string; price_history?: unknown; signal: { reasons?: unknown } }) => {
+  if (s.price_history !== undefined) return { ...(s as object), reasons: s.signal.reasons } as Record<string, unknown>;
+  return JSON.parse(readFileSync(`public/data/stock/${s.code}.json`, "utf-8")) as Record<string, unknown>;
+};
 
 const METRIC_KEYS = [
   "price", "price_date", "yield", "ttm_dividend", "yield_avg", "yield_years", "yield_percentile", "increase_years", "nocut_years",
@@ -27,7 +36,6 @@ describe("public/data/stocks.json", () => {
       for (const k of ["sector", "size", "size_basis", "style", "quality"]) expect(s, `${s.code}.${k}`).toHaveProperty(k);
       for (const k of METRIC_KEYS) expect(s.metrics, `${s.code}.metrics.${k}`).toHaveProperty(k);
       expect(["買い時", "検討", "様子見", "見送り"]).toContain(s.signal.label);
-      expect(Array.isArray(s.signal.reasons)).toBe(true);
       expect(Array.isArray(s.signal.warnings)).toBe(true);
       expect(s.signal.gate).toMatchObject({ passed: expect.any(Boolean), favorable: expect.any(Array), available: expect.any(Array), need: expect.any(Number) });
       if (!s.signal.gate.passed) expect(s.signal.label).not.toBe("買い時");   // 割安の根拠が足りなければ買い時にならない
@@ -39,9 +47,18 @@ describe("public/data/stocks.json", () => {
       }
       expect(s.signal.categories.length).toBeGreaterThan(0);
       expect(s.signal.score).toBeLessThanOrEqual(s.signal.raw_score);
+      const d = detailOf(s);
+      expect(Array.isArray(d.reasons), `${s.code}.reasons`).toBe(true);
       for (const key of ["annual_dividends", "yield_history", "price_history", "financials"]) {
-        expect(Array.isArray(s[key]), `${s.code}.${key}`).toBe(true);
+        expect(Array.isArray(d[key]), `${s.code}.${key}`).toBe(true);
       }
+    }
+  });
+  it("新しい形式では、一覧に重い項目がなく、銘柄ごとに詳細のファイルがある(古い形式のときは、確かめない)", () => {
+    if (data.stocks.some((s: { price_history?: unknown }) => s.price_history !== undefined)) return;   // コミット済みの実データが、まだ古い形式
+    for (const s of data.stocks) {
+      expect(s.signal, `${s.code}.signal`).not.toHaveProperty("reasons");
+      expect(existsSync(`public/data/stock/${s.code}.json`), `${s.code}.json`).toBe(true);
     }
   });
 });

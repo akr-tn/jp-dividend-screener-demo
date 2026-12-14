@@ -1,16 +1,18 @@
 import { DISCLAIMER } from "../../lib/wording";
-import type { Signal } from "../../types";
+import type { Reason, Signal } from "../../types";
 import { yen } from "../../lib/format";
 
-/** 総合スコアの内訳: 3つの点数 → 警告 → 観点別バー → 各ルールの根拠 */
-export default function SignalCard({ signal: g }: { signal: Signal }) {
+/** 総合スコアの内訳: 3つの点数 → 警告 → 観点別バー → 各ルールの根拠。
+ *  根拠(reasons)は、詳細のファイルにあり、読み込み中は undefined(バーだけ先に出して、根拠は、読み込めてから出す) */
+export default function SignalCard({ signal: g, reasons }: { signal: Signal; reasons?: Reason[] }) {
+  const rsAll = reasons ?? g.reasons;   // 古いデータ(一覧の中に入っている)も、そのまま読める
   const capped = g.score < g.raw_score;
   const small = g.size_limit?.limited === true;
   // 8つの観点を、3つの点数ごとにまとめて見せる。古いデータ(観点の対応がない)は、これまでどおり一列に並べる
   const grouped = !!g.groups && g.groups.every((x) => Array.isArray(x.categories));
   // 観点ごとに、バーのすぐ下に、その観点を作っている指標(値・得点・満点)と、取得できず外れた指標を、最初から出す
   const catRow = (c: Signal["categories"][number]) => {
-    const rs = g.reasons.filter((r) => r.category === c.key);
+    const rs = (rsAll ?? []).filter((r) => r.category === c.key);
     return (
       <div key={c.key} className="cat-d">
         <div className="cat">
@@ -92,9 +94,10 @@ export default function SignalCard({ signal: g }: { signal: Signal }) {
       )}
       {!grouped && (
         <ul className="reasons">
-          {g.reasons.map((r, i) => <li key={i} className={r.ok ? "" : "ng"}>{r.text}</li>)}
+          {(rsAll ?? []).map((r, i) => <li key={i} className={r.ok ? "" : "ng"}>{r.text}</li>)}
         </ul>
       )}
+      {!rsAll && <div className="sub" role="status">各指標の値と点数を、読み込み中…</div>}
       <div className="sub" style={{ marginTop: 6 }}>スコア70以上=候補(うち優良は厳選) / 65以上=注目 / 50以上=様子見 / 未満=見送り(目安)。総合スコアは、割安度40(利回り15・株価の割安度16・タイミング9)・安定性30(配当の安定性18・財務8・株価の安定性・流動性4)・成長性30(成長〈配当・利益〉12・収益性18)の配点の合計です。収益性は、ROE・営業利益率・EPSの成長・売上成長を見ます。割安度は、利回りの水準と、その銘柄自身の過去(利回り・PER・PBR・株価位置)との比較を軸にしています。「候補」には、過去比較の指標のうち2つ以上が割安を示すこと、安定性が50点以上・成長性が40点以上であること(使える指標が少ない場合は判定しません)、時価総額が500億円以上であること(取れない場合は除きません)が必要です。自己資本比率は、金融業では対象外です。PER・PBRの過去は、取得できる直近4〜5期の概算です。金融業などは一部の指標が取得できず、その分は採点から外れます。</div>
       <div className="sub" style={{ marginTop: 6 }}>{DISCLAIMER}</div>
     </div>
