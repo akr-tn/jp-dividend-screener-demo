@@ -26,8 +26,8 @@ def test_workers_and_delay_read_the_environment(monkeypatch):
     assert parallel.workers() == parallel.DEFAULT_WORKERS and parallel.delay() == parallel.DEFAULT_DELAY   # 読めなければ、既定
 
 
-def test_default_delay_is_one_second():
-    assert parallel.DEFAULT_DELAY == 1.0
+def test_defaults_are_two_workers_and_two_seconds():
+    assert parallel.DEFAULT_WORKERS == 2 and parallel.DEFAULT_DELAY == 2.0
 
 
 @pytest.mark.parametrize("workers", ["1", "4"])
