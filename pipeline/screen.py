@@ -196,6 +196,8 @@ def pick(stats, universe, cfg, watch_codes=()):
         y = cand[c]["yield"]
         return (c not in quality, not (SWEET_YIELD[0] <= y < SWEET_YIELD[1]), y, -cand[c]["nocut_years"], c)
 
-    chosen = sorted(quality | high, key=key)[:total]
+    pool = sorted(quality | high, key=key)
+    print(f"pool: {len(pool)} stocks meet the conditions (優良の候補 {len(quality)} / 高利回り {len(high)}, 重なりを除く); taking the top {min(total, len(pool))}")   # 上限(max_stocks)で外れる銘柄が、いくつあるかを、ログで見られるように
+    chosen = pool[:total]
     return [{"code": c, "name": meta[c]["name"], "sector": meta[c]["sector"], "size": meta[c]["size"],
              "reason": "優良" if c in quality else "高利回り"} for c in chosen]
