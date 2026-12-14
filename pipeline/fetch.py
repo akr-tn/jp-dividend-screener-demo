@@ -24,8 +24,14 @@ def candidates():
         print(f"universe: {len(uni)} stocks")
     except Exception as e:
         print(f"UNIVERSE FAILED (sector/size fall back to Yahoo / market cap): {e}")
+    try:
+        markets = screen.load_markets()   # 市場区分(プライム・スタンダード・グロース)。取れなくても、他の項目には影響しない
+    except Exception as e:
+        markets = {}
+        print(f"MARKETS FAILED (市場区分なし): {e}")
+    with_market = lambda t: {**t, "market": markets[t["code"]]} if t["code"] in markets else t
     # ウォッチ銘柄にも、JPXの業種(日本語33業種)と規模区分を付ける。銘柄名・配当方針は tickers.json を優先
-    out = [{**t, "watch": True, **{k: v for k, v in meta.get(t["code"], {}).items() if k in ("sector", "size") and v}}
+    out = [with_market({**t, "watch": True, **{k: v for k, v in meta.get(t["code"], {}).items() if k in ("sector", "size") and v}})
            for t in watch]
     if not cfg.get("enabled") or not uni:
         return out
@@ -34,7 +40,7 @@ def candidates():
         picked = screen.pick(stats, uni, cfg, {t["code"] for t in watch})
         by = {w: sum(p["reason"] == w for p in picked) for w in ("高利回り", "優良")}
         print(f"screened in: {len(picked)} (高利回り {by['高利回り']} / 優良 {by['優良']}; yield {cfg['min_yield']}-{cfg['max_yield']}%)")
-        out += picked
+        out += [with_market(p) for p in picked]
     except Exception as e:
         print(f"SCREENING FAILED, watchlist only: {e}")
     return out
@@ -106,6 +112,7 @@ def with_current_meta(rec):
     raw["policy"] = tk.get("policy", "")
     raw["sector"] = tk.get("sector") or raw.get("sector")
     raw["size"] = tk.get("size") or raw.get("size")
+    raw["market"] = tk.get("market") or raw.get("market")   # プライム・スタンダード・グロース(JPXの一覧から)
     raw["style"] = tk.get("style")
     raw["watch"] = bool(tk.get("watch"))   # tickers.json に載せたウォッチ銘柄か(自動選定の銘柄は False)
     return raw

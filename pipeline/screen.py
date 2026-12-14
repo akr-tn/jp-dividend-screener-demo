@@ -75,6 +75,24 @@ def load_reit_universe():
     return [(str(c).strip(), unicodedata.normalize("NFKC", str(n)).strip()) for c, n in zip(df["コード"], df["銘柄名"])]
 
 
+MARKETS = ("プライム", "スタンダード", "グロース")
+
+
+def market_of(segment):
+    """JPXの「市場・商品区分」(「プライム(内国株式)」など)から、市場。内国株式以外(ETF・REIT・外国株など)や、不明は None。"""
+    s = str(segment or "")
+    if "内国株式" not in s:
+        return None
+    return next((m for m in MARKETS if m in s), None)
+
+
+def load_markets():
+    """{コード: 市場}。JPXの一覧の、内国株式すべて(利回りで絞る前の、全銘柄。ウォッチ銘柄にも市場を付けるため)。"""
+    df = pd.read_excel(io.BytesIO(download_list()), dtype=str)
+    seg = df["市場・商品区分"].fillna("")
+    return {str(c).strip(): m for c, s in zip(df["コード"], seg) if (m := market_of(s))}
+
+
 def universe_meta(universe):
     """{code: {name, sector, size}}。ウォッチ銘柄の業種・規模を補うのに使う。"""
     return {c: {"name": n, "sector": s, "size": z} for c, n, s, z in universe}

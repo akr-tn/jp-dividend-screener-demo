@@ -19,6 +19,14 @@ describe("normalizePrefs", () => {
     expect(p.filters.onlyHeld).toBe(true);              // 「保有のみ」も、残す
   });
 
+  it("市場・決算月・決算発表の絞り込みを、読み込む。範囲外の値は、初期値に戻す", () => {
+    const ok = normalizePrefs({ filters: { market: "グロース", fyMonth: 9, earnDays: 14 } }, fallback, isKey).filters;
+    expect(ok).toMatchObject({ market: "グロース", fyMonth: 9, earnDays: 14 });
+    const bad = normalizePrefs({ filters: { market: "東証", fyMonth: 13, earnDays: -5 } }, fallback, isKey).filters;
+    expect(bad).toMatchObject({ market: "", fyMonth: 0, earnDays: 0 });
+    expect(normalizePrefs({ filters: { fyMonth: 3.5, earnDays: "7" } }, fallback, isKey).filters).toMatchObject({ fyMonth: 0, earnDays: 0 });
+  });
+
   it("falls back for anything that is not a usable value", () => {
     expect(normalizePrefs(null, fallback, isKey)).toBe(fallback);
     expect(normalizePrefs("x", fallback, isKey)).toBe(fallback);

@@ -1,5 +1,5 @@
 import type { Etf, EtfDataset, ReitDataset, Size, Stock, Style } from "../types";
-import type { RawHolding, Section } from "./sbi";
+import type { RawHolding, Section } from "./holdingsCsv";
 import type { Share } from "./pie";
 import { tierOf, type Tier } from "./wording";
 

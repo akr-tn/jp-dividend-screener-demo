@@ -48,6 +48,9 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
       onlyQuality: bool(f.onlyQuality, false) || r.view === "quality",   // 以前は「優良銘柄」のタブ(view)だった。タブをなくして、絞り込みの「優良のみ」にした
       size: f.size === "大型" || f.size === "中型" || f.size === "小型" ? f.size : "",
       cause: f.cause === "increase" || f.cause === "drop" ? f.cause : "",
+      market: f.market === "プライム" || f.market === "スタンダード" || f.market === "グロース" ? f.market : "",
+      fyMonth: typeof f.fyMonth === "number" && Number.isInteger(f.fyMonth) && f.fyMonth >= 1 && f.fyMonth <= 12 ? f.fyMonth : 0,
+      earnDays: typeof f.earnDays === "number" && f.earnDays > 0 && f.earnDays <= 366 ? Math.round(f.earnDays) : 0,
       style: f.style === "ディフェンシブ" || f.style === "景気敏感" || f.style === "中間" ? f.style : "",
     },
     sortKey: typeof r.sortKey === "string" && isSortKey(r.sortKey) ? r.sortKey : fallback.sortKey,

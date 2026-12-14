@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Stock } from "../types";
-import { defaultDir, defaultFilters, filterStocks, groupScore, inBuyZone, isHighDev, isStalePrice, latestPriceDate, sortStocks } from "./stocks";
+import { daysToEarnings, defaultDir, defaultFilters, filterStocks, groupScore, inBuyZone, isHighDev, isStalePrice, latestPriceDate, reachPct, sortStocks } from "./stocks";
 
 function stock(code: string, name: string, over: { yield?: number | null; nocut?: number; score?: number; label?: Stock["signal"]["label"]; size?: Stock["size"]; style?: Stock["style"]; quality?: boolean } = {}): Stock {
   return {
@@ -193,5 +193,58 @@ describe("優良銘柄", () => {
     expect(sortStocks([a, c, b], "cagr", defaultDir("cagr"), none)).toEqual([b, a, c]);
     a.metrics.roe = 5; b.metrics.roe = 2;
     expect(sortStocks([b, a], "roe", defaultDir("roe"), none)).toEqual([a, b]);
+  });
+});
+
+describe("到達率・市場・決算月・決算日", () => {
+  const withM = (st: Stock, m: Partial<Stock["metrics"]>, over: Partial<Stock> = {}): Stock => ({ ...st, ...over, metrics: { ...st.metrics, ...m } });
+  const today = new Date(2026, 11, 14);   // 2026-12-14
+  it("到達率=現在の利回り÷目安利回り。どちらかが無ければ null", () => {
+    expect(reachPct(withM(A, { yield: 4, buy_yield: 5 }))).toBeCloseTo(80);
+    expect(reachPct(withM(A, { yield: 5.5, buy_yield: 5 }))).toBeCloseTo(110);
+    expect(reachPct(withM(A, { yield: null, buy_yield: 5 }))).toBeNull();
+    expect(reachPct(withM(A, { yield: 4, buy_yield: null }))).toBeNull();
+    expect(reachPct(withM(A, { yield: 4, buy_yield: 0 }))).toBeNull();
+  });
+  it("到達率で並べ替え(高い順が初期)。値なしは末尾", () => {
+    const a = withM(A, { yield: 4, buy_yield: 5 }), b = withM(B, { yield: 6, buy_yield: 5 }), c = withM(C, { yield: 3, buy_yield: null });
+    expect(defaultDir("reach")).toBe(-1);
+    expect(sortStocks([a, b, c], "reach", -1, none).map((s) => s.code)).toEqual(["2222", "1111", "3333"]);
+    expect(sortStocks([a, b, c], "reach", 1, none).map((s) => s.code)).toEqual(["1111", "2222", "3333"]);
+  });
+  it("PER・PBRは、低い順が初期", () => {
+    expect(defaultDir("per")).toBe(1);
+    expect(defaultDir("pbr")).toBe(1);
+    expect(defaultDir("payout")).toBe(-1);
+  });
+  it("市場で絞る。市場が分からない銘柄は、市場を選ぶと出ない", () => {
+    const p = { ...A, market: "プライム" as const }, g = { ...B, market: "グロース" as const }, u = C;
+    expect(filterStocks([p, g, u], { ...defaultFilters, market: "プライム" }, none)).toEqual([p]);
+    expect(filterStocks([p, g, u], { ...defaultFilters, market: "グロース" }, none)).toEqual([g]);
+    expect(filterStocks([p, g, u], defaultFilters, none)).toHaveLength(3);
+  });
+  it("決算月で絞る(0なら絞らない)", () => {
+    const m3 = withM(A, { fy_month: 3 }), m12 = withM(B, { fy_month: 12 });
+    expect(filterStocks([m3, m12], { ...defaultFilters, fyMonth: 3 }, none)).toEqual([m3]);
+    expect(filterStocks([m3, m12], { ...defaultFilters, fyMonth: 0 }, none)).toHaveLength(2);
+  });
+  it("決算日までの日数。今日=0。過去・なし・読めない日付は null", () => {
+    expect(daysToEarnings({ ...A, earnings_date: "2026-12-14" }, today)).toBe(0);
+    expect(daysToEarnings({ ...A, earnings_date: "2026-12-24" }, today)).toBe(10);
+    expect(daysToEarnings({ ...A, earnings_date: "2027-01-13" }, today)).toBe(30);
+    expect(daysToEarnings({ ...A, earnings_date: "2026-12-13" }, today)).toBeNull();
+    expect(daysToEarnings({ ...A, earnings_date: null }, today)).toBeNull();
+    expect(daysToEarnings(A, today)).toBeNull();
+    expect(daysToEarnings({ ...A, earnings_date: "12/24" }, today)).toBeNull();
+  });
+  it("決算発表が近い銘柄だけに絞る(予定が分からない銘柄は出ない)。決算日の近い順に並べ、予定なしは末尾", () => {
+    const a = { ...A, earnings_date: "2026-12-20" }, b = { ...B, earnings_date: "2027-02-04" }, c = C;
+    expect(filterStocks([a, b, c], { ...defaultFilters, earnDays: 14 }, none, none, today)).toEqual([a]);
+    expect(filterStocks([a, b, c], { ...defaultFilters, earnDays: 90 }, none, none, today)).toEqual([a, b]);
+    expect(filterStocks([a, b, c], defaultFilters, none, none, today)).toHaveLength(3);
+    expect(defaultDir("earnings")).toBe(1);
+    const ahead = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };   // 並べ替えは、本当の今日で数える
+    const near = { ...A, earnings_date: ahead(5) }, far = { ...B, earnings_date: ahead(60) };
+    expect(sortStocks([far, c, near], "earnings", 1, none).map((s) => s.code)).toEqual(["1111", "2222", "3333"]);
   });
 });

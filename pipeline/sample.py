@@ -50,7 +50,7 @@ def gen(code, policy, today, name=None):
          "fcf": rnd.uniform(-0.1, 1.5) * 3e11, "shares": rnd.uniform(5e8, 4e9),
          "fwd_per": round(rnd.uniform(7, 24), 1), "fwd_eps": round(prices[-1][1] / 13, 1),
          "yield5y_avg": round(rnd.uniform(2, 5), 2), "ex_div_date": f"{today.year + 1}-03-30",
-         "earnings_date": f"{today.year + 1}-02-04", "inst_pct": round(rnd.uniform(15, 60), 1),
+         "earnings_date": (today + timedelta(days=rnd.randint(3, 75))).isoformat(), "inst_pct": round(rnd.uniform(15, 60), 1),
          "target_mean": round(prices[-1][1] * rnd.uniform(0.9, 1.3), 1), "target_n": rnd.randint(1, 12), "rec_key": "buy",
          "w52_high": round(max(p[1] for p in prices[-250:]) * 1.02, 1), "w52_low": round(min(p[1] for p in prices[-250:]) * 0.98, 1),
          "beta": round(rnd.uniform(0.3, 1.3), 2)}
@@ -70,6 +70,7 @@ def gen(code, policy, today, name=None):
                           "op_income": q * f["op_margin"] / 100 * rnd.uniform(0.6, 1.4), "net_income": q * f["op_margin"] / 100 * 0.7 * rnd.uniform(0.5, 1.5)})
     return {"code": code, "name": name or NAMES.get(code, code), "sector": SECTORS.get(code), "size": SIZES.get(code),
             "style": STYLES.get(code), "policy": policy, "watch": True,
+            "market": rnd.choices(["プライム", "スタンダード", "グロース"], weights=[8, 2, 1])[0],
             "prices": prices, "dividends": divs, "fundamentals": f,
             "balance": [{"period_end": x["period_end"], "equity": 1e11 * rnd.uniform(0.8, 1.4) * (1 + 0.04 * i),
                          "shares": 1e8, "assets": (assets := 1e11 * rnd.uniform(1.6, 5.0)),

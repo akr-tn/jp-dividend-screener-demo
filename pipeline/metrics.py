@@ -490,16 +490,19 @@ def build(raw, today=None, quality=None):
     cutoff = (today - timedelta(days=365 * PRICE_CHART_YEARS)).isoformat()
     recent = [p for p in prices if p[0] >= cutoff]
     size, size_basis = resolve_size(raw.get("size"), m.get("market_cap"))
+    extras = build_extras(raw, today, px)
     return {
         "code": raw["code"], "name": raw["name"], "sector": raw.get("sector"),
         "size": size, "size_basis": size_basis,                       # 大型/中型/小型 とその根拠(TOPIX or 時価総額)
         "style": style_for(raw.get("sector"), raw.get("style")),      # ディフェンシブ/景気敏感/中間(業種+個別上書き)
+        "market": raw.get("market"),                                   # プライム/スタンダード/グロース(JPXの一覧から。ない銘柄は None)
+        "earnings_date": extras["next_earnings"],                      # 次の決算発表の予定日(過去の日付は None)
         "quality": is_quality(nocut, inc, signal["warnings"], quality, m.get("payout"), m.get("roe"),
                               m.get("market_cap"), raw.get("avg_turnover"), m.get("yield")),
         "policy": raw.get("policy", ""), "metrics": m,
         "watch": bool(raw.get("watch")),
         **profile_fields(raw.get("profile")),
-        "extras": build_extras(raw, today, px),
+        "extras": extras,
         "checklist": build_checklist(raw, m),
         "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],

@@ -62,6 +62,8 @@ footer{max-width:var(--page);margin:0 auto;padding:8px 16px 32px;color:var(--mut
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
 .warn-mark{color:var(--bad);margin-right:4px;cursor:help}
 .in-zone{color:var(--good)}
+.reach-hi{color:var(--good);font-weight:600}   /* 到達率100%以上(買い時圏) */
+.reach-mid{color:#b45309}                     /* 90%以上(もう少し) */
 .th-sub{font-size:11px;font-weight:400;color:var(--mut)}
 .stale{color:var(--warn)}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
@@ -106,10 +108,11 @@ table.full th.stock-cell,table.full th.code-cell,table.full th.fav-cell{backgrou
 /* 列の幅(PC)。かんたんは、銘柄の列が、残りの幅を使う */
 .col-fav{width:44px}.col-code{width:64px}.col-sector{width:120px}.col-size{width:72px}.col-style{width:116px}
 .col-price,.col-yield{width:110px}.col-avg{width:88px}.col-yieldDev{width:96px}.col-inc,.col-nocut{width:76px}.col-buy{width:150px}.col-valueScore,.col-stability,.col-growth{width:72px}.col-pass{width:72px}
+.col-market{width:108px}.col-reach{width:76px}.col-payout{width:76px}.col-per,.col-pbr{width:64px}.col-earnings{width:80px}   /* くわしく表示の、追加の列 */
 table.full .col-stock{width:260px}
-table.full{min-width:1612px}   /* くわしく表示は、この幅より狭いときは、横にスクロール */
+table.full{min-width:2080px}   /* くわしく表示は、この幅より狭いときは、横にスクロール */
 @media(max-width:700px){
-  table.full .col-stock{width:230px}table.full{min-width:1582px}   /* スマホは、銘柄の列が画面の大半を占めないように、これまでの幅 */
+  table.full .col-stock{width:230px}table.full{min-width:2050px}   /* スマホは、銘柄の列が画面の大半を占めないように、これまでの幅 */
   table.full th.stock-cell,table.full td.stock-cell{left:32px}   /* ★の列(32px)のすぐ右に固定する。基本の left:44px より後ろに書く(前に書くと負けて、★との間に12pxのすき間ができ、後ろの文字が透けて見えた) */
 }
 /* コードの列は、一番左。広い画面では、コードと銘柄の両方を左に固定する(スマホは、銘柄だけを固定) */
