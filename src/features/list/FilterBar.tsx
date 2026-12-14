@@ -10,9 +10,11 @@ interface Props {
   onChange: (next: Filters) => void;
   /** 優良銘柄の数(「優良のみ」の横に出す) */
   qualityCount?: number;
+  /** 読み込んだ保有銘柄(日本株)の数。0 のときは「保有のみ」を選べない */
+  heldCount?: number;
 }
 
-export default function FilterBar({ filters: f, onChange, qualityCount }: Props) {
+export default function FilterBar({ filters: f, onChange, qualityCount, heldCount = 0 }: Props) {
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => onChange({ ...f, [k]: v });
   // 狭い画面では、よく使う条件だけを出し、残りは「もっと絞り込む」にたたむ(表を、すぐ見えるようにするため)
   const [open, setOpen] = useState(() => typeof window === "undefined" || !window.matchMedia("(max-width: 700px)").matches);
@@ -29,6 +31,9 @@ export default function FilterBar({ filters: f, onChange, qualityCount }: Props)
         <option value="">すべて</option><option value="increase">増配</option><option value="drop">株価の下落</option>
       </select></label>
       <label><input type="checkbox" checked={f.onlyFav} onChange={(e) => set("onlyFav", e.target.checked)} /> ★お気に入りのみ</label>
+      <label title={heldCount > 0 ? "ポートフォリオのタブで読み込んだ、保有している日本株だけを出します" : "ポートフォリオのタブで、SBI証券の保有証券のCSVを読み込むと、使えます"}>
+        <input type="checkbox" checked={f.onlyHeld && heldCount > 0} disabled={heldCount === 0} onChange={(e) => set("onlyHeld", e.target.checked)} /> 保有のみ<span className="cnt">({heldCount})</span>
+      </label>
       <button type="button" className="more-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "▲ 閉じる" : `▼ もっと絞り込む${active > 0 ? `(${active})` : ""}`}
       </button>

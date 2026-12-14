@@ -2,6 +2,7 @@ import { useMemo, useRef } from "react";
 import { useDragScroll } from "../../hooks/useDragScroll";
 import { useStickyHeader } from "../../hooks/useStickyHeader";
 import type { ChecklistItem, Stock } from "../../types";
+import { HeldBadge } from "./columns";
 import { fmt } from "../../lib/format";
 import { groupScore, inBuyZone } from "../../lib/stocks";
 import { tierOf } from "../../lib/wording";
@@ -35,9 +36,11 @@ interface Props {
   /** お気に入り(「すべて」タブと同じもの。どのタブで押しても共通) */
   favs: ReadonlySet<string>;
   onToggleFav: (code: string) => void;
+  /** 保有している日本株のコード(名前の横に、「保有」の印を出す) */
+  held: ReadonlySet<string>;
 }
 
-export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort, favs, onToggleFav }: Props) {
+export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort, favs, onToggleFav, held }: Props) {
   const wrap = useDragScroll<HTMLDivElement>();
   const head = useRef<HTMLDivElement>(null);
   useStickyHeader(wrap, head);
@@ -80,7 +83,7 @@ export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort, fa
                     onClick={(e) => { e.stopPropagation(); onToggleFav(s.code); }}>{favs.has(s.code) ? "★" : "☆"}</button>
                 </td>
                 <td className="code-cell">{s.code}</td>
-                <td className="stock-cell"><span className="name-text">{s.name}</span>{s.sector && <span className="sub sector-line">{s.sector}</span>}</td>
+                <td className="stock-cell"><span className="name-text">{s.name}</span>{held.has(s.code) && <HeldBadge />}{s.sector && <span className="sub sector-line">{s.sector}</span>}</td>
                 <td className="pass" title={s.checklist ? `判定できた項目 ${known}件のうち ${n}件を満たす` : undefined}>
                   {s.checklist ? <><b>{n}</b><span className="sub"> / 10</span></> : "-"}
                 </td>

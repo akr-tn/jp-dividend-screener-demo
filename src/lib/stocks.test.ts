@@ -67,6 +67,11 @@ describe("filterStocks", () => {
     expect(filterStocks([big, mid, unknown], { ...defaultFilters, minCap: 1000 }, none)).toEqual([big]);
     expect(filterStocks([big, mid, unknown], defaultFilters, none)).toHaveLength(3);                         // 0なら絞らない
   });
+  it("保有のみ(保有銘柄のコードだけ。保有が空なら、何も出ない)", () => {
+    expect(filterStocks([A, B, C], { ...defaultFilters, onlyHeld: true }, new Set(), new Set(["1111", "3333"]))).toEqual([A, C]);
+    expect(filterStocks([A, B, C], { ...defaultFilters, onlyHeld: true }, new Set())).toEqual([]);
+    expect(filterStocks([A, B, C], defaultFilters, new Set(), new Set(["1111"]))).toHaveLength(3);   // オフなら、絞らない
+  });
   it("お気に入りのみ", () => {
     expect(filterStocks([A, B, C], { ...defaultFilters, onlyFav: true }, new Set(["2222"]))).toEqual([B]);
   });

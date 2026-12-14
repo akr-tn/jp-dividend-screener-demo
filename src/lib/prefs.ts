@@ -44,6 +44,7 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
       minPass: num(f.minPass, d.minPass),
       onlyBuy: bool(f.onlyBuy, d.onlyBuy),
       onlyFav: bool(f.onlyFav, d.onlyFav),
+      onlyHeld: bool(f.onlyHeld, d.onlyHeld),
       onlyQuality: bool(f.onlyQuality, false) || r.view === "quality",   // 以前は「優良銘柄」のタブ(view)だった。タブをなくして、絞り込みの「優良のみ」にした
       size: f.size === "大型" || f.size === "中型" || f.size === "小型" ? f.size : "",
       cause: f.cause === "increase" || f.cause === "drop" ? f.cause : "",

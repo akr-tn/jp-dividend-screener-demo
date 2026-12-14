@@ -5,9 +5,14 @@ import { passCount } from "../../lib/watch";
 import { fmt, md, price, yen } from "../../lib/format";
 import { causeBadges, tierOf } from "../../lib/wording";
 
+/** 自分の保有銘柄(ポートフォリオのタブで読み込んだもの)の印 */
+export const HeldBadge = () => <span className="h-badge" title="保有中(ポートフォリオのタブで読み込んだ保有銘柄)">保有</span>;
+
 export interface Ctx {
   priceDate: string | null;
   favs: ReadonlySet<string>;
+  /** 保有している日本株のコード(名前の横に、「保有」の印を出す) */
+  held: ReadonlySet<string>;
   onToggleFav: (code: string) => void;
 }
 
@@ -47,13 +52,14 @@ const COLUMNS: Record<SortKey, Column> = {
   stock: {
     label: "銘柄",
     cls: () => "stock-cell",
-    render: (s) => {
+    render: (s, { held }) => {
       return (
         <div className="who">
           <div className="who-text">
             <div className="name-line">
               <b className="name-text" title={s.name}>{s.name}</b>
               <span className="badges">
+                {held.has(s.code) && <HeldBadge />}
                 {s.quality && <span className="q-badge" title="優良銘柄(非減配・連続増配が基準以上で、警告なし)">優良</span>}
                 {causeBadges(s.metrics).map((b) => <span key={b.key} className={`c-badge c-${b.key}${b.weak ? " weak" : ""}`} title={b.title}>{b.text}</span>)}
               </span>
@@ -65,7 +71,7 @@ const COLUMNS: Record<SortKey, Column> = {
     },
   },
   code: { label: "コード", cls: () => "code-cell", render: (s) => s.code },
-  name: { label: "銘柄", render: (s) => <>{s.name}{s.quality && <span className="q-badge" title="優良銘柄(非減配・連続増配が基準以上で、警告なし)">優良</span>}{causeBadges(s.metrics).map((b) => <span key={b.key} className={`c-badge c-${b.key}${b.weak ? " weak" : ""}`} title={b.title}>{b.text}</span>)}</> },
+  name: { label: "銘柄", render: (s, { held }) => <>{s.name}{held.has(s.code) && <HeldBadge />}{s.quality && <span className="q-badge" title="優良銘柄(非減配・連続増配が基準以上で、警告なし)">優良</span>}{causeBadges(s.metrics).map((b) => <span key={b.key} className={`c-badge c-${b.key}${b.weak ? " weak" : ""}`} title={b.title}>{b.text}</span>)}</> },
   sector: { label: "業種", render: (s) => s.sector ?? "-" },
   size: {
     label: "規模",

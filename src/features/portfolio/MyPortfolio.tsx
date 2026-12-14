@@ -3,10 +3,13 @@ import type { EtfDataset, Stock } from "../../types";
 import { buildPositions, JP_TAX, type MarketDividend, removeHolding, summarize, US_TAX_EFFECTIVE, type Position } from "../../lib/holdings";
 import { decodeCsv, parseSbi } from "../../lib/sbi";
 import { fmt, jpy } from "../../lib/format";
-import { useMyHoldings } from "../../hooks/useMyHoldings";
+import type { SavedHoldings } from "../../hooks/useMyHoldings";
 import Bars from "./Bars";
 
 interface Props {
+  /** 読み込んだ保有銘柄と、その更新(状態は、App が持つ。一覧の「保有」の印と共有するため) */
+  saved: SavedHoldings | null;
+  onSaved: (h: SavedHoldings | null) => void;
   stocks: Stock[];
   etfs: EtfDataset | null;
   etfError: string | null;
@@ -60,8 +63,7 @@ function DividendCard({ title, m, tax, note }: { title: string; m: MarketDividen
 }
 
 /** 自分の保有銘柄(SBI証券の保有証券のCSV)を、ブラウザの中だけで読み、利回り・比率を見せる */
-export default function MyPortfolio({ stocks, etfs, etfError, onOpen, onOpenEtf }: Props) {
-  const [saved, setSaved] = useMyHoldings();
+export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, etfError, onOpen, onOpenEtf }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [drag, setDrag] = useState(false);

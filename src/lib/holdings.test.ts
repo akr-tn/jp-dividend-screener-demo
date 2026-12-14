@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Etf, EtfDataset, Stock } from "../types";
 import type { RawHolding } from "./sbi";
-import { buildPositions, holdingKey, JP_TAX, removeHolding, summarize, US_TAX_EFFECTIVE } from "./holdings";
+import { buildPositions, heldCodes, holdingKey, JP_TAX, removeHolding, summarize, US_TAX_EFFECTIVE } from "./holdings";
 
 const stock = (code: string, o: Partial<Stock> & { price?: number; ttm?: number; sector?: string } = {}): Stock => ({
   code, name: `銘柄${code}`, sector: o.sector ?? "輸送用機器", size: o.size ?? "大型", style: o.style ?? "景気敏感", quality: o.quality ?? false,
@@ -147,5 +147,17 @@ describe("配当を、日本株と米国で分ける(summarize の byMarket)", (
   });
   it("片方がなければ、0と null", () => {
     expect(summarize(buildPositions([raws[0]], stocks, null)).byMarket.us).toEqual({ count: 0, value: 0, dividend: 0, dividendAfterTax: 0, yieldNow: null, yieldCost: null });
+  });
+});
+
+describe("保有している日本株のコード(heldCodes)", () => {
+  const h = (section: RawHolding["section"], code: string | null, name: string): RawHolding => ({ section, code, name, qty: 100, cost: 1000, price: 1100, value: 110000 });
+  it("日本株のコードだけを集める(米国・投信・コードなしは入れない)", () => {
+    const set = heldCodes([h("jp", "8593", "三菱HCキャピタル"), h("jp", "285A", "キオクシア"), h("us", "VYM", "VYM"), h("fund", null, "投信"), h("jp", null, "コードなし")]);
+    expect([...set].sort()).toEqual(["285A", "8593"]);
+  });
+  it("未読み込み(undefined)や空なら、空", () => {
+    expect(heldCodes(undefined).size).toBe(0);
+    expect(heldCodes([]).size).toBe(0);
   });
 });
