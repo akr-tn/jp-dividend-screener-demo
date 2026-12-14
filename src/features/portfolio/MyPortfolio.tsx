@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type { EtfDataset, ReitDataset, Stock } from "../../types";
-import { buildPositions, filterPositions, JP_TAX, type AssetView, type MarketDividend, removeHolding, summarize, US_TAX_EFFECTIVE, type Position } from "../../lib/holdings";
+import { buildPositions, defaultHoldDir, defaultHoldSort, filterPositions, HOLD_SORT_KEYS, JP_TAX, sortPositions, type HoldSort, type HoldSortKey, type AssetView, type MarketDividend, removeHolding, summarize, US_TAX_EFFECTIVE, type Position } from "../../lib/holdings";
 import { decodeCsv, parseHoldingsCsv, type RawHolding } from "../../lib/holdingsCsv";
 import { fmt, jpy } from "../../lib/format";
 import type { SavedHoldings } from "../../hooks/useMyHoldings";
@@ -18,6 +18,16 @@ interface Props {
   onOpen: (code: string) => void;
   onOpenEtf: (symbol: string) => void;
   onOpenReit: (code: string) => void;
+}
+
+/** 保有の一覧の並べ替えを、ブラウザに覚えておく(詳細を開いて戻っても、そのまま) */
+const HOLD_SORT_STORE = "hold-sort-v1";
+function loadHoldSort(): HoldSort {
+  try {
+    const r = JSON.parse(localStorage.getItem(HOLD_SORT_STORE) ?? "null") as Partial<HoldSort> | null;
+    if (r && (HOLD_SORT_KEYS as readonly unknown[]).includes(r.key) && (r.dir === 1 || r.dir === -1)) return { key: r.key as HoldSortKey, dir: r.dir };
+  } catch { /* 読めなければ、初めの並び */ }
+  return defaultHoldSort;
 }
 
 function Kpi({ label, children, sub }: { label: string; children: ReactNode; sub?: string }) {
@@ -98,8 +108,16 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
   const all = useMemo(() => (saved ? buildPositions(saved.holdings, stocks, etfs, reits) : []), [saved, stocks, etfs, reits]);
   const counts = useMemo(() => ({ all: all.length, jp: filterPositions(all, "jp").length, us: filterPositions(all, "us").length, fund: filterPositions(all, "fund").length }), [all]);
   const shown: AssetView = view !== "all" && counts[view] === 0 ? "all" : view;   // 選んだ種類の銘柄を全部削除したら、すべてに戻す
-  const positions = useMemo(() => filterPositions(all, shown), [all, shown]);
-  const sum = useMemo(() => summarize(positions), [positions]);
+  const filtered = useMemo(() => filterPositions(all, shown), [all, shown]);
+  const sum = useMemo(() => summarize(filtered), [filtered]);
+  const [sort, setSort] = useState<HoldSort>(loadHoldSort);
+  const positions = useMemo(() => sortPositions(filtered, sort.key, sort.dir), [filtered, sort]);
+  const onSort = (key: HoldSortKey) => {
+    const next: HoldSort = sort.key === key ? { key, dir: sort.dir === 1 ? -1 : 1 } : { key, dir: defaultHoldDir(key) };
+    setSort(next);
+    try { localStorage.setItem(HOLD_SORT_STORE, JSON.stringify(next)); } catch { /* 保存できなくても、並べ替えは使える */ }
+  };
+  const arrow = (key: HoldSortKey) => (sort.key === key ? (sort.dir === 1 ? " ▲" : " ▼") : "");
   const usPending = !!saved?.holdings.some((h) => h.section === "us") && !etfs && !etfError;
 
   /** 1つの銘柄を、保存した保有から取り除く(口座違いも、まとめて)。全部なくなれば、最初の画面に戻る。CSVを入れ直せば、元に戻る */
@@ -184,7 +202,15 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
       <h3 className="pf-h">保有の一覧</h3>
       <div className="hold-scroll">
         <table className="hold-table">
-          <thead><tr><th>銘柄</th><th className="num">評価額</th><th className="num">比率</th><th className="num" title="年間配当 ÷ 評価額">現在利回り</th><th className="num" title="年間配当 ÷ 取得額">取得利回り</th><th className="num">年間配当(税引前)</th><th>判定</th></tr></thead>
+          <thead><tr>
+            <th onClick={() => onSort("name")} title="押すと、銘柄名の五十音順に並びます(もう一度押すと、逆順)">銘柄{arrow("name")}</th>
+            <th className="num" onClick={() => onSort("value")} title="押すと、評価額の大きい順に並びます(もう一度押すと、逆順)">評価額{arrow("value")}</th>
+            <th className="num" onClick={() => onSort("value")} title="評価額の比率。評価額と同じ順に並びます">比率{arrow("value")}</th>
+            <th className="num" onClick={() => onSort("yieldNow")} title="年間配当 ÷ 評価額。押すと、高い順に並びます(もう一度押すと、逆順)">現在利回り{arrow("yieldNow")}</th>
+            <th className="num" onClick={() => onSort("yieldCost")} title="年間配当 ÷ 取得額。押すと、高い順に並びます(もう一度押すと、逆順)">取得利回り{arrow("yieldCost")}</th>
+            <th className="num" onClick={() => onSort("dividend")} title="押すと、年間配当の大きい順に並びます(もう一度押すと、逆順)">年間配当(税引前){arrow("dividend")}</th>
+            <th onClick={() => onSort("tier")} title="押すと、判定の良い順(厳選が先)に並びます(もう一度押すと、逆順)">判定{arrow("tier")}</th>
+          </tr></thead>
           <tbody>{positions.map((p) => <Row key={p.key} p={p} total={sum.value} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} onRemove={remove} />)}</tbody>
         </table>
       </div>

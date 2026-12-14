@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Etf, EtfDataset, ReitDataset, Stock } from "../types";
 import type { RawHolding } from "./holdingsCsv";
-import { buildPositions, filterPositions, heldCodes, holdingKey, JP_TAX, removeHolding, summarize, US_TAX_EFFECTIVE } from "./holdings";
+import { buildPositions, defaultHoldDir, filterPositions, heldCodes, holdingKey, JP_TAX, removeHolding, sortPositions, summarize, US_TAX_EFFECTIVE, type Position } from "./holdings";
 
 const stock = (code: string, o: Partial<Stock> & { price?: number; ttm?: number; sector?: string } = {}): Stock => ({
   code, name: `銘柄${code}`, sector: o.sector ?? "輸送用機器", size: o.size ?? "大型", style: o.style ?? "景気敏感", quality: o.quality ?? false,
@@ -210,5 +210,43 @@ describe("日本株・米国株・投資信託の切り替え(filterPositions)",
     expect(us.byMarket.jp.dividend).toBe(0);
     expect(us.byAsset.map((x) => x.label)).toEqual(["米国ETF"]);
     expect(summarize(filterPositions(ps, "fund")).dividend).toBe(0);
+  });
+});
+
+describe("保有の一覧の並べ替え(sortPositions)", () => {
+  const P = (name: string, o: Partial<Position>): Position =>
+    ({ key: name, section: "jp", code: null, name, kind: "stock", qty: 1, cost: null, costTotal: null, price: null, value: null, dividend: null, dividendAfterTax: null,
+       yieldNow: null, yieldCost: null, group: "", size: null, style: null, tier: null, accounts: 1, note: null, ...o } as Position);
+  const rows = [
+    P("あ", { value: 100, yieldNow: 3, yieldCost: 5, dividend: 10, tier: "注目" }),
+    P("い", { value: 300, yieldNow: 4, yieldCost: null, dividend: 30, tier: "厳選" }),
+    P("う", { value: 200, yieldNow: null, yieldCost: 2, dividend: null, tier: null }),
+    P("え", { value: 200, yieldNow: 4, yieldCost: 9, dividend: 20, tier: "様子見" }),
+  ];
+  const names = (key: Parameters<typeof sortPositions>[1], dir: 1 | -1) => sortPositions(rows, key, dir).map((p) => p.name).join("");
+
+  it("評価額: 大きい順・小さい順。同じ値のときは、名前順", () => {
+    expect(names("value", -1)).toBe("いうえあ");
+    expect(names("value", 1)).toBe("あうえい");
+  });
+  it("数字の列: 値のない銘柄は、昇順でも降順でも、最後", () => {
+    expect(names("yieldNow", -1)).toBe("いえあう");
+    expect(names("yieldNow", 1)).toBe("あいえう");
+    expect(names("yieldCost", -1)).toBe("えあうい");
+    expect(names("dividend", 1)).toBe("あえいう");
+  });
+  it("判定は、厳選が先。判定のない銘柄は、最後", () => {
+    expect(names("tier", -1)).toBe("いあえう");
+    expect(names("tier", 1)).toBe("えあいう");
+  });
+  it("銘柄名は、五十音順(逆順も)で、もとの配列は変えない", () => {
+    const copy = [...rows];
+    expect(names("name", 1)).toBe("あいうえ");
+    expect(names("name", -1)).toBe("えういあ");
+    expect(rows).toEqual(copy);
+  });
+  it("初めに押したときの向き: 名前は昇順、数字は降順", () => {
+    expect(defaultHoldDir("name")).toBe(1);
+    for (const k of ["value", "yieldNow", "yieldCost", "dividend", "tier"] as const) expect(defaultHoldDir(k)).toBe(-1);
   });
 });
