@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type { EtfDataset, Stock } from "../../types";
 import { buildPositions, JP_TAX, type MarketDividend, removeHolding, summarize, US_TAX_EFFECTIVE, type Position } from "../../lib/holdings";
-import { decodeCsv, parseSbi } from "../../lib/sbi";
+import { decodeCsv, parseHoldingsCsv, type RawHolding } from "../../lib/holdingsCsv";
 import { fmt, jpy } from "../../lib/format";
 import type { SavedHoldings } from "../../hooks/useMyHoldings";
 import Bars from "./Bars";
@@ -62,28 +62,34 @@ function DividendCard({ title, m, tax, note }: { title: string; m: MarketDividen
   );
 }
 
-/** 自分の保有銘柄(SBI証券の保有証券のCSV)を、ブラウザの中だけで読み、利回り・比率を見せる */
+/** 自分の保有銘柄(SBI証券・楽天証券の保有証券のCSV)を、ブラウザの中だけで読み、利回り・比率を見せる。複数のファイル(例: SBIと楽天)を、一度に選んで、まとめて読める */
 export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, etfError, onOpen, onOpenEtf }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [drag, setDrag] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
-  const read = async (file: File | undefined) => {
-    if (!file) return;
+  const read = async (list: FileList | File[] | null | undefined) => {
+    const files = Array.from(list ?? []);
+    if (!files.length) return;
     setError(null); setSkipped([]);
     try {
-      const r = parseSbi(decodeCsv(await file.arrayBuffer()));
-      if (r.noHeader) { setError("このCSVからは、銘柄と数量の列が見つかりませんでした。SBI証券の「保有証券」の一覧のCSVを選んでください。"); return; }
-      if (!r.holdings.length) { setError("銘柄の行が読み取れませんでした(数量が0、または空です)。"); return; }
-      setSkipped(r.skipped);
-      setSaved({ fileName: file.name, savedAt: new Date().toLocaleString("ja-JP"), holdings: r.holdings });
+      const holdings: RawHolding[] = [], skippedAll: string[] = [];
+      for (const file of files) {
+        const r = parseHoldingsCsv(decodeCsv(await file.arrayBuffer()));
+        const label = files.length > 1 ? `「${file.name}」` : "このCSV";
+        if (r.noHeader) { setError(`${label}からは、銘柄と数量の列が見つかりませんでした。SBI証券・楽天証券の、保有証券(保有商品)の一覧のCSVを選んでください。`); return; }
+        if (!r.holdings.length) { setError(`${label}から、銘柄の行が読み取れませんでした(数量が0、または空です)。`); return; }
+        holdings.push(...r.holdings); skippedAll.push(...r.skipped);
+      }
+      setSkipped(skippedAll);
+      setSaved({ fileName: files.map((f) => f.name).join("、"), savedAt: new Date().toLocaleString("ja-JP"), holdings });
     } catch {
       setError("ファイルを読み込めませんでした。");
     }
     if (input.current) input.current.value = "";   // 同じファイルを、続けて選べるように
   };
-  const onDrop = (e: DragEvent) => { e.preventDefault(); setDrag(false); void read(e.dataTransfer.files[0]); };
+  const onDrop = (e: DragEvent) => { e.preventDefault(); setDrag(false); void read(e.dataTransfer.files); };
 
   const positions = useMemo(() => (saved ? buildPositions(saved.holdings, stocks, etfs) : []), [saved, stocks, etfs]);
   const sum = useMemo(() => summarize(positions), [positions]);
@@ -100,7 +106,7 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
     <label className={`hold-btn ${cls}`}>
       {label}
       {/* accept は付けない: CSVの種類(MIME)は、Windowsや Android では「application/vnd.ms-excel」などになり、text/csv だけを許すと、選べなくなるため。中身は、読むときに確かめる */}
-      <input ref={input} type="file" hidden onChange={(e) => void read(e.target.files?.[0])} />
+      <input ref={input} type="file" multiple hidden onChange={(e) => void read(e.target.files)} />
     </label>
   );
 
@@ -110,11 +116,11 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
         <div className={"card hold-drop" + (drag ? " drag" : "")}
           onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}>
           <h3>自分の保有銘柄を見る</h3>
-          <p>SBI証券の「保有証券」のCSVを選ぶと、評価額・利回り・年間配当・比率(円グラフ)を表示します。</p>
+          <p>SBI証券・楽天証券の、保有証券のCSVを選ぶと、評価額・利回り・年間配当・比率(円グラフ)を表示します。</p>
           <ol className="sub hold-steps">
-            <li>SBI証券にログイン →「口座管理」→「保有証券」</li>
-            <li>画面の下の「CSVダウンロード」を押す</li>
-            <li>保存したCSVを、ここに、ドラッグするか、下のボタンで選ぶ</li>
+            <li>SBI証券: ログイン →「口座管理」→「保有証券」→ 画面の下の「CSVダウンロード」</li>
+            <li>楽天証券: ログイン →「資産残高・保有商品」→「保有商品一覧」→ 画面の下の「CSVで保存」</li>
+            <li>保存したCSVを、ここに、ドラッグするか、下のボタンで選ぶ(両方の証券会社を使っているときは、2つのファイルを、一緒に選ぶと、まとめて見られます)</li>
           </ol>
           {picker("CSVファイルを選ぶ", "primary")}
           {error && <p className="hold-error" role="alert">{error}</p>}

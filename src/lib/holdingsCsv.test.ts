@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeCsv, findColumns, parseCsv, parseSbi, sectionOf, splitName, toNum } from "./sbi";
+import { decodeCsv, findColumns, parseCsv, parseHoldingsCsv, sectionOf, splitName, toNum } from "./holdingsCsv";
 
 describe("CSVの読み取り", () => {
   it("ダブルクォートの中のカンマ・改行・\"\"を読む", () => {
@@ -95,8 +95,8 @@ const SAMPLE = [
   '"VYM","10","110.5","125.3","1,253"',
 ].join("\n");
 
-describe("SBIの保有証券CSV(parseSbi)", () => {
-  const r = parseSbi(SAMPLE);
+describe("SBIの保有証券CSV(parseHoldingsCsv)", () => {
+  const r = parseHoldingsCsv(SAMPLE);
   it("区分ごとに、銘柄を読む(合計の行は除く)", () => {
     expect(r.noHeader).toBe(false);
     expect(r.holdings.map((h) => [h.section, h.code, h.qty])).toEqual([
@@ -110,16 +110,51 @@ describe("SBIの保有証券CSV(parseSbi)", () => {
   });
   it("数量が読めない行は、取り込まず、skipped に残す", () => {
     const t = SAMPLE.replace('"積水ハウス (1928)","--","200"', '"積水ハウス (1928)","--","--"');
-    const q = parseSbi(t);
+    const q = parseHoldingsCsv(t);
     expect(q.skipped).toEqual(["積水ハウス"]);
     expect(q.holdings).toHaveLength(4);
   });
   it("見出しがなければ noHeader(別のCSVを選んだ)", () => {
-    expect(parseSbi("a,b\n1,2")).toMatchObject({ noHeader: true, holdings: [] });
-    expect(parseSbi("")).toMatchObject({ noHeader: true, holdings: [] });
+    expect(parseHoldingsCsv("a,b\n1,2")).toMatchObject({ noHeader: true, holdings: [] });
+    expect(parseHoldingsCsv("")).toMatchObject({ noHeader: true, holdings: [] });
   });
   it("コードの列が別のCSV(見出しが1つの表)", () => {
-    const q = parseSbi("銘柄コード,銘柄名,保有株数,取得単価,現在値,評価額\n8593,三菱HCキャピタル,500,900,1100,550000\n");
+    const q = parseHoldingsCsv("銘柄コード,銘柄名,保有株数,取得単価,現在値,評価額\n8593,三菱HCキャピタル,500,900,1100,550000\n");
     expect(q.holdings).toEqual([{ section: "jp", code: "8593", name: "三菱HCキャピタル", qty: 500, cost: 900, price: 1100, value: 550000 }]);
+  });
+});
+
+describe("楽天証券の保有商品のCSV(種別の列で、区分を分ける)", () => {
+  const csv = [
+    '"保有商品詳細 (すべて)"',
+    '',
+    '"種別","銘柄コード・ティッカー","銘柄","口座","保有数量","［単位］","平均取得価額","［単位］","現在値","［単位］","現在値(更新日)","前日比","前日比(％)","時価評価額[円]","時価評価額[外貨]","評価損益[円]","評価損益[％]"',
+    '"国内株式","8593","三菱HCキャピタル","特定","200","株","1,000","円","1,100","円","12/12","+10","+0.9","220,000","-","20,000","10.0"',
+    '"国内株式","8593","三菱HCキャピタル","NISA(成長)","100","株","900","円","1,100","円","12/12","+10","+0.9","110,000","-","20,000","22.2"',
+    '"米国株式","VYM","バンガード・米国高配当株式ETF","特定","10","株","110.50","USD","125.30","USD","12/12","+0.5","+0.4","196,000","1,253.00","23,000","13.4"',
+    '"投資信託","-","eMAXIS Slim 米国株式(S&P500)","つみたて","123,456","口","18,000","円","24,000","円","12/12","+50","+0.2","296,294","-","74,074","33.3"',
+    '"合計","","","","","","","","","","","","","822,294","","",""',
+  ].join("\n");
+  const r = parseHoldingsCsv(csv);
+  it("見出しの行を見つけ、種別の列で、日本株・米国・投資信託に分ける", () => {
+    expect(r.noHeader).toBe(false);
+    expect(r.holdings.map((h) => h.section)).toEqual(["jp", "jp", "us", "fund"]);
+  });
+  it("「銘柄コード・ティッカー」の列から、コードを読み、銘柄名は「銘柄」の列から読む", () => {
+    expect(r.holdings[0]).toMatchObject({ code: "8593", name: "三菱HCキャピタル", qty: 200 });
+    expect(r.holdings[2]).toMatchObject({ code: "VYM", name: "バンガード・米国高配当株式ETF" });
+    expect(r.holdings[3].code).toBeNull();
+  });
+  it("平均取得価額は、1株あたりの取得単価。現在値・時価評価額[円]も読む。「前日比」「損益」の列は読まない", () => {
+    expect(r.holdings[0]).toMatchObject({ cost: 1000, price: 1100, value: 220000 });
+    expect(r.holdings[2]).toMatchObject({ cost: 110.5, price: 125.3, value: 196000 });   // 評価額は、円のほう
+  });
+  it("合計の行は、読まない。同じ銘柄の別口座(特定・NISA)は、別の行として残す", () => {
+    expect(r.holdings).toHaveLength(4);
+    expect(r.skipped).toEqual([]);
+  });
+  it("findColumns: 「銘柄・コード」のようにまとまった列は、名前の列として扱う(コードだけの列とは、区別する)", () => {
+    expect(findColumns(["銘柄・コード", "保有数量"])).toMatchObject({ code: -1, name: 0, qty: 1 });
+    expect(findColumns(["種別", "銘柄コード・ティッカー", "銘柄", "保有数量"])).toMatchObject({ kind: 0, code: 1, name: 2, qty: 3 });
   });
 });

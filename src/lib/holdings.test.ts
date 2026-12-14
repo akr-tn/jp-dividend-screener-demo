@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Etf, EtfDataset, Stock } from "../types";
-import type { RawHolding } from "./sbi";
+import type { RawHolding } from "./holdingsCsv";
 import { buildPositions, heldCodes, holdingKey, JP_TAX, removeHolding, summarize, US_TAX_EFFECTIVE } from "./holdings";
 
 const stock = (code: string, o: Partial<Stock> & { price?: number; ttm?: number; sector?: string } = {}): Stock => ({

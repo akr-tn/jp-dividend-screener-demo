@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import type { RawHolding, Section } from "../lib/sbi";
+import type { RawHolding, Section } from "../lib/holdingsCsv";
 
 export const HOLDINGS_KEY = "my-holdings-v1";
 
