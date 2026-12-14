@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
-import type { EtfDataset, Stock } from "../../types";
+import type { EtfDataset, ReitDataset, Stock } from "../../types";
 import { buildPositions, JP_TAX, type MarketDividend, removeHolding, summarize, US_TAX_EFFECTIVE, type Position } from "../../lib/holdings";
 import { decodeCsv, parseSbi } from "../../lib/sbi";
 import { fmt, jpy } from "../../lib/format";
@@ -13,8 +13,11 @@ interface Props {
   stocks: Stock[];
   etfs: EtfDataset | null;
   etfError: string | null;
+  /** J-REIT(保有のJ-REITの、配当・グループを出すため) */
+  reits: ReitDataset | null;
   onOpen: (code: string) => void;
   onOpenEtf: (symbol: string) => void;
+  onOpenReit: (code: string) => void;
 }
 
 function Kpi({ label, children, sub }: { label: string; children: ReactNode; sub?: string }) {
@@ -23,8 +26,8 @@ function Kpi({ label, children, sub }: { label: string; children: ReactNode; sub
 
 const signed = (v: number | null, f: (x: number) => string) => (v == null ? "-" : (v > 0 ? "+" : "") + f(v));
 
-function Row({ p, total, onOpen, onOpenEtf, onRemove }: { p: Position; total: number; onOpen: (c: string) => void; onOpenEtf: (s: string) => void; onRemove: (p: Position) => void }) {
-  const open = p.stock ? () => onOpen(p.stock!.code) : p.etf ? () => onOpenEtf(p.etf!.symbol) : null;
+function Row({ p, total, onOpen, onOpenEtf, onOpenReit, onRemove }: { p: Position; total: number; onOpen: (c: string) => void; onOpenEtf: (s: string) => void; onOpenReit: (c: string) => void; onRemove: (p: Position) => void }) {
+  const open = p.stock ? () => onOpen(p.stock!.code) : p.etf ? () => onOpenEtf(p.etf!.symbol) : p.reit ? () => onOpenReit(p.reit!.symbol) : null;
   return (
     <tr>
       <td className="hold-name">
@@ -63,7 +66,7 @@ function DividendCard({ title, m, tax, note }: { title: string; m: MarketDividen
 }
 
 /** 自分の保有銘柄(SBI証券の保有証券のCSV)を、ブラウザの中だけで読み、利回り・比率を見せる */
-export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, etfError, onOpen, onOpenEtf }: Props) {
+export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, etfError, reits, onOpen, onOpenEtf, onOpenReit }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [drag, setDrag] = useState(false);
@@ -85,7 +88,7 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
   };
   const onDrop = (e: DragEvent) => { e.preventDefault(); setDrag(false); void read(e.dataTransfer.files[0]); };
 
-  const positions = useMemo(() => (saved ? buildPositions(saved.holdings, stocks, etfs) : []), [saved, stocks, etfs]);
+  const positions = useMemo(() => (saved ? buildPositions(saved.holdings, stocks, etfs, reits) : []), [saved, stocks, etfs, reits]);
   const sum = useMemo(() => summarize(positions), [positions]);
   const usPending = !!saved?.holdings.some((h) => h.section === "us") && !etfs && !etfError;
 
@@ -144,7 +147,7 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
         <Kpi label="評価損益" sub={signed(sum.pnlPct, (x) => `${x.toFixed(1)}%`)}>{signed(sum.pnl, (x) => jpy(Math.abs(x)).replace("¥", (x < 0 ? "-" : "") + "¥"))}</Kpi>
         <Kpi label="現在の利回り" sub={`評価額で見た、配当のある銘柄の利回り`}>{fmt(sum.yieldNow, 2, "%")}</Kpi>
         <Kpi label="取得利回り" sub="買ったときの金額で見た利回り">{fmt(sum.yieldCost, 2, "%")}</Kpi>
-        <Kpi label="年間配当(税引前)" sub={`日本株 ${jpy(sum.byMarket.jp.dividend)}・米国 ${jpy(sum.byMarket.us.dividend)}`}>{jpy(sum.dividend)}</Kpi>
+        <Kpi label="年間配当(税引前)" sub={`日本株・Jリート ${jpy(sum.byMarket.jp.dividend)}・米国 ${jpy(sum.byMarket.us.dividend)}`}>{jpy(sum.dividend)}</Kpi>
         <Kpi label="年間配当(税引後の目安)" sub={`税 日本株 ${(JP_TAX * 100).toFixed(3)}%${positions.some((p) => p.kind === "etf") ? `・米国ETF 約${(US_TAX_EFFECTIVE * 100).toFixed(1)}%` : ""}`}>{jpy(sum.dividendAfterTax)}</Kpi>
       </div>
       {sum.coverage < 0.999 && sum.value > 0 && (
@@ -153,7 +156,7 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
 
       <h3 className="pf-h">配当の内訳(日本株・米国)</h3>
       <div className="two">
-        <DividendCard title="日本株の配当" m={sum.byMarket.jp} tax={`${(JP_TAX * 100).toFixed(3)}%`} note="配当を計算できる日本株が、ありません。" />
+        <DividendCard title="日本株・Jリートの配当" m={sum.byMarket.jp} tax={`${(JP_TAX * 100).toFixed(3)}%`} note="配当を計算できる日本株が、ありません。" />
         <DividendCard title="米国ETFの配当(円に直した額)" m={sum.byMarket.us} tax={`約${(US_TAX_EFFECTIVE * 100).toFixed(1)}%(米国10%+日本)`} note="配当を計算できる米国ETFが、ありません。" />
       </div>
 
@@ -161,7 +164,7 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
       <div className="hold-scroll">
         <table className="hold-table">
           <thead><tr><th>銘柄</th><th className="num">評価額</th><th className="num">比率</th><th className="num" title="年間配当 ÷ 評価額">現在利回り</th><th className="num" title="年間配当 ÷ 取得額">取得利回り</th><th className="num">年間配当(税引前)</th><th>判定</th></tr></thead>
-          <tbody>{positions.map((p) => <Row key={p.key} p={p} total={sum.value} onOpen={onOpen} onOpenEtf={onOpenEtf} onRemove={remove} />)}</tbody>
+          <tbody>{positions.map((p) => <Row key={p.key} p={p} total={sum.value} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} onRemove={remove} />)}</tbody>
         </table>
       </div>
 

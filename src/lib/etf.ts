@@ -2,7 +2,7 @@ import type { Etf, EtfDataset, EtfFx, EtfVix } from "../types";
 import { bigJpy, bigUsd, jpy, usd } from "./format";
 
 export type EtfSortKey =
-  | "symbol" | "name" | "price" | "yield" | "buyYield" | "expense" | "cagr" | "inc" | "nocut" | "ret1" | "ret3" | "aum";
+  | "symbol" | "name" | "price" | "yield" | "buyYield" | "expense" | "cagr" | "inc" | "nocut" | "ret1" | "ret3" | "aum" | "mcap" | "pbr";
 export type EtfSortDir = 1 | -1;
 
 export interface EtfFilters {
@@ -41,6 +41,7 @@ export function makeMoney(ds: Pick<EtfDataset, "fx"> | null, ccy: Ccy): Money {
 }
 
 export const ETF_PREFS_KEY = "etf-prefs-v1";
+export const REIT_PREFS_KEY = "reit-prefs-v1";   // J-REITの一覧の絞り込み・並び順(ETFと同じ形で、別に保存する)
 export const defaultEtfPrefs: EtfPrefs = { query: "", group: "", minYield: 0, onlyZone: false, sortKey: "yield", sortDir: -1, ccy: "usd" };
 
 type Value = number | string | null;
@@ -57,11 +58,13 @@ const accessors: Record<EtfSortKey, (e: Etf, ccy: Ccy) => Value> = {
   ret1: (e, c) => (c === "jpy" && e.jpy ? e.jpy.ret_1y : e.metrics.ret_1y),
   ret3: (e, c) => (c === "jpy" && e.jpy ? e.jpy.ret_3y : e.metrics.ret_3y),
   aum: (e) => e.metrics.aum,
+  mcap: (e) => e.metrics.market_cap ?? null,
+  pbr: (e) => e.metrics.pbr ?? null,
 };
 const isEtfSortKey = (k: unknown): k is EtfSortKey => typeof k === "string" && k in accessors;
 
-/** 初めて押したときの並び順。コード・名称・経費率(低いほど良い)は昇順、それ以外は大きい順 */
-export const defaultEtfDir = (k: EtfSortKey): EtfSortDir => (k === "symbol" || k === "name" || k === "expense" ? 1 : -1);
+/** 初めて押したときの並び順。コード・名称・経費率・PBR(低いほど良い)は昇順、それ以外は大きい順 */
+export const defaultEtfDir = (k: EtfSortKey): EtfSortDir => (k === "symbol" || k === "name" || k === "expense" || k === "pbr" ? 1 : -1);
 
 /** 分配金を出さないETF(金の現物など)か。利回り・目安・分配の成長は出せない */
 export const noDividends = (e: Etf): boolean => e.annual_dividends.length === 0 && e.metrics.payments_12m === 0;

@@ -6,7 +6,7 @@ import sys
 import time
 from datetime import date
 
-from . import etf, rawcache, sample, screen
+from . import etf, rawcache, reit, sample, screen
 from .config import RAW_PATH, load_screening, load_tickers, write_dataset
 from .metrics import build
 from .relative import annotate
@@ -129,6 +129,15 @@ def run_etf():
         return False
 
 
+def run_reit():
+    """J-REITのデータを作る(株・ETFとは別のデータ)。失敗しても、株・ETFのデータは出す。キャッシュを保存すべきなら True。"""
+    try:
+        return reit.run(refresh=resolve_mode() == "refresh")
+    except Exception as e:
+        print(f"REIT FAILED (keeping the previous reits.json): {e}")
+        return False
+
+
 def main():
     cfg = load_screening()
     if resolve_mock(cfg):
@@ -136,9 +145,10 @@ def main():
         print("MOCK MODE: skipping JPX/Yahoo fetch; using synthetic sample data")
         sample.main(mock=True)
         etf.main(mock=True)
+        reit.main(mock=True)
         return
     quality = cfg.get("quality")
-    etf_changed = run_etf()   # ETFは数分で終わる。株の取得の前に済ませる(株の取得が途中で止まっても、ETFは出す)
+    etf_changed = run_etf() | run_reit()   # ETF・REITは数分で終わる。株の取得の前に済ませる(株の取得が途中で止まっても、出す)。| は、片方が失敗しても、もう片方を実行するため
     cache = rawcache.load(RAW_PATH) if resolve_mode() == "reuse" else None
     if cache is not None:
         records, missing = reuse_raw(cache, load_tickers())

@@ -29,6 +29,10 @@ describe("normalizePrefs", () => {
     expect(p).toEqual({ ...fallback, filters: { ...defaultFilters } });
   });
 
+  it("J-REITのタブ(view: reit)も、残す", () => {
+    expect(normalizePrefs({ view: "reit" }, fallback, isKey).view).toBe("reit");
+  });
+
   it("米国ETFのタブ(view: etf)も、残す。知らない値は、すべてに戻す", () => {
     expect(normalizePrefs({ view: "etf" }, fallback, isKey).view).toBe("etf");
     expect(normalizePrefs({ view: "watch" }, fallback, isKey).view).toBe("watch");

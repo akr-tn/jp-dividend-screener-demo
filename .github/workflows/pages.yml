@@ -39,6 +39,7 @@ jobs:
           path: |
             cache/raw.json.gz
             cache/etf_raw.json.gz
+            cache/reit_raw.json.gz
           key: raw-data-${{ github.run_id }}
           restore-keys: raw-data-
       - id: fetch   # 失敗時は同梱のサンプルデータのまま。キャッシュがなければ自動で全取得する
@@ -55,6 +56,7 @@ jobs:
           path: |
             cache/raw.json.gz
             cache/etf_raw.json.gz
+            cache/reit_raw.json.gz
           key: raw-data-${{ github.run_id }}
       - run: npm ci
       - run: npm run build   # 型チェック + Vite ビルド(dist/ に出力)
@@ -65,10 +67,11 @@ jobs:
       - name: 実データを main に保存
         if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         run: |
-          # 株(stocks.json)と米国ETF(etfs.json)を、それぞれ実データのときだけコミットする
+          # 株(stocks.json)・米国ETF(etfs.json)・J-REIT(reits.json)を、それぞれ実データのときだけコミットする
           real() { python -c "import json,sys; d=json.load(open('$1')); sys.exit(0 if not d['sample'] and not d.get('mock') else 1)"; }
           real public/data/stocks.json && git add public/data/stocks.json
           real public/data/etfs.json && git add public/data/etfs.json
+          real public/data/reits.json && git add public/data/reits.json
           git diff --cached --quiet && { echo "実データではない、または変更なしなので、コミットしません"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

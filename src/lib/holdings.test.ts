@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Etf, EtfDataset, Stock } from "../types";
+import type { Etf, EtfDataset, ReitDataset, Stock } from "../types";
 import type { RawHolding } from "./sbi";
 import { buildPositions, heldCodes, holdingKey, JP_TAX, removeHolding, summarize, US_TAX_EFFECTIVE } from "./holdings";
 
@@ -12,6 +12,10 @@ const stock = (code: string, o: Partial<Stock> & { price?: number; ttm?: number;
 const etf = (symbol: string, price: number, ttm: number | null): Etf =>
   ({ symbol, name: `${symbol} ファンド`, group: "高配当", metrics: { price, ttm_dividend: ttm } } as unknown as Etf);
 const ds = (etfs: Etf[], rate: number | null = 150): EtfDataset => ({ etfs, fx: rate == null ? null : { rate } } as unknown as EtfDataset);
+
+const reit = (symbol: string, group: string, price: number, ttm: number): Etf =>
+  ({ symbol, name: `${symbol} 投資法人`, group, metrics: { price, ttm_dividend: ttm } } as unknown as Etf);
+const rds = (reits: Etf[]): ReitDataset => ({ reits } as unknown as ReitDataset);
 
 const jp = (code: string, qty: number, cost: number | null, price: number | null, value: number | null, name = `銘柄${code}`): RawHolding =>
   ({ section: "jp", code, name, qty, cost, price, value });
@@ -159,5 +163,32 @@ describe("保有している日本株のコード(heldCodes)", () => {
   it("未読み込み(undefined)や空なら、空", () => {
     expect(heldCodes(undefined).size).toBe(0);
     expect(heldCodes([]).size).toBe(0);
+  });
+});
+
+describe("J-REITの保有(日本株のデータにないコードは、J-REITのデータで結びつける)", () => {
+  const stocks = [stock("7203")];
+  it("評価額はCSVの金額、分配金はデータの直近12か月×口数、税は日本株と同じ", () => {
+    const [p] = buildPositions([jp("8951", 10, 140000, 150000, 1500000, "日本ビルファンド")], stocks, null, rds([reit("8951", "オフィス", 148000, 7000)]));
+    expect(p).toMatchObject({ kind: "reit", name: "8951 投資法人", group: "オフィス", value: 1500000, cost: 140000, costTotal: 1400000, dividend: 70000 });
+    expect(p.dividendAfterTax).toBeCloseTo(70000 * (1 - JP_TAX), 6);
+    expect(p.yieldNow).toBeCloseTo((70000 / 1500000) * 100, 6);
+    expect(p.reit?.symbol).toBe("8951");
+  });
+  it("日本株のデータにあるコードは、日本株として扱う(J-REITのデータより先)", () => {
+    const [p] = buildPositions([jp("7203", 1, null, 3000, 3000)], stocks, null, rds([reit("7203", "オフィス", 1, 1)]));
+    expect(p.kind).toBe("stock");
+  });
+  it("どちらにもないコードや、J-REITのデータが未読み込みのときは、配当を計算しない(従来どおり)", () => {
+    const [a] = buildPositions([jp("9999", 1, null, 100, 100)], stocks, null, rds([]));
+    const [b] = buildPositions([jp("8951", 1, null, 100, 100)], stocks, null, null);
+    expect(a).toMatchObject({ kind: "stock", dividend: null });
+    expect(b).toMatchObject({ kind: "stock", dividend: null });
+  });
+  it("集計: 資産の種類に「Jリート」が出て、配当は、日本株の側に入る", () => {
+    const ps = buildPositions([jp("7203", 100, null, 3000, 300000), jp("8951", 10, null, 150000, 1500000)], stocks, null, rds([reit("8951", "オフィス", 148000, 7000)]));
+    const sum = summarize(ps);
+    expect(sum.byAsset.map((x) => x.label)).toEqual(["Jリート", "日本株"]);
+    expect(sum.byMarket.jp.dividend).toBe(100 * 120 + 70000);
   });
 });

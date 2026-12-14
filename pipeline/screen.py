@@ -1,5 +1,5 @@
 """東証全銘柄から、利回り条件に合う候補を絞り込む(無料: JPX公開一覧 + yfinance一括取得)。"""
-import io, re, time
+import io, re, time, unicodedata
 from urllib.parse import urljoin
 from datetime import date, timedelta
 
@@ -62,6 +62,17 @@ def load_universe(markets):
     sizes = df["規模区分"] if "規模区分" in df.columns else [None] * len(df)
     return [(str(c).strip(), n, s if isinstance(s, str) and s != "-" else None, size_from_jpx(z))
             for c, n, s, z in zip(df["コード"], df["銘柄名"], df["33業種区分"], sizes)]
+
+
+REIT_SEGMENT = "REIT"   # JPXの「市場・商品区分」に、REIT・インフラファンド等の区分は「REIT・ベンチャーファンド・カントリーファンド・インフラファンド」と入っている
+
+
+def load_reit_universe():
+    """JPXの一覧から、J-REIT(REIT・インフラファンド)の [(コード, 銘柄名)]。銘柄名は、全角を半角にそろえる。"""
+    df = pd.read_excel(io.BytesIO(download_list()), dtype=str)
+    seg = df["市場・商品区分"].fillna("")
+    df = df[seg.apply(lambda x: REIT_SEGMENT in x)]
+    return [(str(c).strip(), unicodedata.normalize("NFKC", str(n)).strip()) for c, n in zip(df["コード"], df["銘柄名"])]
 
 
 def universe_meta(universe):
