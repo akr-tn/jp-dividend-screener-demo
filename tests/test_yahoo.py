@@ -91,3 +91,190 @@ def test_calendar_earnings_never_raises():
     assert yahoo.calendar_earnings(CalTicker({})) is None
     assert yahoo.calendar_earnings(CalTicker(None)) is None
     assert yahoo.calendar_earnings(CalTicker({"Earnings Date": ["2027-02-04"]})) is None   # 日付の型でない値は、無視する
+
+
+# ---------- 差分の更新(株価・配当・info だけを足す) ----------
+from datetime import date, timedelta   # noqa: E402
+
+import pytest   # noqa: E402
+
+TODAY = date(2026, 12, 10)
+
+
+def raw_old(days=300, price=1000.0, last=TODAY - timedelta(days=3), full_on="2026-12-07", earnings_date=None):
+    """保存済みの生データ(株価は last の日まで、毎日 price。配当は半年ごと)"""
+    prices = [((last - timedelta(days=i)).isoformat(), price) for i in range(days)][::-1]
+    return {"code": "9999", "name": "保存時の名称", "sector": "保存時の業種", "prices": prices,
+            "dividends": [("2026-03-30", 30.0), ("2025-09-29", 30.0)], "avg_turnover": 1e8,
+            "profile": {"business": "old"}, "fundamentals": {"per": 10.0, "earnings_date": earnings_date, "market_cap": 1e10},
+            "financials": [{"year": 2025}], "balance": [{"b": 1}], "cashflow": [{"c": 1}], "quarterly": [{"q": 1}], "full_on": full_on}
+
+
+def light(prices, divs=(), split=False, info=None, avg=2e8):
+    return {"prices": prices, "dividends": list(divs), "split": split, "avg_turnover": avg, "info": info if info is not None else {"trailingPE": 12.0}}
+
+
+def tail_from(raw, n_overlap=10, new_days=3, price=None, last_close=None):
+    """保存済みの、末尾 n_overlap 日(重なり)と、そのあとの new_days 日からなる差分"""
+    base = raw["prices"][-n_overlap:]
+    out = [(d, c if price is None else price) for d, c in base]
+    d0 = date.fromisoformat(base[-1][0])
+    out += [((d0 + timedelta(days=i + 1)).isoformat(), last_close or raw["prices"][-1][1]) for i in range(new_days)]
+    return out
+
+
+def test_merge_light_appends_new_prices_and_keeps_financials():
+    raw = raw_old()
+    new = yahoo.merge_light(raw, light(tail_from(raw, new_days=3), info={"trailingPE": 12.0, "marketCap": 2e10}), TODAY)
+    assert new["prices"][-1][0] == (date.fromisoformat(raw["prices"][-1][0]) + timedelta(days=3)).isoformat()
+    assert len(new["prices"]) == len(raw["prices"]) + 3                                  # 重なった分は、二重にならない
+    assert [p[0] for p in new["prices"]] == sorted({p[0] for p in new["prices"]})         # 日付の昇順・重複なし
+    assert new["fundamentals"]["per"] == 12.0 and new["fundamentals"]["market_cap"] == 2e10   # info の指標は、新しい値
+    assert new["financials"] == raw["financials"] and new["balance"] == raw["balance"]    # 決算などは、保存済みのまま
+    assert new["cashflow"] == raw["cashflow"] and new["quarterly"] == raw["quarterly"]
+    assert new["full_on"] == "2026-12-07" and new["name"] == "保存時の名称" and new["avg_turnover"] == 2e8
+    assert raw["prices"] != new["prices"] and len(raw["prices"]) == 300                   # 元のデータは変えない
+
+
+def test_merge_light_keeps_the_stored_earnings_date():
+    """決算の予定日は、全部を取るときだけ更新する(差分では、info から作り直さない)"""
+    raw = raw_old(earnings_date="2027-02-05")
+    new = yahoo.merge_light(raw, light(tail_from(raw)), TODAY)
+    assert new["fundamentals"]["earnings_date"] == "2027-02-05"
+
+
+def test_merge_light_replaces_dividends_in_the_window_and_keeps_older_ones():
+    raw = raw_old()
+    raw["dividends"] = [("2024-03-28", 25.0), ("2026-12-02", 999.0)]                      # 12/02 は、差分の窓の中(Yahooの今の値で置き換える)
+    tail = tail_from(raw, n_overlap=10, new_days=3)
+    new = yahoo.merge_light(raw, light(tail, divs=[("2026-12-02", 31.0), ("2026-12-09", 5.0)]), TODAY)
+    assert new["dividends"] == [("2024-03-28", 25.0), ("2026-12-02", 31.0), ("2026-12-09", 5.0)]
+
+
+def test_merge_light_needs_full_on_stock_split():
+    raw = raw_old()
+    with pytest.raises(yahoo.NeedFull, match="分割"):
+        yahoo.merge_light(raw, light(tail_from(raw), split=True), TODAY)
+
+
+def test_merge_light_needs_full_when_past_closes_were_rewritten():
+    """同じ日の終値が合わない=株式分割などで、過去の株価が書き換わった(分割の列に出なくても、検知する)"""
+    raw = raw_old(price=1000.0)
+    with pytest.raises(yahoo.NeedFull, match="合いません"):
+        yahoo.merge_light(raw, light(tail_from(raw, price=500.0)), TODAY)
+    ok = yahoo.merge_light(raw, light(tail_from(raw, price=1003.0)), TODAY)               # 0.3%のずれは、許す(0.5%まで)
+    assert len(ok["prices"]) == 303
+
+
+def test_merge_light_ignores_the_stored_last_day_which_may_be_intraday():
+    """保存済みの、いちばん新しい日は、場中の途中の値のことがあるので、ずれても、全部取り直さない。新しい値で置き換える"""
+    raw = raw_old(price=1000.0)
+    tail = tail_from(raw, n_overlap=10, new_days=0)
+    tail[-1] = (tail[-1][0], 1030.0)                                                      # 最終日だけ、確定値で変わった
+    new = yahoo.merge_light(raw, light(tail), TODAY)
+    assert new["prices"][-1] == (raw["prices"][-1][0], 1030.0) and len(new["prices"]) == 300
+
+
+def test_merge_light_needs_full_when_stored_data_is_too_old():
+    raw = raw_old(last=TODAY - timedelta(days=200))
+    far = [((TODAY - timedelta(days=i)).isoformat(), 1000.0) for i in range(90)][::-1]    # 差分の窓(約4か月)と、重ならない
+    with pytest.raises(yahoo.NeedFull, match="重なる"):
+        yahoo.merge_light(raw, light(far), TODAY)
+
+
+def test_merge_light_trims_to_eleven_years():
+    raw = raw_old(days=10)
+    raw["prices"] = [("2015-01-05", 900.0)] + raw["prices"]
+    raw["dividends"] = [("2015-03-30", 10.0), ("2026-03-30", 30.0)]
+    new = yahoo.merge_light(raw, light(tail_from(raw, n_overlap=5)), TODAY)
+    assert new["prices"][0][0] >= (TODAY - timedelta(days=11 * 365 + 3)).isoformat()      # 11年より古い分は、落とす
+    assert new["dividends"] == [("2026-03-30", 30.0)]
+
+
+def test_merge_light_keeps_old_fundamentals_when_info_is_missing():
+    raw = raw_old()
+    new = yahoo.merge_light(raw, light(tail_from(raw), info={}, avg=None), TODAY)
+    assert new["fundamentals"] == raw["fundamentals"] and new["profile"] == raw["profile"]
+    assert new["avg_turnover"] == raw["avg_turnover"]                                      # 取れなかった項目は、前回のまま
+
+
+def test_needs_full_rules():
+    assert yahoo.needs_full(raw_old(full_on=None), TODAY)                                  # 全部を取った記録がない
+    assert not yahoo.needs_full(raw_old(earnings_date=None), TODAY)                        # 決算日が分からなければ、差分でよい
+    assert not yahoo.needs_full(raw_old(earnings_date="2027-02-05"), TODAY)                # 先の決算日
+    assert not yahoo.needs_full(raw_old(earnings_date="2026-12-10", full_on="2026-12-07"), TODAY)   # 決算発表の当日は、まだ(翌日から)
+    assert yahoo.needs_full(raw_old(earnings_date="2026-12-09", full_on="2026-12-07"), TODAY)        # 発表の翌日以降で、発表の前に取った
+    assert yahoo.needs_full(raw_old(earnings_date="2026-12-09", full_on="2026-12-09"), TODAY)        # 発表の日に取っただけ(決算はまだ載っていないかも)
+    assert not yahoo.needs_full(raw_old(earnings_date="2026-12-08", full_on="2026-12-10"), TODAY)    # 発表の2日後に取り直した=もう、よい
+
+
+class LightTicker:
+    """fetch_light 用。履歴(配当・株式分割の列つき)と info を返す"""
+    split = 0.0
+    info_error = None
+
+    def __init__(self, symbol):
+        idx = pd.bdate_range("2026-08-10", "2026-12-09")
+        self._hist = pd.DataFrame({"Close": 1000.0, "Volume": 10000.0, "Dividends": 0.0, "Stock Splits": 0.0}, index=idx)
+        self._hist.loc[pd.Timestamp("2026-09-29"), "Dividends"] = 30.0
+        self._hist.iloc[-1, self._hist.columns.get_loc("Stock Splits")] = type(self).split
+
+    def history(self, **kw):
+        assert kw["period"] == yahoo.LIGHT_PERIOD and kw["auto_adjust"] is False
+        return self._hist
+
+    @property
+    def info(self):
+        if type(self).info_error:
+            raise type(self).info_error
+        return {"trailingPE": 11.0}
+
+
+def test_fetch_light_reads_prices_dividends_turnover_and_info(monkeypatch):
+    monkeypatch.setattr(yahoo.yf, "Ticker", LightTicker)
+    r = yahoo.fetch_light("9999")
+    assert r["prices"][-1] == ("2026-12-09", 1000.0) and r["dividends"] == [("2026-09-29", 30.0)]
+    assert r["split"] is False and r["avg_turnover"] == 1000.0 * 10000.0 and r["info"] == {"trailingPE": 11.0}
+
+
+def test_fetch_light_flags_a_stock_split(monkeypatch):
+    class Split(LightTicker):
+        split = 2.0
+    monkeypatch.setattr(yahoo.yf, "Ticker", Split)
+    assert yahoo.fetch_light("9999")["split"] is True
+
+
+def test_fetch_light_raises_nodataerror_without_prices(monkeypatch):
+    class Empty(LightTicker):
+        def history(self, **kw):
+            return pd.DataFrame({"Close": [], "Volume": [], "Dividends": [], "Stock Splits": []})
+    monkeypatch.setattr(yahoo.yf, "Ticker", Empty)
+    with pytest.raises(yahoo.NoDataError):
+        yahoo.fetch_light("9999")
+
+
+def test_get_info_retries_once_then_falls_back_to_empty(monkeypatch):
+    monkeypatch.setattr(yahoo.time, "sleep", lambda s: None)
+
+    class T:
+        calls = 0
+
+        @property
+        def info(self):
+            T.calls += 1
+            raise RuntimeError("HTTP Error 404: Quote not found")
+    assert yahoo.get_info(T()) == {} and T.calls == 2                                      # 2回で、あきらめる(銘柄全体を、取り直さない)
+
+
+def test_get_info_lets_rate_limits_through():
+    class T:
+        @property
+        def info(self):
+            raise RuntimeError("429 Too Many Requests")
+    with pytest.raises(RuntimeError, match="429"):
+        yahoo.get_info(T())                                                                # 制限は、全体で待って、取り直す
+
+
+def test_fetch_records_the_full_fetch_date(monkeypatch):
+    monkeypatch.setattr(yahoo.yf, "Ticker", FakeTicker)
+    assert yahoo.fetch("9999", "")["full_on"] == date.today().isoformat()

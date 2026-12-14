@@ -4,9 +4,10 @@
 import os
 import sys
 import time
+from collections import Counter
 from datetime import date
 
-from . import etf, rawcache, reit, sample, screen
+from . import etf, parallel, rawcache, reit, sample, screen, yahoo
 from .config import RAW_PATH, load_screening, load_tickers, write_dataset
 from .metrics import build
 from .relative import annotate
@@ -56,14 +57,18 @@ def resolve_mock(cfg, env=None):
     return bool(cfg.get("use_mock"))
 
 
-def resolve_mode(env=None):
-    """"refresh"=全銘柄を取得し直す、"reuse"=保存済みの生データから計算し直す。環境変数 FETCH_MODE。
+FULL_REFRESH_DAYS = 5   # 差分の更新(update)のとき、前の全取得からこの日数(暦日)たっていたら、全取得にする(平日の定期実行で、ほぼ週1回)
 
-    指定がなければ refresh(手元で実行したときは最新を取る)。更新ジョブは、定期実行と手動の再取得で refresh、
+
+def resolve_mode(env=None):
+    """"refresh"=全銘柄を取得し直す、"update"=差分の更新(保存済みの生データに、株価・配当・info だけを足す)、
+    "reuse"=保存済みの生データから計算し直す。環境変数 FETCH_MODE。
+
+    指定がなければ refresh(手元で実行したときは最新を取る)。更新ジョブは、定期実行で update、手動で選んだとおり、
     それ以外(main への反映)で reuse を指定する。
     """
     raw = (os.environ.get("FETCH_MODE", "") if env is None else env).strip().lower()
-    return "reuse" if raw == "reuse" else "refresh"
+    return raw if raw in ("reuse", "update") else "refresh"
 
 
 def fetch_raw(tk):
@@ -71,17 +76,49 @@ def fetch_raw(tk):
 
 
 def refresh_raw(tickers):
-    """全候補を取得する(ネットワーク)。(records, failed) を返す。"""
+    """全候補を取得する(ネットワーク。少し並列)。(records, failed) を返す。"""
+    def one(tk):
+        print("fetch", tk["code"])
+        return {"tk": tk, "raw": fetch_raw(tk)}
     records, failed = [], []
-    for tk in tickers:
-        try:
-            print("fetch", tk["code"])
-            records.append({"tk": tk, "raw": fetch_raw(tk)})
-        except Exception as e:
-            print("  FAILED", e)
+    for tk, (ok, v) in zip(tickers, parallel.map_ordered(one, tickers)):
+        if ok:
+            records.append(v)
+        else:
+            print("  FAILED", v)
             failed.append(tk["code"])
-        time.sleep(1.5)
     return records, failed
+
+
+def update_one(rec, today):
+    """1銘柄の差分の更新。(結果の記録, 種類)を返す。種類: light(差分)・full(全部取り直し)。上場廃止などで株価が取れなければ NoDataError。"""
+    tk, raw = rec["tk"], rec["raw"]
+    if yahoo.needs_full(raw, today):
+        return {"tk": tk, "raw": fetch_raw(tk)}, "full"
+    try:
+        return {"tk": tk, "raw": yahoo.light_update(raw, today)}, "light"
+    except yahoo.NeedFull as e:
+        print(f"  {tk['code']}: 全部取り直します({e})")
+        return {"tk": tk, "raw": fetch_raw(tk)}, "full"
+
+
+def update_raw(records, today):
+    """保存済みの記録に、差分の更新をかける(少し並列)。(新しい記録, 種類ごとの件数, 株価が取れず外す銘柄, 取れずに前回のままにした銘柄)を返す。
+    取れずに前回のままにした銘柄は、次の更新で、また試す。株価が取れない(上場廃止など)銘柄は、一覧から外し、失敗に加える。"""
+    out, counts, gone, stale = [], Counter(), [], []
+    for rec, (ok, v) in zip(records, parallel.map_ordered(lambda r: update_one(r, today), records)):
+        code = rec["tk"]["code"]
+        if ok:
+            out.append(v[0])
+            counts[v[1]] += 1
+        elif isinstance(v, yahoo.NoDataError):
+            print(f"  GONE {code}: {v}")
+            gone.append(code)
+        else:
+            print(f"  STALE {code} (kept the previous data): {v}")
+            out.append(rec)
+            stale.append(code)
+    return out, counts, gone, stale
 
 
 def reuse_raw(cache, watch):
@@ -130,7 +167,7 @@ def set_output(**kv):
 def run_etf():
     """米国ETFのデータを作る(株とは別のデータ)。失敗しても、株のデータは出す。キャッシュを保存すべきなら True。"""
     try:
-        return etf.run(refresh=resolve_mode() == "refresh")
+        return etf.run(refresh=resolve_mode() != "reuse")   # ETF・J-REITは少ないので、差分の更新のときも、全部取る
     except Exception as e:
         print(f"ETF FAILED (keeping the previous etfs.json): {e}")
         return False
@@ -139,7 +176,7 @@ def run_etf():
 def run_reit():
     """J-REITのデータを作る(株・ETFとは別のデータ)。失敗しても、株・ETFのデータは出す。キャッシュを保存すべきなら True。"""
     try:
-        return reit.run(refresh=resolve_mode() == "refresh")
+        return reit.run(refresh=resolve_mode() != "reuse")
     except Exception as e:
         print(f"REIT FAILED (keeping the previous reits.json): {e}")
         return False
@@ -155,36 +192,49 @@ def main():
         reit.main(mock=True)
         return
     quality = cfg.get("quality")
+    mode, t0, today = resolve_mode(), time.monotonic(), date.today()
     etf_changed = run_etf() | run_reit()   # ETF・REITは数分で終わる。株の取得の前に済ませる(株の取得が途中で止まっても、出す)。| は、片方が失敗しても、もう片方を実行するため
-    cache = rawcache.load(RAW_PATH) if resolve_mode() == "reuse" else None
+    print(f"ETF/REIT done in {(time.monotonic() - t0) / 60:.1f} min")
+    cache = rawcache.load(RAW_PATH) if mode in ("reuse", "update") else None
+    if cache is not None and mode == "update" and (today - cache["full_on"]).days >= FULL_REFRESH_DAYS:
+        print(f"FULL REFRESH due: the last full fetch was {cache['full_on']}")   # 週1回ほどは、全銘柄を取り直す(決算・自動選定の入れ替え)
+        cache, mode = None, "refresh"
     if cache is not None:
         records, missing = reuse_raw(cache, load_tickers())
-        failed, fetched_on, changed = list(dict.fromkeys(cache["failed"])), cache["fetched_on"], False
+        failed, fetched_on, changed, full_on = list(dict.fromkeys(cache["failed"])), cache["fetched_on"], False, cache["full_on"]
         # 前回の取得で失敗した銘柄(上場廃止など)は、再計算のたびには取り直さない。取り直すのは、定期取得(全取得)のとき
         missing = [t for t in missing if t["code"] not in failed]
-        print(f"REUSE: {len(records)} stocks from raw cache of {fetched_on}"
-              + (f", fetching {len(missing)} newly added" if missing else ""))
+        if mode == "update":
+            fetched_on, t1 = today, time.monotonic()
+            records, counts, gone, stale = update_raw(records, fetched_on)
+            failed, changed = list(dict.fromkeys(failed + gone)), True
+            print(f"UPDATE: {counts['light']} light, {counts['full']} full, {len(gone)} gone, {len(stale)} kept as before "
+                  f"(from raw cache of {cache['fetched_on']}, full fetch {full_on}) in {(time.monotonic() - t1) / 60:.1f} min")
+        else:
+            print(f"REUSE: {len(records)} stocks from raw cache of {fetched_on}" + (f", fetching {len(missing)} newly added" if missing else ""))
         if missing:
             added, new_failed = refresh_raw(missing)
             records += added
             failed = list(dict.fromkeys(failed + new_failed))
-            changed = bool(added)
+            changed = changed or bool(added)
     else:
-        if resolve_mode() == "reuse":
+        if mode in ("reuse", "update"):
             print("RAW CACHE MISS: falling back to full fetch")
+        t1 = time.monotonic()
         records, failed = refresh_raw(candidates())
-        fetched_on, changed = date.today(), True
+        fetched_on, changed, full_on = today, True, today
+        print(f"FULL FETCH: {len(records)} stocks in {(time.monotonic() - t1) / 60:.1f} min")
     if not records:
         set_output(save_cache=etf_changed)
         sys.exit("no data fetched; keeping previous file")
     if changed:
-        rawcache.save(RAW_PATH, records, failed, fetched_on)
+        rawcache.save(RAW_PATH, records, failed, fetched_on, full_on)
     # 計算は取得日を基準にする(保存済みの生データを後日使っても、株価の日付と窓がずれないように)
     stocks = [build(with_current_meta(r), fetched_on, quality=quality) for r in records]
     annotate(stocks)  # 業種内の相対評価(全銘柄が揃ってから)
     write_dataset(stocks, fetched_on, sample=False, failed=failed, quality=quality)
     set_output(save_cache=changed or etf_changed)
-    print(f"ok {len(stocks)} stocks, failed {failed}")
+    print(f"ok {len(stocks)} stocks, failed {failed} (total {(time.monotonic() - t0) / 60:.1f} min)")
 
 
 if __name__ == "__main__":

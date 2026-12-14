@@ -13,7 +13,7 @@ import sys
 import time
 from datetime import date, timedelta
 
-from . import config, rawcache
+from . import config, parallel, rawcache
 from .metrics import (PRICE_CHART_YEARS, YIELD_YEARS, annual_dividends, buy_line, deviation_score, drawdown_from_high,
                       price_on, price_position, streaks, ttm_at, volatility, weekly, yield_history, _d)
 
@@ -215,13 +215,7 @@ def ret_parts(prices, adj, fx, today, years):
 
 
 def fetch_retry(symbol, meta, tries=3):
-    for n in range(tries):
-        try:
-            return fetch(symbol, meta)
-        except Exception as e:
-            print(f"  retry {symbol} ({n + 1}/{tries}): {e}")
-            time.sleep(5 * (n + 1))
-    raise RuntimeError(f"{symbol}: gave up")
+    return parallel.with_retry(lambda: fetch(symbol, meta), symbol, tries)
 
 
 # ---------- 計算 ----------
@@ -365,15 +359,16 @@ def build(raw, today=None, fx=None):
 # ---------- 取得と出力 ----------
 
 def refresh_raw(etfs):
+    def one(e):
+        print("fetch", e["symbol"])
+        return {"tk": {"code": e["symbol"], **e}, "raw": fetch_retry(e["symbol"], e)}
     records, failed = [], []
-    for e in etfs:
-        try:
-            print("fetch", e["symbol"])
-            records.append({"tk": {"code": e["symbol"], **e}, "raw": fetch_retry(e["symbol"], e)})
-        except Exception as ex:
-            print("  FAILED", ex)
+    for e, (ok, v) in zip(etfs, parallel.map_ordered(one, etfs, "ETFs")):
+        if ok:
+            records.append(v)
+        else:
+            print("  FAILED", v)
             failed.append(e["symbol"])
-        time.sleep(1.5)
     return records, failed
 
 

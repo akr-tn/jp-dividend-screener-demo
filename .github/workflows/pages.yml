@@ -1,8 +1,8 @@
 name: update-and-deploy
 on:
-  schedule:   # GitHub の cron は UTC。平日(日本時間でも同じ曜日)の 09:05 JST(寄り付き直後)と 17:30 JST(引け後)。混み合うと、数分〜数十分、遅れることがある
+  schedule:   # GitHub の cron は UTC。平日(日本時間でも同じ曜日)の 09:05 JST(寄り付き直後)と 16:00 JST(引け後)。混み合うと、数分〜数十分、遅れることがある
     - cron: "5 0 * * 1-5"    # 09:05 JST
-    - cron: "30 8 * * 1-5"   # 17:30 JST
+    - cron: "0 7 * * 1-5"    # 16:00 JST
   workflow_dispatch:
     inputs:
       mock:
@@ -10,18 +10,19 @@ on:
         type: choice
         options: [config, "true", "false"]
         default: config
-      refresh:
-        description: "最新のデータを取得し直す(30分以上)。オフ=保存済みの生データから計算し直して公開するだけ(1〜2分)"
-        type: boolean
-        default: true
+      mode:
+        description: "データの取り方。refresh=全銘柄を取り直す(約20分) / update=株価・配当だけ差分で更新(数分。決算後の銘柄と、5日以上、全取得していないときは、全取得) / reuse=保存済みの生データから計算し直して公開するだけ(1〜2分)"
+        type: choice
+        options: [refresh, update, reuse]
+        default: refresh
   push: {branches: [main]}
 permissions: {contents: read, pages: write, id-token: write}
-# 取得に30分以上かかるため、実行中のものは取り消さずに最後まで走らせる(後から来た実行は待ち行列に入り、最新の1つだけが残る)
+# 取得に時間がかかるため(全取得は約20分)、実行中のものは取り消さずに最後まで走らせる(後から来た実行は待ち行列に入り、最新の1つだけが残る)
 concurrency: {group: pages, cancel-in-progress: false}
 jobs:
   ci:   # テスト・型チェック・ビルドが通らなければデプロイしない
     uses: ./.github/workflows/ci.yml
-  build:   # 取得(定期実行・手動の再取得のみ。30分以上)または保存済みの生データから再計算(1〜2分) → ビルド → アップロード
+  build:   # 取得(定期実行・手動の再取得のみ。差分は数分、全取得は約20分)または保存済みの生データから再計算(1〜2分) → ビルド → アップロード
     needs: ci
     runs-on: ubuntu-latest
     permissions: {contents: write}   # 取得した実データを main にコミットするため(下の最後の手順)
@@ -47,8 +48,9 @@ jobs:
         continue-on-error: true
         env:
           USE_MOCK: "${{ inputs.mock }}"
-          # 定期実行と、手動の「再取得」だけ最新を取る。main への反映は、保存済みの生データから計算し直すだけ
-          FETCH_MODE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh)) && 'refresh' || 'reuse' }}
+          # 定期実行は「差分の更新(update)」。全取得になるのは、前の全取得から5日以上たったときと、決算発表のあとの銘柄だけ。
+          # 手動実行は、mode で選ぶ。main への反映(push)は、保存済みの生データから計算し直すだけ(reuse)
+          FETCH_MODE: ${{ github.event_name == 'schedule' && 'update' || (github.event_name == 'workflow_dispatch' && inputs.mode || 'reuse') }}
       # 取得したときだけ保存する(以降の main への反映で使い回す)。ビルドの失敗に巻き込まれないよう、ビルドの前に保存
       - if: steps.fetch.outputs.save_cache == 'true'
         uses: actions/cache/save@v6
