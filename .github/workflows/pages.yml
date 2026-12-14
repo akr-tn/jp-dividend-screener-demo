@@ -11,18 +11,18 @@ on:
         options: [config, "true", "false"]
         default: config
       mode:
-        description: "データの取り方。refresh=全銘柄を取り直す(約20分) / update=株価・配当だけ差分で更新(数分。決算後の銘柄と、5日以上、全取得していないときは、全取得) / reuse=保存済みの生データから計算し直して公開するだけ(1〜2分)"
+        description: "データの取り方。refresh=全銘柄を取り直す(約24分) / update=株価・配当だけ差分で更新(6〜8分。決算後の銘柄と、5日以上、全取得していないときは、全取得) / reuse=保存済みの生データから計算し直して公開するだけ(1〜2分)"
         type: choice
         options: [refresh, update, reuse]
         default: refresh
   push: {branches: [main]}
 permissions: {contents: read, pages: write, id-token: write}
-# 取得に時間がかかるため(全取得は約20分)、実行中のものは取り消さずに最後まで走らせる(後から来た実行は待ち行列に入り、最新の1つだけが残る)
+# 取得に時間がかかるため(全取得は約24分)、実行中のものは取り消さずに最後まで走らせる(後から来た実行は待ち行列に入り、最新の1つだけが残る)
 concurrency: {group: pages, cancel-in-progress: false}
 jobs:
   ci:   # テスト・型チェック・ビルドが通らなければデプロイしない
     uses: ./.github/workflows/ci.yml
-  build:   # 取得(定期実行・手動の再取得のみ。差分は数分、全取得は約20分)または保存済みの生データから再計算(1〜2分) → ビルド → アップロード
+  build:   # 取得(定期実行・手動の再取得のみ。差分は6〜8分、全取得は約24分)または保存済みの生データから再計算(1〜2分) → ビルド → アップロード
     needs: ci
     runs-on: ubuntu-latest
     permissions: {contents: write}   # 取得した実データを main にコミットするため(下の最後の手順)

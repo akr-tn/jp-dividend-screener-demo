@@ -26,8 +26,8 @@ def test_workers_and_delay_read_the_environment(monkeypatch):
     assert parallel.workers() == parallel.DEFAULT_WORKERS and parallel.delay() == parallel.DEFAULT_DELAY   # 読めなければ、既定
 
 
-def test_default_delay_is_one_second():
-    assert parallel.DEFAULT_DELAY == 1.0
+def test_defaults_are_four_workers_and_four_seconds():
+    assert parallel.DEFAULT_WORKERS == 4 and parallel.DEFAULT_DELAY == 4.0
 
 
 @pytest.mark.parametrize("workers", ["1", "4"])
@@ -70,6 +70,26 @@ def test_map_ordered_waits_the_delay_after_each_item(monkeypatch):
     monkeypatch.setattr(parallel.time, "sleep", lambda s: sleeps.append(s))
     parallel.map_ordered(lambda x: x, [1, 2, 3])
     assert sleeps == [1.0, 1.0, 1.0]
+
+
+def test_map_ordered_scales_the_delay_per_result(monkeypatch):
+    """リクエストの少ない処理は、短く待つ。倍率には、成功か・値(失敗なら例外)が渡る"""
+    monkeypatch.setenv("FETCH_WORKERS", "1")
+    monkeypatch.setenv("FETCH_DELAY", "4.0")
+    sleeps = []
+    monkeypatch.setattr(parallel.time, "sleep", lambda s: sleeps.append(s))
+
+    def f(x):
+        if x == 3:
+            raise RuntimeError("boom")
+        return x
+    seen = []
+    def scale(ok, v):
+        seen.append((ok, v if ok else str(v)))
+        return 0.25 if ok and v == 1 else 1.0
+    parallel.map_ordered(f, [1, 2, 3], delay_scale=scale)
+    assert sleeps == [1.0, 4.0, 4.0]                                  # 1つ目だけ短い(4.0×0.25)。2つ目(別の値)・失敗は、そのまま
+    assert seen == [(True, 1), (True, 2), (False, "boom")]
 
 
 def test_with_retry_retries_then_gives_up(monkeypatch):

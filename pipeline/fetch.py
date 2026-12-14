@@ -102,11 +102,15 @@ def update_one(rec, today):
         return {"tk": tk, "raw": fetch_raw(tk)}, "full"
 
 
+LIGHT_DELAY_SCALE = 0.25   # 差分の更新は、1銘柄のリクエストが約2回(全取得は約8回)。待ちを4分の1にして、毎秒のリクエストの数を、全取得と同じにする
+
+
 def update_raw(records, today):
     """保存済みの記録に、差分の更新をかける(少し並列)。(新しい記録, 種類ごとの件数, 株価が取れず外す銘柄, 取れずに前回のままにした銘柄)を返す。
     取れずに前回のままにした銘柄は、次の更新で、また試す。株価が取れない(上場廃止など)銘柄は、一覧から外し、失敗に加える。"""
     out, counts, gone, stale = [], Counter(), [], []
-    for rec, (ok, v) in zip(records, parallel.map_ordered(lambda r: update_one(r, today), records)):
+    light_scale = lambda ok, v: LIGHT_DELAY_SCALE if ok and v[1] == "light" else 1.0   # 差分で済んだ銘柄だけ、短く待つ(全部取り直した銘柄・失敗は、1倍)
+    for rec, (ok, v) in zip(records, parallel.map_ordered(lambda r: update_one(r, today), records, delay_scale=light_scale)):
         code = rec["tk"]["code"]
         if ok:
             out.append(v[0])
