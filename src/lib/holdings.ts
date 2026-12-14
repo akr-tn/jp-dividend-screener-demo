@@ -47,6 +47,12 @@ export interface Position {
 const sum = (xs: (number | null | undefined)[]): number => xs.reduce<number>((a, x) => a + (x ?? 0), 0);
 const allNum = (xs: (number | null)[]): xs is number[] => xs.every((x) => x != null);
 
+/** 同じ銘柄(口座違いも同じ)を、まとめるための、見分け。区分+コード(コードがなければ名前) */
+export const holdingKey = (h: Pick<RawHolding, "section" | "code" | "name">): string => `${h.section}:${h.code ?? h.name}`;
+
+/** 保有から、1つの銘柄(口座違いも、すべて)を取り除く。取り除く銘柄がなければ、そのまま返す */
+export const removeHolding = (raw: RawHolding[], key: string): RawHolding[] => raw.filter((h) => holdingKey(h) !== key);
+
 /** 保有を、データにある銘柄・ETFと結びつけ、同じ銘柄の複数の口座は、1つにまとめる。評価額の大きい順 */
 export function buildPositions(raw: RawHolding[], stocks: Stock[], etfs: EtfDataset | null): Position[] {
   const byCode = new Map(stocks.map((s) => [s.code, s]));
@@ -55,7 +61,7 @@ export function buildPositions(raw: RawHolding[], stocks: Stock[], etfs: EtfData
 
   const groups = new Map<string, RawHolding[]>();
   for (const h of raw) {
-    const k = `${h.section}:${h.code ?? h.name}`;
+    const k = holdingKey(h);
     groups.set(k, [...(groups.get(k) ?? []), h]);
   }
 
