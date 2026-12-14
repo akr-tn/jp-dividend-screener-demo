@@ -1,6 +1,6 @@
 """取得の並列化と、再試行、Yahooの制限(429: Too Many Requests)に当たったときの待ち。
 
-株・ETF・J-REITの取得は、1銘柄ずつ順番に取ると、待ち時間だけで30分近くかかる。そこで、少しだけ並列にする(既定は2並列)。
+株・ETF・J-REITの取得は、1銘柄ずつ順番に取ると、待ち時間だけで30分近くかかる。そこで、少しだけ並列にする(既定は4並列・待ち4秒)。
 Yahooの制限に当たったら、全ワーカーが、そろって、しばらく待つ(THROTTLE)。
 環境変数: FETCH_WORKERS(並列数。1なら、従来どおり順番に)・FETCH_DELAY(1銘柄ごとの待ち。秒)。
 """
@@ -9,8 +9,10 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-DEFAULT_WORKERS = 2     # 4本・3本では、Yahooの制限(429)に当たった(毎秒10回前後)。順番に取っていたとき(毎秒2.5回前後)は、当たらなかった
-DEFAULT_DELAY = 2.0      # 1銘柄を取り終えたあとの待ち(秒)。ワーカーごと
+# 4本・待ち1秒、3本・待ち1秒では、Yahooの制限(429)に当たった(毎秒10回前後)。順番に取っていたとき(毎秒2.5回前後)は、当たらなかった。
+# 4本・待ち4秒は、毎秒5.8回前後の見込み(全取得 約24分)。当たるようなら、待ちを延ばすか、本数を減らす
+DEFAULT_WORKERS = 4
+DEFAULT_DELAY = 4.0      # 1銘柄(全取得: 約8回のリクエスト)を取り終えたあとの待ち(秒)。ワーカーごと
 PROGRESS_EVERY = 100     # 何銘柄ごとに、経過をログに出すか
 
 
@@ -74,9 +76,10 @@ def with_retry(fn, label: str, tries: int = 3, fatal: tuple = ()):
     raise RuntimeError(f"{label}: gave up")
 
 
-def map_ordered(func, items, what: str = "stocks"):
+def map_ordered(func, items, what: str = "stocks", delay_scale=None):
     """items の各要素に func を当てる(並列)。結果は、items と同じ順の [(True, 値) または (False, 例外)]。
-    1つが失敗しても、他は続ける。1銘柄ごとに、delay() 秒待つ(Yahooへの負荷を抑える)。経過は、PROGRESS_EVERY 件ごとにログに出す。"""
+    1つが失敗しても、他は続ける。1銘柄ごとに、delay() 秒待つ(Yahooへの負荷を抑える)。
+    delay_scale(成功か, 値または例外) が、待ちにかける倍率を返す(リクエストの少ない処理は、短く待つ。なければ、1倍)。経過は、PROGRESS_EVERY 件ごとにログに出す。"""
     items = list(items)
     total, done, lock, t0 = len(items), [0], threading.Lock(), time.monotonic()
 
@@ -86,7 +89,7 @@ def map_ordered(func, items, what: str = "stocks"):
             res = (True, func(item))
         except Exception as e:
             res = (False, e)
-        time.sleep(delay())
+        time.sleep(delay() * (delay_scale(*res) if delay_scale else 1.0))
         with lock:
             done[0] += 1
             if done[0] % PROGRESS_EVERY == 0 or done[0] == total:

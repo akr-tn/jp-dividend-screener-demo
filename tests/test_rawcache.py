@@ -416,3 +416,18 @@ def test_etf_and_reit_are_fully_fetched_in_update_mode(monkeypatch):
         monkeypatch.setenv("FETCH_MODE", mode)
         fetch.run_etf(), fetch.run_reit()
         assert seen == {"etf": want, "reit": want}, mode
+
+
+def test_update_waits_a_quarter_of_the_delay_for_light_updates_only(seeded, monkeypatch):
+    """差分の更新は、リクエストが全取得の約4分の1。差分で済んだ銘柄だけ、待ちを短くする(全部取り直した銘柄は、そのまま)"""
+    env, log = seeded
+    fake_light(monkeypatch, [])
+    monkeypatch.setattr(fetch.yahoo, "needs_full", lambda raw, today: raw["code"] == "9433")
+    monkeypatch.setenv("FETCH_WORKERS", "1")
+    monkeypatch.setenv("FETCH_DELAY", "4.0")
+    sleeps = []
+    monkeypatch.setattr(fetch.parallel.time, "sleep", lambda s: sleeps.append(s))
+    set_today(monkeypatch, TODAY + timedelta(days=1))
+    fetch.main()
+    assert sleeps.count(1.0) == 1 and sleeps.count(4.0) >= 1          # 8058(差分) は 4.0×0.25、9433(全部取り直し) は 4.0
+    assert fetch.LIGHT_DELAY_SCALE == 0.25
