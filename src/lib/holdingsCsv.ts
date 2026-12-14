@@ -1,10 +1,11 @@
 /**
- * SBI証券の「保有証券」のCSVを読む。ブラウザの中だけで処理する(サーバーには送らない)。
+ * 証券会社の「保有証券」のCSV(SBI証券・楽天証券)を読む。ブラウザの中だけで処理する(サーバーには送らない)。
  *
- * 画面や口座によって、列の並びや見出しが違うため、決まった位置ではなく、見出しの言葉から列を探す。
- *  - 文字コード: UTF-8、または Shift_JIS(SBIのCSVは、Shift_JIS)
+ * 画面や口座、証券会社によって、列の並びや見出しが違うため、決まった位置ではなく、見出しの言葉から列を探す。
+ *  - 文字コード: UTF-8、または Shift_JIS(どちらの証券会社のCSVも、Shift_JIS)
  *  - 区切り: カンマ(タブでも読める)
- *  - 「株式(現物/特定預り)」「投資信託」「外国株式」のような、1つだけ書かれた行を、区分の見出しとして、前の区分から切り替える
+ *  - 「株式(現物/特定預り)」「投資信託」「外国株式」のような、1つだけ書かれた行を、区分の見出しとして、前の区分から切り替える(SBI証券)
+ *  - 「種別」の列(国内株式・米国株式・投資信託など)があれば、行ごとに、その列で区分を決める(楽天証券)
  *  - 見出しの行は、「銘柄」と「数量」にあたる言葉が両方ある行
  */
 
@@ -25,7 +26,7 @@ export interface RawHolding {
   value: number | null;
 }
 
-export interface ParsedSbi {
+export interface ParsedHoldings {
   holdings: RawHolding[];
   /** 銘柄らしいのに、数量などが読めず、取り込めなかった行(画面に出す) */
   skipped: string[];
@@ -79,8 +80,10 @@ export function toNum(raw: string | undefined): number | null {
 
 const norm = (s: string | undefined) => (s ?? "").normalize("NFKC").replace(/\s+/g, "").trim();
 
-interface Cols { code: number; name: number; qty: number; cost: number; costTotal: boolean; price: number; value: number }
+interface Cols { kind: number; code: number; name: number; qty: number; cost: number; costTotal: boolean; price: number; value: number }
 
+/** 区分の列(行ごとに、国内株式・米国株式・投資信託などが書かれている)。楽天証券は、この列で区分を分ける */
+const KIND = /^(種別|商品種別|商品区分|資産区分|商品|種類)$/;
 const QTY = /保有株数|保有数|保有口数|数量|口数|株数|残高/;
 const NAME = /銘柄|ファンド名|名称|商品名/;
 const CODE = /コード|ティッカー|ticker|シンボル/i;
@@ -97,15 +100,16 @@ export function findColumns(row: string[]): Cols | null {
   if (qty < 0) return null;
   const value = find(VALUE);
   const price = find(PRICE, [value]);
-  let cost = h.findIndex((t, i) => t && /取得単価|平均取得単価/.test(t) && !/損益|率/.test(t) && i !== value);
+  let cost = h.findIndex((t, i) => t && /取得単価|平均取得/.test(t) && !/損益|率/.test(t) && i !== value);
   let costTotal = false;
   if (cost < 0) { cost = find(COST, [value, price]); costTotal = cost >= 0; }   // 「取得価額」だけのときは、合計の金額
-  // コードだけの列(「銘柄コード」「ティッカー」)。「銘柄(コード)」「銘柄/コード」のような、名前とまとまった列は、名前の列として扱う
-  let code = h.findIndex((t) => t && CODE.test(t) && !/[()/・]/.test(t));
+  // コードだけの列(「銘柄コード」「ティッカー」「銘柄コード・ティッカー」)。「銘柄(コード)」「銘柄/コード」「銘柄・コード」のような、名前とまとまった列は、名前の列として扱う
+  let code = h.findIndex((t) => t && CODE.test(t) && !/[()（）/]/.test(t) && !/^銘柄・/.test(t));
   let name = h.findIndex((t, i) => t && NAME.test(t) && i !== code && i !== qty);
   if (name < 0 && code >= 0) { name = code; code = -1; }                         // 名前の列がなければ、コードの列から、名前も読む
   if (name < 0) return null;
-  return { code, name, qty, cost, costTotal, price, value };
+  const kind = h.findIndex((t) => KIND.test(t));
+  return { kind, code, name, qty, cost, costTotal, price, value };
 }
 
 const JP_CODE = /(?<![0-9A-Z])(\d{3}[0-9A-Z])(?![0-9A-Z])/;
@@ -140,9 +144,10 @@ export function splitName(text: string, codeCell: string, section: Section): { c
   return { code: m[1], name: name || t };
 }
 
-export function parseSbi(text: string): ParsedSbi {
+/** SBI証券・楽天証券の、保有証券のCSVを読む */
+export function parseHoldingsCsv(text: string): ParsedHoldings {
   const rows = parseCsv(text);
-  const out: ParsedSbi = { holdings: [], skipped: [], noHeader: true };
+  const out: ParsedHoldings = { holdings: [], skipped: [], noHeader: true };
   let section: Section = "jp", cols: Cols | null = null;
   for (const row of rows) {
     const cells = row.map((c) => c.trim()).filter((c) => c !== "");
@@ -153,13 +158,15 @@ export function parseSbi(text: string): ParsedSbi {
     if (!cols) continue;
     const label = norm(row[cols.name]);
     if (!label || /^(合計|小計|総合計|計)/.test(label) || /合計$/.test(label)) continue;
+    const kindText = cellOf(row, cols.kind);
+    const rowSection = kindText ? sectionOf(kindText, "jp") : section;   // 「種別」の列があれば、行ごとに区分を決める
     const qty = toNum(row[cols.qty]);
-    const { code, name } = splitName(cellOf(row, cols.name), cellOf(row, cols.code), section);
+    const { code, name } = splitName(cellOf(row, cols.name), cellOf(row, cols.code), rowSection);
     if (qty == null || qty <= 0) { out.skipped.push(name); continue; }
     let cost = cols.cost >= 0 ? toNum(row[cols.cost]) : null;
     if (cost != null && cols.costTotal) cost = cost / qty;
     out.holdings.push({
-      section, code, name, qty, cost,
+      section: rowSection, code, name, qty, cost,
       price: cols.price >= 0 ? toNum(row[cols.price]) : null,
       value: cols.value >= 0 ? toNum(row[cols.value]) : null,
     });
