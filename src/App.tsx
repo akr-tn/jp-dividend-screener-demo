@@ -2,18 +2,23 @@ import { useMemo } from "react";
 import { useDataset } from "./hooks/useDataset";
 import { useEtfPrefs } from "./hooks/useEtfPrefs";
 import { useEtfs } from "./hooks/useEtfs";
+import { useReits } from "./hooks/useReits";
 import { useFavorites } from "./hooks/useFavorites";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { useListPrefs } from "./hooks/useListPrefs";
 import { useMyHoldings } from "./hooks/useMyHoldings";
+import { REIT_PREFS_KEY } from "./lib/etf";
 import { latestPriceDate } from "./lib/stocks";
 import { heldCodes } from "./lib/holdings";
 import StockList from "./features/list/StockList";
 import StockDetail from "./features/detail/StockDetail";
 import EtfDetail from "./features/etf/EtfDetail";
+import ReitDetail from "./features/reit/ReitDetail";
 
 /** ETFの詳細は、URLのハッシュを #etf:VYM の形にする(株の詳細は #8058)。株のコードとは、重ならない */
 const ETF_ROUTE = "etf:";
+/** J-REITの詳細は #reit:8951 の形(株の詳細は #8058、ETFは #etf:VYM) */
+const REIT_ROUTE = "reit:";
 
 export default function App() {
   const { data, error } = useDataset();
@@ -23,13 +28,16 @@ export default function App() {
   const held = useMemo(() => heldCodes(holdings?.holdings), [holdings]);
   const [prefs, setPrefs] = useListPrefs();   // 一覧の絞り込み・並び順。詳細から戻っても残す
   const [etfPrefs, setEtfPrefs] = useEtfPrefs();
+  const [reitPrefs, setReitPrefs] = useEtfPrefs(REIT_PREFS_KEY);   // J-REITの一覧の絞り込み・並び順(ETFと同じ形で、別に保存)
   const etfSymbol = code.startsWith(ETF_ROUTE) ? code.slice(ETF_ROUTE.length) : null;   // #etf:VYM はETFの詳細
   const { etfs, etfError } = useEtfs(prefs.view === "etf" || prefs.view === "portfolio" || etfSymbol !== null);   // ETFのタブ・詳細、またはETFのポートフォリオを開くまで、読み込まない
-  const stock = etfSymbol === null ? data?.stocks.find((s) => s.code === code) : undefined;
+  const reitCode = code.startsWith(REIT_ROUTE) ? code.slice(REIT_ROUTE.length) : null;   // #reit:8951 はJ-REITの詳細
+  const { reits, reitError } = useReits(prefs.view === "reit" || prefs.view === "portfolio" || reitCode !== null);   // J-REITのタブ・詳細、または保有(ポートフォリオ)を開くまで、読み込まない
+  const stock = etfSymbol === null && reitCode === null ? data?.stocks.find((s) => s.code === code) : undefined;
   const priceDate = data ? latestPriceDate(data.stocks) : null;
 
   return (
-    <div className={"page " + (stock || etfSymbol !== null ? "detail" : "list")}>
+    <div className={"page " + (stock || etfSymbol !== null || reitCode !== null ? "detail" : "list")}>
       <header>
         <h1>JP Dividend Screener (Demo)</h1>
         <span id="meta">
@@ -47,12 +55,15 @@ export default function App() {
         </div>
       )}
       <main>
-        {etfSymbol !== null
+        {reitCode !== null
+          ? <ReitDetail reits={reits} error={reitError} code={reitCode} onBack={() => go("")} />
+          : etfSymbol !== null
           ? <EtfDetail etfs={etfs} error={etfError} symbol={etfSymbol} ccy={etfPrefs.ccy} onCcy={(c) => setEtfPrefs({ ...etfPrefs, ccy: c })} onBack={() => go("")} />
           : data && (stock
             ? <StockDetail stock={stock} onBack={() => go("")} />
             : <StockList stocks={data.stocks} criteria={data.quality_criteria} priceDate={priceDate} prefs={prefs} onPrefs={setPrefs} favs={favs} onToggleFav={toggleFav} held={held} holdings={holdings} onHoldings={setHoldings} onOpen={go}
-                etfs={etfs} etfError={etfError} etfPrefs={etfPrefs} onEtfPrefs={setEtfPrefs} onOpenEtf={(sym) => go(ETF_ROUTE + sym)} />)}
+                etfs={etfs} etfError={etfError} etfPrefs={etfPrefs} onEtfPrefs={setEtfPrefs} onOpenEtf={(sym) => go(ETF_ROUTE + sym)}
+                reits={reits} reitError={reitError} reitPrefs={reitPrefs} onReitPrefs={setReitPrefs} onOpenReit={(c) => go(REIT_ROUTE + c)} />)}
       </main>
       <footer>
         データは Yahoo Finance(yfinance)由来で、遅延・誤りを含む場合があります。配当方針は手動管理です。総合スコアは機械的な目安で、過去の検証でも、割安度の指標が、その後の値上がりを示したわけではありません。投資助言ではなく、投資は自己責任で。

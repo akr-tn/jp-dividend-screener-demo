@@ -143,3 +143,19 @@ describe("VIXの水準(vixLevel)", () => {
     expect(vixLevel(undefined)).toBeNull();
   });
 });
+
+describe("J-REITの並べ替え(時価総額・PBR)", () => {
+  const a = mk("A", "住宅", { market_cap: 3e11, pbr: 1.5 }), b = mk("B", "物流・産業", { market_cap: 1e11, pbr: 0.9 }), c = mk("C", "住宅", { market_cap: null, pbr: null });
+  it("時価総額は、大きい順。取れていないものは、最後", () => {
+    expect(sortEtfs([c, b, a], "mcap", -1).map((e) => e.symbol)).toEqual(["A", "B", "C"]);
+    expect(sortEtfs([c, b, a], "mcap", 1).map((e) => e.symbol)).toEqual(["B", "A", "C"]);   // 昇順でも、取れていないものは最後
+  });
+  it("PBRは、低い順が初期(低いほど割安)。取れていないものは、最後", () => {
+    expect(defaultEtfDir("pbr")).toBe(1);
+    expect(defaultEtfDir("mcap")).toBe(-1);
+    expect(sortEtfs([c, a, b], "pbr", defaultEtfDir("pbr")).map((e) => e.symbol)).toEqual(["B", "A", "C"]);
+  });
+  it("グループ(住宅など)で絞り込める", () => {
+    expect(filterEtfs([a, b, c], { ...defaultEtfPrefs, group: "住宅" }).map((e) => e.symbol)).toEqual(["A", "C"]);
+  });
+});

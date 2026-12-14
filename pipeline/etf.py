@@ -34,8 +34,13 @@ def _num(v):
         return None
 
 
-def fetch(symbol, meta):
-    """1銘柄分の生データを取得する(ネットワーク)。株価が取れなければ例外。"""
+INFO_KEYS = ("longName", "shortName", "category", "fundFamily", "legalType", "currency", "totalAssets", "navPrice", "yield",
+             "netExpenseRatio", "annualReportExpenseRatio", "beta3Year", "fundInceptionDate", "ytdReturn")
+
+
+def fetch(symbol, meta, info_keys=INFO_KEYS, with_fund=True):
+    """1銘柄分の生データを取得する(ネットワーク)。株価が取れなければ例外。
+    info_keys: Yahooの info から残す項目。with_fund: 組入・業種などの、ファンドの情報(funds_data)も取るか(J-REITは取らない)。"""
     import yfinance as yf
     t = yf.Ticker(symbol)
     hist = t.history(period="11y", auto_adjust=False)
@@ -56,6 +61,8 @@ def fetch(symbol, meta):
         print(f"  info skipped: {e}")
     fund = {"top": [], "sectors": {}, "stock_pct": None, "turnover_ratio": None, "description": None}
     try:
+        if not with_fund:
+            raise StopIteration
         fd = t.funds_data
         try:
             th = fd.top_holdings
@@ -80,12 +87,12 @@ def fetch(symbol, meta):
             fund["turnover_ratio"] = _num(ops.loc["Annual Holdings Turnover"].iloc[0])
         except Exception:
             pass
+    except StopIteration:
+        pass
     except Exception as e:
         print(f"  funds_data skipped: {e}")
-    keys = ("longName", "shortName", "category", "fundFamily", "legalType", "currency", "totalAssets", "navPrice", "yield",
-            "netExpenseRatio", "annualReportExpenseRatio", "beta3Year", "fundInceptionDate", "ytdReturn")
     return {"symbol": symbol, "meta": meta, "prices": prices, "adj": adj, "dividends": divs, "avg_turnover": avg_turnover,
-            "info": {k: info.get(k) for k in keys}, "fund": fund}
+            "info": {k: info.get(k) for k in info_keys}, "fund": fund}
 
 
 FX_CODE = "JPY=X"      # 円/ドルの為替(1ドルが何円か)。Yahooのコード

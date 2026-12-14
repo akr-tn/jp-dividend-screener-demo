@@ -222,6 +222,19 @@ flowchart LR
 - **ETFを足す・外す**: `etfs.json` を編集します。足した分だけを取得し(保存済みの生データを使う実行のとき)、外したものは次の実行で一覧から消えます。株価が取れないETFは、失敗として一覧から外し、ログに記録します。
 - **取得と保存**: 株の取得の前に、数分で終わります。生データは `cache/etf_raw.json.gz`(株の `raw.json.gz` と同じキャッシュに保存。Gitには含めません)。ETFの取得が失敗しても、株のデータは更新します(ETFは、前回のファイルのまま)。実データのときだけ、`public/data/etfs.json` を `main` にコミットします(`stocks.json` と同じ)。モックのときは、ETFも合成サンプルです。
 
+## Jリート
+一覧の「Jリート」タブは、東証に上場する不動産投資信託(J-REIT)と、東証REIT指数連動ETF(1343)を見比べる画面です。**日本株とは別のデータ**(`public/data/reits.json`)で、決算の指標(PER・ROE・配当性向など)ではなく、分配金と利回りの推移で見るので、総合スコアや優良の判定は付けません。
+
+- **銘柄の決め方**: JPXの上場銘柄一覧の「市場・商品区分」が「REIT・ベンチャーファンド・カントリーファンド・インフラファンド」の銘柄(約60)を、全取得のときに、JPXの一覧から取ります。一覧に載らない銘柄(1343のようなETF)は、`reits.json` の `extras` に書きます。1343は、日本株のウォッチ(`tickers.json`)から、こちらに移しました。
+- **グループ**: Yahooの業種(REIT - Office など)から、オフィス / 住宅 / 物流・産業 / 商業・生活 / ホテル・複合 / ヘルスケア / インフラ・その他 に分けます(`pipeline/reit.py` の `INDUSTRY_GROUPS`)。1343は「REIT指数ETF」。グループの説明は `reits.json` の `groups` です。
+- **一覧の列**: コード・名称(グループ・買い時/要確認のバッジ)・株価・利回り(下段に目安)・PBR・時価総額・分配の成長・連続増配・非減配・リターン1年/3年。見出しを押すと並べ替え(PBRは、低い順が初期)。絞り込みは、検索・グループ・最低利回り・買い時/要確認のみ。
+- **計算**: 米国ETFと同じ(`pipeline/etf.py` の `build`)。直近12か月の分配金 ÷ 株価の利回りと、過去10年の月末利回りの推移、目安(上位20%ライン)、分配の成長・連続増配・非減配、トータルリターン。円建てなので、為替の換算はありません。REITだけの項目は、時価総額・PBR・PER(Yahooの値)です。ETF(1343)は、時価総額の代わりに純資産を出します。
+- **買い時・要確認**: ETFと同じ、利回りの位置だけの簡易な判定です。現在の利回りが目安以上で、直近の通年の分配が減っていなければ「買い時」、減っていれば「要確認」。物件や借入の中身は見ていません。
+- **注意**: PBRは、Yahooの帳簿価額ベースで、REITの「NAV倍率」(不動産の時価ベース)とは別です。分配金は、賃料収入のほか、物件の売却益や、増資・借入の状況でも変わります。
+- **取得と保存**: 株・ETFの取得と同じ実行の中で、株の取得の前に済ませます(失敗しても、株・ETFのデータは出ます)。生データは `cache/reit_raw.json.gz`(Actionsのキャッシュ。Gitには含めません)。定期実行・手動の「再取得」のときだけ、JPXの一覧を取り直して全銘柄を取ります。それ以外(再計算)は、保存済みの生データを使い、`extras` に足した分だけを取ります。
+- **詳細**: `#reit:8951` の形で開きます。利回り・分配金・株価の3つのグラフ(利回りの目安線・σの背景・ボリンジャーバンドは、株・ETFと同じ)と、各指標・概要(英語)。
+- **ポートフォリオ**: 保有に、J-REIT・1343があれば、このデータで結びつけます(日本株のデータにあるコードは、日本株が先)。分配金は、直近12か月の分配金×口数で、税は日本株の配当と同じ(20.315%)。資産の種類には「Jリート」と出し、配当の欄は「日本株・Jリート」にまとめます。行を押すと、J-REITの詳細を開きます。
+
 ## 利回りの背景(増配・急落)
 利回りが高く見える理由は、大きく2つあります。①企業が増配して、配当が増えた ②業績の悪化や不祥事などで、株価が大きく下がった。②は、利回りが高くても、減配や業績悪化の途中の可能性があるので、見分けられるようにしています。銘柄名の横に、バッジを出します(マウスを乗せると、理由が出ます)。
 
@@ -298,7 +311,7 @@ flowchart LR
 | 手動実行(`refresh` オフ)、`main` への反映 | 保存済みの生データから計算 → 公開 | 1〜2分 |
 
 - **保存するのは計算前の生データ**(Yahooから取った株価・配当・決算など)です。指標やスコアのロジック、画面を直した場合も、取得し直さずに反映できます。
-- **保存先**は GitHub Actions のキャッシュ(`cache/raw.json.gz`と、米国ETFの `cache/etf_raw.json.gz`。Gitには含めません)です。取得したときだけ保存し、`main` への反映のたびに、直近のものを復元して使います。
+- **保存先**は GitHub Actions のキャッシュ(`cache/raw.json.gz`と、米国ETFの `cache/etf_raw.json.gz`、J-REITの `cache/reit_raw.json.gz`。Gitには含めません)です。取得したときだけ保存し、`main` への反映のたびに、直近のものを復元して使います。
 - **`tickers.json` の編集**(配当方針、銘柄名、景気区分)は、取得し直さずに反映されます。ウォッチ銘柄を足したときは、足した銘柄だけを取得します。外した銘柄は除かれます。自動選定の銘柄は、次の定期取得で入れ替わります。
 - **自動で全取得に戻る場合**: 保存済みのデータがない、7日より古い、生データの形式(`pipeline/rawcache.py` の `RAW_VERSION`)が変わった、のいずれか。キャッシュは、7日間使われないと GitHub に削除されます(平日の定期実行で、毎回使われます)。
 - **株価が取れない銘柄**(上場廃止・コード変更・Yahoo側の欠落)は、失敗として一覧から外し、ログの `failed` に記録します(株価なしの行は出しません)。ウォッチ銘柄は、定期取得のたびに取り直します。
@@ -366,6 +379,7 @@ pipeline/            データ取得・計算(Python)。`python -m pipeline.fetc
   extras.py          採点に使わない参考情報(予想PER・次の権利落ち日・配当の現金支払い・アナリスト目標など)
   relative.py        業種内の相対評価(全銘柄が揃ってから同業中央値と比較)
   etf.py             米国ETFの取得と計算(株とは別のデータ。為替・VIXも。`python -m pipeline.etf`)
+  reit.py            J-REITの取得と計算(株・ETFとは別のデータ。計算はetf.pyを使う。`python -m pipeline.reit`)
   sample.py          ネット不要の合成サンプル(株とETF)
   backtest.py        指標・ルールの検証(過去の時点ごとに指標を計算し、その後のリターンと比べる。Actions の `backtest`)
 src/                 画面(React + TypeScript)
@@ -375,13 +389,15 @@ src/                 画面(React + TypeScript)
   features/list/     一覧(FilterBar / StockTable / StockList / ウォッチのChecklistTable / 列の定義 columns)
   features/detail/   詳細(StockDetail / SignalCard / FinancialsTable / QuarterlyCard)
   features/etf/      米国ETF(EtfList / EtfTable / EtfDetail / 為替のFxCard / VixCard)
+  features/reit/     J-REIT(ReitList / ReitTable / ReitDetail。並べ替え・絞り込みは lib/etf.ts を共用)
   features/portfolio/ 保有銘柄(MyPortfolio / Bars。CSVの読み取りは lib/holdingsCsv.ts、集計は lib/holdings.ts、保存は hooks/useMyHoldings.ts)
   features/glossary/ 指標の説明のタブ(説明の本文は glossaryData.ts。元のデータの項目が実在するか、テストで確かめる)
   components/charts/ SVGグラフ(LineChart / BarChart)
 tests/               Python のテスト
-public/data/         出力データ(stocks.json、米国ETFの etfs.json)
+public/data/         出力データ(stocks.json、米国ETFの etfs.json、J-REITの reits.json)
 tickers.json         ウォッチ銘柄と配当方針(手動管理)
 etfs.json            米国ETFの一覧とグループ(手動管理)
+reits.json           J-REITのグループの説明と、JPXの一覧に載らない銘柄(1343など)(手動管理)
 screening.json       自動選定の条件
 ```
 

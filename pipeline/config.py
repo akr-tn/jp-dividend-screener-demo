@@ -8,6 +8,9 @@ TICKERS_PATH = ROOT / "tickers.json"
 SCREENING_PATH = ROOT / "screening.json"
 ETFS_PATH = ROOT / "etfs.json"                       # 米国ETFの一覧(コード・名前・グループ)
 ETF_DATA_PATH = ROOT / "public" / "data" / "etfs.json"
+REITS_PATH = ROOT / "reits.json"                     # J-REITの設定(グループの説明・JPXの一覧に載らない銘柄)
+REIT_DATA_PATH = ROOT / "public" / "data" / "reits.json"
+REIT_RAW_PATH = ROOT / "cache" / "reit_raw.json.gz"   # J-REITの生データ(Actionsのキャッシュで引き継ぐ)
 ETF_RAW_PATH = ROOT / "cache" / "etf_raw.json.gz"    # 米国ETFの生データ(株とは別に保存。Actionsのキャッシュで引き継ぐ)
 RAW_PATH = ROOT / "cache" / "raw.json.gz"   # 取得した生データ(Gitには含めず、Actionsのキャッシュで引き継ぐ)
 
@@ -55,3 +58,14 @@ def write_etf_dataset(etfs: list[dict], generated, sample: bool, failed: list[st
     out = {"generated": generated.isoformat(), "sample": sample, "mock": mock, "failed": failed,
            "fx": fx, "vix": vix, "groups": groups, "etfs": etfs}
     ETF_DATA_PATH.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+
+
+def load_reits() -> dict:
+    """reits.json: {"groups": [{name, note}], "extras": [{symbol, name, group}]}。J-REITの銘柄そのものは、JPXの一覧から取る。"""
+    return json.loads(REITS_PATH.read_text())
+
+
+def write_reit_dataset(reits: list[dict], generated, sample: bool, failed: list[str], groups: list[dict], mock: bool = False) -> None:
+    """J-REITのデータを public/data/reits.json に出力する。sample/mock の意味は write_dataset と同じ。"""
+    out = {"generated": generated.isoformat(), "sample": sample, "mock": mock, "failed": failed, "groups": groups, "reits": reits}
+    REIT_DATA_PATH.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))

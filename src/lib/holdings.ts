@@ -1,4 +1,4 @@
-import type { Etf, EtfDataset, Size, Stock, Style } from "../types";
+import type { Etf, EtfDataset, ReitDataset, Size, Stock, Style } from "../types";
 import type { RawHolding, Section } from "./holdingsCsv";
 import type { Share } from "./pie";
 import { tierOf, type Tier } from "./wording";
@@ -8,7 +8,7 @@ export const JP_TAX = 0.20315;
 /** 米国ETFの分配金。米国で10%引かれたあと、日本の税がかかるとした、実効の税率の目安 */
 export const US_TAX_EFFECTIVE = 1 - (1 - 0.10) * (1 - JP_TAX);
 
-export type PosKind = "stock" | "etf" | "fund" | "other";
+export type PosKind = "stock" | "reit" | "etf" | "fund" | "other";
 
 export interface Position {
   key: string;
@@ -37,6 +37,8 @@ export interface Position {
   style: Style | null;
   stock?: Stock;
   etf?: Etf;
+  /** J-REIT(日本株のデータになく、J-REITのデータにあるもの) */
+  reit?: Etf;
   tier: Tier | null;
   /** 口座の数(特定・NISAなどで、同じ銘柄を複数持っているとき) */
   accounts: number;
@@ -58,8 +60,9 @@ export const heldCodes = (raw: readonly RawHolding[] | undefined): Set<string> =
 export const removeHolding = (raw: RawHolding[], key: string): RawHolding[] => raw.filter((h) => holdingKey(h) !== key);
 
 /** 保有を、データにある銘柄・ETFと結びつけ、同じ銘柄の複数の口座は、1つにまとめる。評価額の大きい順 */
-export function buildPositions(raw: RawHolding[], stocks: Stock[], etfs: EtfDataset | null): Position[] {
+export function buildPositions(raw: RawHolding[], stocks: Stock[], etfs: EtfDataset | null, reits: ReitDataset | null = null): Position[] {
   const byCode = new Map(stocks.map((s) => [s.code, s]));
+  const byReit = new Map((reits?.reits ?? []).map((r) => [r.symbol, r]));
   const bySymbol = new Map((etfs?.etfs ?? []).map((e) => [e.symbol, e]));
   const fx = etfs?.fx?.rate ?? null;
 
@@ -114,6 +117,14 @@ export function buildPositions(raw: RawHolding[], stocks: Stock[], etfs: EtfData
         pos.value = csvValue ?? (pos.price != null ? qty * pos.price : null);
         pos.dividend = qty * (s.metrics.ttm_dividend || 0);
         pos.dividendAfterTax = pos.dividend * (1 - JP_TAX);
+      } else if (first.code && byReit.has(first.code)) {
+        // J-REIT(と、東証REIT指数連動ETFの1343)。日本株のデータにはなく、J-REITのデータにある。分配金は、日本株の配当と同じ税(20.315%)
+        const r = byReit.get(first.code)!;
+        pos.kind = "reit"; pos.reit = r; pos.name = r.name; pos.group = r.group;
+        pos.price = csvPrice ?? r.metrics.price;
+        pos.value = csvValue ?? (pos.price != null ? qty * pos.price : null);
+        pos.dividend = qty * (r.metrics.ttm_dividend || 0);
+        pos.dividendAfterTax = pos.dividend * (1 - JP_TAX);
       } else {
         pos.kind = first.code ? "stock" : "other";
         pos.price = csvPrice;
@@ -166,7 +177,7 @@ export interface HoldingsSummary {
   byAsset: Share[];
 }
 
-const ASSET: Record<PosKind, string> = { stock: "日本株", etf: "米国ETF", fund: "投資信託", other: "その他" };
+const ASSET: Record<PosKind, string> = { stock: "日本株", reit: "Jリート", etf: "米国ETF", fund: "投資信託", other: "その他" };
 
 function shares(ps: Position[], label: (p: Position) => string | null): Share[] {
   const m = new Map<string, number>();

@@ -277,6 +277,8 @@ export interface EtfMetrics {
   expense_ratio: number | null;
   aum: number | null; nav: number | null; avg_turnover: number | null; beta: number | null;
   stock_pct: number | null; turnover_ratio: number | null;
+  /** J-REITだけ: 時価総額(円。ETFは純資産)・PBR(倍)・PER(倍)。取れなければ null */
+  market_cap?: number | null; pbr?: number | null; per?: number | null;
 }
 export interface EtfHolding { symbol: string; name: string; pct: number | null }
 export interface EtfSector { label: string; pct: number }
@@ -324,6 +326,10 @@ export interface EtfVix {
   chg_1y: number | null;
   /** 週ごとの推移 */
   chart: Point[];
+}
+/** J-REIT(別のデータ。public/data/reits.json)。1本ごとの形は、ETFと同じ(円建てで、為替の換算 jpy はない) */
+export interface ReitDataset {
+  generated: string; sample: boolean; mock: boolean; failed: string[]; groups: EtfGroup[]; reits: Etf[];
 }
 export interface EtfDataset {
   generated: string; sample: boolean; mock: boolean; failed: string[]; fx: EtfFx | null; vix?: EtfVix | null; groups: EtfGroup[]; etfs: Etf[];

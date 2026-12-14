@@ -1,6 +1,6 @@
 import pytest
 
-from pipeline import config, etf, fetch
+from pipeline import config, etf, fetch, reit
 
 
 @pytest.fixture(autouse=True)
@@ -9,6 +9,9 @@ def isolate_etf(tmp_path, monkeypatch):
     ETFの処理そのものを試すテスト(test_etf.py)は、必要なものを、自分で差し替える。"""
     monkeypatch.setattr(config, "ETF_DATA_PATH", tmp_path / "etfs.json")
     monkeypatch.setattr(config, "ETF_RAW_PATH", tmp_path / "etf_raw.json.gz")
+    monkeypatch.setattr(config, "REIT_DATA_PATH", tmp_path / "reits.json")
+    monkeypatch.setattr(config, "REIT_RAW_PATH", tmp_path / "reit_raw.json.gz")
     monkeypatch.setattr(fetch, "run_etf", lambda: False)
+    monkeypatch.setattr(fetch, "run_reit", lambda: False)
     monkeypatch.setattr(etf, "fetch_vix_retry", lambda *a, **k: None)     # VIXも、ネットワークには繋がない(VIXの欄なし)
     monkeypatch.setattr(etf, "fetch_fx_retry", lambda *a, **k: None)      # 為替も、ネットワークには繋がない(円の表示なし)
