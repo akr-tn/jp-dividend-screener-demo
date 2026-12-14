@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type { EtfDataset, Stock } from "../../types";
-import { buildPositions, JP_TAX, summarize, US_TAX_EFFECTIVE, type Position } from "../../lib/holdings";
+import { buildPositions, JP_TAX, removeHolding, summarize, US_TAX_EFFECTIVE, type Position } from "../../lib/holdings";
 import { decodeCsv, parseSbi } from "../../lib/sbi";
 import { fmt, jpy } from "../../lib/format";
 import { useMyHoldings } from "../../hooks/useMyHoldings";
@@ -20,11 +20,13 @@ function Kpi({ label, children, sub }: { label: string; children: ReactNode; sub
 
 const signed = (v: number | null, f: (x: number) => string) => (v == null ? "-" : (v > 0 ? "+" : "") + f(v));
 
-function Row({ p, total, onOpen, onOpenEtf }: { p: Position; total: number; onOpen: (c: string) => void; onOpenEtf: (s: string) => void }) {
+function Row({ p, total, onOpen, onOpenEtf, onRemove }: { p: Position; total: number; onOpen: (c: string) => void; onOpenEtf: (s: string) => void; onRemove: (p: Position) => void }) {
   const open = p.stock ? () => onOpen(p.stock!.code) : p.etf ? () => onOpenEtf(p.etf!.symbol) : null;
   return (
     <tr>
       <td className="hold-name">
+        {/* 削除ボタンは、スマホで、横にスクロールしなくても見えるように、銘柄の欄(いちばん左)に置く */}
+        <button className="hold-x" onClick={() => onRemove(p)} aria-label={`${p.name}を、一覧から削除`} title="この銘柄を、一覧から削除">×</button>
         {open ? <button className="pf-name" onClick={open} title="詳細を開く">{p.name}</button> : <span className="pf-name plain">{p.name}</span>}
         <div className="sub">{p.code ? `${p.code} ・ ` : ""}{p.group}{p.accounts > 1 ? ` ・ ${p.accounts}口座` : ""}</div>
         {p.note && <div className="sub hold-note">{p.note}</div>}
@@ -66,6 +68,13 @@ export default function MyPortfolio({ stocks, etfs, etfError, onOpen, onOpenEtf 
   const positions = useMemo(() => (saved ? buildPositions(saved.holdings, stocks, etfs) : []), [saved, stocks, etfs]);
   const sum = useMemo(() => summarize(positions), [positions]);
   const usPending = !!saved?.holdings.some((h) => h.section === "us") && !etfs && !etfError;
+
+  /** 1つの銘柄を、保存した保有から取り除く(口座違いも、まとめて)。全部なくなれば、最初の画面に戻る。CSVを入れ直せば、元に戻る */
+  const remove = (p: Position) => {
+    if (!saved || !window.confirm(`「${p.name}」を、保有の一覧から削除します。よいですか。\n(同じCSVを入れ直すと、元に戻ります)`)) return;
+    const rest = removeHolding(saved.holdings, p.key);
+    setSaved(rest.length ? { ...saved, holdings: rest } : null);
+  };
 
   const picker = (label: string, cls = "") => (
     <label className={`hold-btn ${cls}`}>
@@ -126,7 +135,7 @@ export default function MyPortfolio({ stocks, etfs, etfError, onOpen, onOpenEtf 
       <div className="hold-scroll">
         <table className="hold-table">
           <thead><tr><th>銘柄</th><th className="num">評価額</th><th className="num">比率</th><th className="num" title="年間配当 ÷ 評価額">現在利回り</th><th className="num" title="年間配当 ÷ 取得額">取得利回り</th><th className="num">年間配当(税引前)</th><th>判定</th></tr></thead>
-          <tbody>{positions.map((p) => <Row key={p.key} p={p} total={sum.value} onOpen={onOpen} onOpenEtf={onOpenEtf} />)}</tbody>
+          <tbody>{positions.map((p) => <Row key={p.key} p={p} total={sum.value} onOpen={onOpen} onOpenEtf={onOpenEtf} onRemove={remove} />)}</tbody>
         </table>
       </div>
 
@@ -143,6 +152,7 @@ export default function MyPortfolio({ stocks, etfs, etfError, onOpen, onOpenEtf 
       </div>
 
       <ul className="sub pf-notes">
+        <li>一覧の「×」で、銘柄を、一覧から削除できます(このブラウザの保存だけが変わります。CSVのファイルは、変わりません)。</li>
         <li>配当は、直近12か月の実績で、将来は保証されません。税引後は概算で、NISAは考えていません。</li>
         <li>米国ETFは、CSVの取得単価を、ドルと見なして、為替(最新)で円に直します。評価額も、アプリのデータの株価と為替で出します。</li>
         <li>機械的な集計で、投資の助言ではありません。投資は、自己責任でお願いします。</li>
