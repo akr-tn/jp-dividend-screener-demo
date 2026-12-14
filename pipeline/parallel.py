@@ -1,6 +1,6 @@
 """取得の並列化と、再試行、Yahooの制限(429: Too Many Requests)に当たったときの待ち。
 
-株・ETF・J-REITの取得は、1銘柄ずつ順番に取ると、待ち時間だけで30分近くかかる。そこで、少しだけ並列にする(既定は4並列)。
+株・ETF・J-REITの取得は、1銘柄ずつ順番に取ると、待ち時間だけで30分近くかかる。そこで、少しだけ並列にする(既定は3並列)。
 Yahooの制限に当たったら、全ワーカーが、そろって、しばらく待つ(THROTTLE)。
 環境変数: FETCH_WORKERS(並列数。1なら、従来どおり順番に)・FETCH_DELAY(1銘柄ごとの待ち。秒)。
 """
@@ -9,7 +9,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-DEFAULT_WORKERS = 4
+DEFAULT_WORKERS = 3
 DEFAULT_DELAY = 1.0      # 1銘柄を取り終えたあとの待ち(秒)。ワーカーごと
 PROGRESS_EVERY = 100     # 何銘柄ごとに、経過をログに出すか
 
