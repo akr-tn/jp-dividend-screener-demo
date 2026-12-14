@@ -70,7 +70,8 @@ export default function MyPortfolio({ stocks, etfs, etfError, onOpen, onOpenEtf 
   const picker = (label: string, cls = "") => (
     <label className={`hold-btn ${cls}`}>
       {label}
-      <input ref={input} type="file" accept=".csv,text/csv,text/plain" hidden onChange={(e) => void read(e.target.files?.[0])} />
+      {/* accept は付けない: CSVの種類(MIME)は、Windowsや Android では「application/vnd.ms-excel」などになり、text/csv だけを許すと、選べなくなるため。中身は、読むときに確かめる */}
+      <input ref={input} type="file" hidden onChange={(e) => void read(e.target.files?.[0])} />
     </label>
   );
 
