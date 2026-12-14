@@ -303,6 +303,20 @@ flowchart LR
 
 注意: 過去の実績による機械的な目安で、将来の増配や配当の維持を保証するものではありません。
 
+## データの読み込み(一覧と詳細を分けている)
+スマホでも軽く開けるよう、株のデータは、2種類のファイルに分けて出します(`pipeline/config.py` の `write_dataset` / `split_detail`)。
+
+| ファイル | 中身 | 読むとき |
+|---|---|---|
+| `public/data/stocks.json`(一覧) | 全銘柄の、指標(`metrics`)・判定の点数(`signal`。根拠の文章を除く)・ウォッチのチェックリストなど。約4.4MB(圧縮で約0.5MB) | 最初に1回 |
+| `public/data/stock/<コード>.json`(詳細) | 1銘柄の、グラフ(株価・利回りの推移・年間配当)・業績(年次・四半期)・事業の概要・参考情報・判定の根拠(`reasons`)。約15KB(圧縮で約5KB) | 詳細を開いたとき(同じ銘柄は、1回だけ) |
+
+- 分ける前は、1つの `stocks.json` が約19MB(圧縮で約3.9MB)でした。詳細の項目は `DETAIL_FIELDS`(`pipeline/config.py`)です。項目を増やしたときは、ここに足せば、詳細のファイルに入ります。
+- 詳細は、開いた瞬間は、見出し・指標・点数を先に出し、グラフなどは「読み込み中…」の場所取りのあとに出します。読み込めなかったときは、「やり直す」ボタンが出ます(`src/hooks/useStockDetail.ts`、`src/lib/stockDetail.ts`)。
+- 一覧の読み込み中も、場所取りの表示を出します(`src/App.tsx` の `Loading`)。
+- **古い形式との互換**: コミット済みの実データが、分ける前の形(一覧の中に詳細の項目が入っている)のときは、そのまま使います(詳細のファイルは読みません)。次の定期実行・手動実行で、新しい形に変わります。
+- `stock/` のファイルは、更新のたびに全部置き直し、一覧から外れた銘柄のファイルは消えます。実データのコミットにも含みます(`.github/workflows/pages.yml`)。
+
 ## 更新の仕組み(取得と公開を分けている)
 全銘柄の取得には時間がかかるため、毎回は全部取らず、**差分の更新**を基本にします。`main` への反映では、保存済みの生データから計算し直して公開します。取得は、少しだけ並列(3本)で行い、1銘柄ごとに1秒待ちます。
 
@@ -395,7 +409,7 @@ pipeline/            データ取得・計算(Python)。`python -m pipeline.fetc
   sample.py          ネット不要の合成サンプル(株とETF)
   backtest.py        指標・ルールの検証(過去の時点ごとに指標を計算し、その後のリターンと比べる。Actions の `backtest`)
 src/                 画面(React + TypeScript)
-  types.ts           stocks.json の型(pipeline の出力と対応)
+  types.ts           stocks.json・stock/<コード>.json の型(pipeline の出力と対応)
   lib/               画面に依存しない純粋関数(整形、絞り込み・並べ替え)
   hooks/             データ読み込み、URLハッシュのルーティング、お気に入り、一覧の表示設定、マウスのドラッグ横スクロール
   features/list/     一覧(FilterBar / StockTable / StockList / ウォッチのChecklistTable / 列の定義 columns)
@@ -406,7 +420,7 @@ src/                 画面(React + TypeScript)
   features/glossary/ 指標の説明のタブ(説明の本文は glossaryData.ts。元のデータの項目が実在するか、テストで確かめる)
   components/charts/ SVGグラフ(LineChart / BarChart)
 tests/               Python のテスト
-public/data/         出力データ(stocks.json、米国ETFの etfs.json、J-REITの reits.json)
+public/data/         出力データ(一覧の stocks.json と、銘柄ごとの詳細 stock/<コード>.json、米国ETFの etfs.json、J-REITの reits.json)
 tickers.json         ウォッチ銘柄と配当方針(手動管理)
 etfs.json            米国ETFの一覧とグループ(手動管理)
 reits.json           J-REITのグループの説明と、JPXの一覧に載らない銘柄(1343など)(手動管理)

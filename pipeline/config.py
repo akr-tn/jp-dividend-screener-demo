@@ -39,12 +39,45 @@ def load_screening() -> dict:
     return json.loads(SCREENING_PATH.read_text())
 
 
+# 詳細の画面だけで使う、重い項目(全体の約75%)。一覧の stocks.json からは外し、銘柄ごとの public/data/stock/<コード>.json に出す。
+# 詳細を開いたときだけ読むので、スマホの最初の読み込みが軽くなる(約19MB → 約4MB。圧縮後は約3.9MB → 約0.5MB)
+DETAIL_FIELDS = ("annual_dividends", "yield_history", "price_history", "financials", "quarters",
+                 "business", "industry_en", "website", "employees", "extras")
+
+
+def detail_dir() -> Path:
+    """詳細データの置き場。一覧(stocks.json)と同じ場所の stock/(テストで DATA_PATH を差し替えると、一緒に動く)"""
+    return DATA_PATH.parent / "stock"
+
+
+def split_detail(stock: dict) -> tuple[dict, dict]:
+    """1銘柄を、一覧用と詳細用に分ける。詳細用 = DETAIL_FIELDS + 判定の根拠(signal.reasons)。元の辞書は変えない"""
+    signal = stock.get("signal") or {}
+    lite = {k: v for k, v in stock.items() if k not in DETAIL_FIELDS}
+    lite["signal"] = {k: v for k, v in signal.items() if k != "reasons"}
+    detail = {k: stock[k] for k in DETAIL_FIELDS if k in stock}
+    detail["reasons"] = signal.get("reasons", [])
+    return lite, detail
+
+
 def write_dataset(stocks: list[dict], generated, sample: bool, failed: list[str], quality: dict | None = None,
                   mock: bool = False) -> None:
-    """quality: 優良銘柄の基準(画面の説明に使う)。mock: 更新ジョブの動作確認用に、合成データを出力したことを示す。"""
+    """quality: 優良銘柄の基準(画面の説明に使う)。mock: 更新ジョブの動作確認用に、合成データを出力したことを示す。
+    一覧(stocks.json)と、銘柄ごとの詳細(stock/<コード>.json)に分けて出す。詳細は、毎回、置き直す(外れた銘柄のファイルは消す)。"""
+    lite, details = [], {}
+    for s in stocks:
+        a, b = split_detail(s)
+        lite.append(a)
+        details[s["code"]] = b
     out = {"generated": generated.isoformat(), "sample": sample, "mock": mock, "failed": failed,
-           "quality_criteria": quality_criteria(quality), "stocks": stocks}
-    DATA_PATH.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+           "quality_criteria": quality_criteria(quality), "stocks": lite}
+    d = detail_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    for old in d.glob("*.json"):
+        old.unlink()
+    for code, body in details.items():
+        (d / f"{code}.json").write_text(json.dumps(body, ensure_ascii=False, separators=(",", ":")))
+    DATA_PATH.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))   # 一覧は最後(詳細が揃ってから、新しい一覧を出す)
 
 
 def load_etfs() -> dict:

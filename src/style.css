@@ -378,3 +378,14 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .pf-name.plain:hover{text-decoration:none}
 .pf-switch{margin:10px 0 12px}
 .pf-switch button:disabled{opacity:.4;cursor:default}
+
+/* 読み込み中の場所取り(一覧のデータ・詳細の重い項目)。動きを減らす設定のときは、点滅させない */
+.loading{padding:8px 0}
+.loading-msg{font-size:14px;color:var(--mut);margin:0 0 12px}
+.skel-list{display:flex;flex-direction:column;gap:8px}
+.skel-row{height:44px;border-radius:8px;background:var(--card);border:1px solid var(--line)}
+.skeleton{display:flex;align-items:center;justify-content:center;min-height:120px;border-radius:8px;border:1px dashed var(--line);background:var(--card);color:var(--mut);font-size:13px;text-align:center;padding:8px}
+.skeleton,.skel-row{animation:skel 1.4s ease-in-out infinite}
+@keyframes skel{0%,100%{opacity:1}50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.skeleton,.skel-row{animation:none}}
+.retry{margin-left:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;padding:3px 10px;font-size:12px;cursor:pointer}
