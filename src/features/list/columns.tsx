@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Stock } from "../../types";
-import { groupScore, inBuyZone, isHighDev, isStalePrice, type SortKey } from "../../lib/stocks";
+import { daysToEarnings, groupScore, inBuyZone, isHighDev, isStalePrice, reachPct, type SortKey } from "../../lib/stocks";
 import { passCount } from "../../lib/watch";
 import { fmt, md, price, yen } from "../../lib/format";
 import { causeBadges, tierOf } from "../../lib/wording";
@@ -109,6 +109,23 @@ const COLUMNS: Record<SortKey, Column> = {
     title: "過去の月末利回りの平均を50とした偏差値(60以上は平均より1標準偏差以上高い)",
     render: (s) => fmt(s.metrics.yield_dev, 0),
   },
+  /** 到達率: 現在の利回りが、目安利回り(過去10年の上位20%ライン)の何%か。100%以上=買い時圏(緑)、90%以上は黄 */
+  reach: {
+    label: "到達率", numeric: true,
+    title: "現在の利回り ÷ 目安利回り(過去10年の月末利回りの上位20%ライン)。100%以上なら、目安の利回りに届いています(緑)。90%以上は、もう少し(黄)",
+    cls: (s) => { const r = reachPct(s); return r == null ? "" : r >= 100 ? "reach-hi" : r >= 90 ? "reach-mid" : ""; },
+    render: (s) => { const r = reachPct(s); return r == null ? "-" : `${Math.round(r)}%`; },
+  },
+  market: { label: "市場", render: (s) => s.market ?? "-" },
+  /** 次の決算発表の予定日。予定は、会社の発表で変わる */
+  earnings: {
+    label: "決算日", numeric: true,
+    title: "次の決算発表の予定日(Yahoo Financeの予定。会社の発表で変わります)。下の行は、あと何日か",
+    render: (s) => {
+      const n = daysToEarnings(s);
+      return n == null ? "-" : <>{md(s.earnings_date)}<div className="sub">{n === 0 ? "今日" : `あと${n}日`}</div></>;
+    },
+  },
   buyYield: { label: "目安利回り", numeric: true, render: (s) => fmt(s.metrics.buy_yield, 2, "%") },
   toBuy: {
     label: "目安株価", numeric: true,
@@ -180,7 +197,7 @@ export const WIDER_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["valueScore", 
  */
 export const VIEW_COLUMNS: Record<Layout, SortKey[]> = {
   simple: ["fav", "code", "stock", "size", "style", "price", "yield", "inc", "nocut", "valueScore", "stability", "growth", "buy"],
-  full: ["fav", "code", "stock", "sector", "size", "style", "price", "yield", "avg", "yieldDev", "inc", "nocut", "valueScore", "stability", "growth", "pass", "buy"],     // PER・PBR・配当性向は詳細画面で見る
+  full: ["fav", "code", "stock", "sector", "market", "size", "style", "price", "yield", "reach", "avg", "yieldDev", "inc", "nocut", "payout", "per", "pbr", "valueScore", "stability", "growth", "pass", "earnings", "buy"],     // 配当性向・PER・PBRは、くわしくだけ(かんたんは、詳細画面で見る
 };
 
 /** 切り替えたときの初期の並び順(どちらのタブも、買い時スコア) */

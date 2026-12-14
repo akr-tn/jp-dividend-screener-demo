@@ -170,6 +170,8 @@ export type Point = [string, number];
 
 export type Size = "大型" | "中型" | "小型";
 export type Style = "ディフェンシブ" | "景気敏感" | "中間";
+/** 東証の市場区分(JPXの一覧から)。ETF・REITなどは対象外 */
+export type Market = "プライム" | "スタンダード" | "グロース";
 
 export interface Stock {
   code: string;
@@ -180,6 +182,10 @@ export interface Stock {
   size_basis: "TOPIX" | "時価総額" | null;
   /** 景気感応。33業種の対応表+個別の上書き */
   style: Style | null;
+  /** 市場区分(プライム・スタンダード・グロース)。JPXの一覧にない銘柄や、古いデータには無い */
+  market?: Market | null;
+  /** 次の決算発表の予定日(YYYY-MM-DD)。取れない銘柄や、古いデータには無い。予定は、会社の発表で変わる */
+  earnings_date?: string | null;
   /** 優良銘柄か(非減配・連続増配が基準以上で、買い時スコアの警告がない)。基準は Dataset.quality_criteria */
   quality: boolean;
   /** tickers.json に載せたウォッチ銘柄か。古いデータには無い */

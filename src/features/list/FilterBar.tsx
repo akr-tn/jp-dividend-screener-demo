@@ -1,9 +1,11 @@
 import { useState } from "react";
 import type { Filters } from "../../lib/stocks";
-import type { Size, Style } from "../../types";
+import type { Market, Size, Style } from "../../types";
 
 const SIZES: Size[] = ["大型", "中型", "小型"];
 const STYLES: Style[] = ["ディフェンシブ", "中間", "景気敏感"];
+const MARKETS: Market[] = ["プライム", "スタンダード", "グロース"];
+const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
 interface Props {
   filters: Filters;
@@ -18,7 +20,7 @@ export default function FilterBar({ filters: f, onChange, qualityCount, heldCoun
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => onChange({ ...f, [k]: v });
   // 狭い画面では、よく使う条件だけを出し、残りは「もっと絞り込む」にたたむ(表を、すぐ見えるようにするため)
   const [open, setOpen] = useState(() => typeof window === "undefined" || !window.matchMedia("(max-width: 700px)").matches);
-  const active = (f.size ? 1 : 0) + (f.style ? 1 : 0) + (f.minNocut > 0 ? 1 : 0) + (f.minCap > 0 ? 1 : 0) + (f.minPass > 0 ? 1 : 0);
+  const active = (f.market ? 1 : 0) + (f.fyMonth > 0 ? 1 : 0) + (f.earnDays > 0 ? 1 : 0) + (f.size ? 1 : 0) + (f.style ? 1 : 0) + (f.minNocut > 0 ? 1 : 0) + (f.minCap > 0 ? 1 : 0) + (f.minPass > 0 ? 1 : 0);
   return (
     <div className="toolbar">
       <input type="search" placeholder="銘柄名・コードで検索" value={f.query} onChange={(e) => set("query", e.target.value)} />
@@ -38,6 +40,18 @@ export default function FilterBar({ filters: f, onChange, qualityCount, heldCoun
         {open ? "▲ 閉じる" : `▼ もっと絞り込む${active > 0 ? `(${active})` : ""}`}
       </button>
       {open && <>
+      <label>市場 <select value={f.market} onChange={(e) => set("market", e.target.value as Filters["market"])}
+        title="東証の市場区分(JPXの一覧から)。一覧にない銘柄(取得の更新前など)は、どれを選んでも出ません">
+        <option value="">すべて</option>{MARKETS.map((v) => <option key={v}>{v}</option>)}
+      </select></label>
+      <label>決算月 <select value={f.fyMonth} onChange={(e) => set("fyMonth", Number(e.target.value))}
+        title="決算期の末の月(3月決算なら「3月」)">
+        <option value={0}>すべて</option>{MONTHS.map((m) => <option key={m} value={m}>{m}月</option>)}
+      </select></label>
+      <label>決算発表 <select value={f.earnDays} onChange={(e) => set("earnDays", Number(e.target.value))}
+        title="次の決算発表の予定日が、この日数以内の銘柄だけ(予定が分かる銘柄のみ。予定は、会社の発表で変わります)">
+        <option value={0}>すべて</option><option value={7}>7日以内</option><option value={14}>14日以内</option><option value={30}>30日以内</option>
+      </select></label>
       <label>規模 <select value={f.size} onChange={(e) => set("size", e.target.value as Filters["size"])}>
         <option value="">すべて</option>{SIZES.map((v) => <option key={v}>{v}</option>)}
       </select></label>

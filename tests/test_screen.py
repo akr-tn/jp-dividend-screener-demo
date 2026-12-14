@@ -164,3 +164,24 @@ def test_stats_from_frame_does_not_compute_a_score_but_proxy_score_still_works()
     divs = [(ts.strftime("%Y-%m-%d"), float(v)) for ts, v in d["Dividends"][d["Dividends"] > 0].items()]
     sc = screen.proxy_score(close, divs, d, TODAY, st_["increase_years"], st_["nocut_years"])
     assert isinstance(sc, int) and 0 <= sc <= 100
+
+
+def test_market_of_reads_the_jpx_segment():
+    assert screen.market_of("プライム（内国株式）") == "プライム"
+    assert screen.market_of("スタンダード（内国株式）") == "スタンダード"
+    assert screen.market_of("グロース（内国株式）") == "グロース"
+    assert screen.market_of("ETF・ETN") is None
+    assert screen.market_of("プライム（外国株式）") is None      # 外国株は、対象外
+    assert screen.market_of(None) is None
+
+
+def test_load_markets_covers_all_domestic_markets_not_only_the_screened_ones(monkeypatch):
+    df = pd.DataFrame({
+        "コード": [1301, 7203, 4444, 1306],
+        "銘柄名": ["A", "B", "C", "ETF"],
+        "市場・商品区分": ["プライム（内国株式）", "スタンダード（内国株式）", "グロース（内国株式）", "ETF・ETN"],
+    })
+    buf = io.BytesIO()
+    df.to_excel(buf, index=False)
+    monkeypatch.setattr(screen, "download_list", lambda: buf.getvalue())
+    assert screen.load_markets() == {"1301": "プライム", "7203": "スタンダード", "4444": "グロース"}
