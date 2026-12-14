@@ -361,5 +361,9 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .hold-table td.hold-name{min-width:170px;max-width:260px;white-space:normal;overflow-wrap:anywhere}
 .hold-table td.hold-name .pf-name{white-space:normal;text-align:left;display:inline}
 .hold-note{color:#b26a00}
+.hold-div dl{margin:0;display:grid;gap:6px}
+.hold-div dl>div{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:13px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.hold-div dl>div:last-child{border-bottom:0;padding-bottom:0}
+.hold-div dt{color:var(--mut)}.hold-div dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .pf-name.plain{cursor:default;color:var(--fg)}
 .pf-name.plain:hover{text-decoration:none}

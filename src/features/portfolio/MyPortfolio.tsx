@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type { EtfDataset, Stock } from "../../types";
-import { buildPositions, JP_TAX, summarize, US_TAX_EFFECTIVE, type Position } from "../../lib/holdings";
+import { buildPositions, JP_TAX, type MarketDividend, summarize, US_TAX_EFFECTIVE, type Position } from "../../lib/holdings";
 import { decodeCsv, parseSbi } from "../../lib/sbi";
 import { fmt, jpy } from "../../lib/format";
 import { useMyHoldings } from "../../hooks/useMyHoldings";
@@ -36,6 +36,24 @@ function Row({ p, total, onOpen, onOpenEtf }: { p: Position; total: number; onOp
       <td className="num">{p.dividend != null ? jpy(p.dividend) : "-"}</td>
       <td>{p.tier ? <span className={`badge t-${p.tier}`}>{p.tier}</span> : "-"}</td>
     </tr>
+  );
+}
+
+/** 配当の内訳の1枚(日本株、または米国)。評価額・配当・税引後・利回りを、縦に並べる */
+function DividendCard({ title, m, tax, note }: { title: string; m: MarketDividend; tax: string; note: string }) {
+  return (
+    <div className="card hold-div">
+      <h3>{title}</h3>
+      {m.count === 0 ? <p className="sub">{note}</p> : (
+        <dl>
+          <div><dt>年間配当(税引前)</dt><dd><b>{jpy(m.dividend)}</b></dd></div>
+          <div><dt>年間配当(税引後の目安)</dt><dd>{jpy(m.dividendAfterTax)}<span className="sub"> 税 {tax}</span></dd></div>
+          <div><dt>現在の利回り</dt><dd>{fmt(m.yieldNow, 2, "%")}</dd></div>
+          <div><dt>取得利回り</dt><dd>{fmt(m.yieldCost, 2, "%")}</dd></div>
+          <div><dt>対象の評価額</dt><dd>{jpy(m.value)}<span className="sub"> {m.count}銘柄</span></dd></div>
+        </dl>
+      )}
+    </div>
   );
 }
 
@@ -115,12 +133,18 @@ export default function MyPortfolio({ stocks, etfs, etfError, onOpen, onOpenEtf 
         <Kpi label="評価損益" sub={signed(sum.pnlPct, (x) => `${x.toFixed(1)}%`)}>{signed(sum.pnl, (x) => jpy(Math.abs(x)).replace("¥", (x < 0 ? "-" : "") + "¥"))}</Kpi>
         <Kpi label="現在の利回り" sub={`評価額で見た、配当のある銘柄の利回り`}>{fmt(sum.yieldNow, 2, "%")}</Kpi>
         <Kpi label="取得利回り" sub="買ったときの金額で見た利回り">{fmt(sum.yieldCost, 2, "%")}</Kpi>
-        <Kpi label="年間配当(税引前)" sub={`直近12か月の実績×株数`}>{jpy(sum.dividend)}</Kpi>
+        <Kpi label="年間配当(税引前)" sub={`日本株 ${jpy(sum.byMarket.jp.dividend)}・米国 ${jpy(sum.byMarket.us.dividend)}`}>{jpy(sum.dividend)}</Kpi>
         <Kpi label="年間配当(税引後の目安)" sub={`税 日本株 ${(JP_TAX * 100).toFixed(3)}%${positions.some((p) => p.kind === "etf") ? `・米国ETF 約${(US_TAX_EFFECTIVE * 100).toFixed(1)}%` : ""}`}>{jpy(sum.dividendAfterTax)}</Kpi>
       </div>
       {sum.coverage < 0.999 && sum.value > 0 && (
         <p className="sub hold-cover">利回り・配当は、評価額の {(sum.coverage * 100).toFixed(0)}% にあたる銘柄(日本株・米国ETF)だけで計算しています。投資信託や、データにない銘柄は含みません。{unknown > 0 && `評価額を出せなかった銘柄が${unknown}件あり、合計に含めていません。`}</p>
       )}
+
+      <h3 className="pf-h">配当の内訳(日本株・米国)</h3>
+      <div className="two">
+        <DividendCard title="日本株の配当" m={sum.byMarket.jp} tax={`${(JP_TAX * 100).toFixed(3)}%`} note="配当を計算できる日本株が、ありません。" />
+        <DividendCard title="米国ETFの配当(円に直した額)" m={sum.byMarket.us} tax={`約${(US_TAX_EFFECTIVE * 100).toFixed(1)}%(米国10%+日本)`} note="配当を計算できる米国ETFが、ありません。" />
+      </div>
 
       <h3 className="pf-h">保有の一覧</h3>
       <div className="hold-scroll">

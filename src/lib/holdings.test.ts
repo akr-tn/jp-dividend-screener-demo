@@ -103,3 +103,33 @@ describe("全体の集計(summarize)", () => {
     expect(summarize([])).toMatchObject({ count: 0, value: 0, yieldNow: null, pnl: null, coverage: 0, byPosition: { jp: [], us: [], fund: [] } });
   });
 });
+
+describe("配当を、日本株と米国で分ける(summarize の byMarket)", () => {
+  const stocks = [stock("7203", { ttm: 120, price: 3000 })];
+  const raws: RawHolding[] = [
+    jp("7203", 100, 2500, 2800, 280000),
+    { section: "us", code: "VYM", name: "VYM", qty: 10, cost: 100, price: 120, value: 1200 },
+    { section: "us", code: "AAPL", name: "AAPL", qty: 5, cost: 150, price: 190, value: 950 },          // アプリにない米国株は、配当を計算しない
+    { section: "fund", code: null, name: "投信", qty: 1, cost: null, price: null, value: 1000000 },     // 投資信託も、含めない
+  ];
+  const sm = summarize(buildPositions(raws, stocks, ds([etf("VYM", 125, 3.2)], 150)));
+
+  it("日本株: 配当・税引後・利回り", () => {
+    expect(sm.byMarket.jp).toMatchObject({ count: 1, value: 280000, dividend: 12000 });
+    expect(sm.byMarket.jp.dividendAfterTax).toBeCloseTo(12000 * (1 - JP_TAX), 6);
+    expect(sm.byMarket.jp.yieldNow).toBeCloseTo((12000 / 280000) * 100, 6);
+    expect(sm.byMarket.jp.yieldCost).toBeCloseTo((12000 / 250000) * 100, 6);
+  });
+  it("米国: 円に直した配当と、米国の税を引いた額(アプリにない米国株は含めない)", () => {
+    expect(sm.byMarket.us).toMatchObject({ count: 1, value: 187500, dividend: 4800 });
+    expect(sm.byMarket.us.dividendAfterTax).toBeCloseTo(4800 * (1 - US_TAX_EFFECTIVE), 6);
+    expect(sm.byMarket.us.yieldNow).toBeCloseTo((4800 / 187500) * 100, 6);
+  });
+  it("日本と米国の合計が、全体の配当になる", () => {
+    expect(sm.byMarket.jp.dividend + sm.byMarket.us.dividend).toBeCloseTo(sm.dividend, 6);
+    expect(sm.byMarket.jp.dividendAfterTax + sm.byMarket.us.dividendAfterTax).toBeCloseTo(sm.dividendAfterTax, 6);
+  });
+  it("片方がなければ、0と null", () => {
+    expect(summarize(buildPositions([raws[0]], stocks, null)).byMarket.us).toEqual({ count: 0, value: 0, dividend: 0, dividendAfterTax: 0, yieldNow: null, yieldCost: null });
+  });
+});
