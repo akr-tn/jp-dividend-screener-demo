@@ -32,9 +32,12 @@ interface Props {
   /** 並び順。詳細画面から戻っても残すため、状態は親が持つ */
   sort: WatchSort;
   onSort: (s: WatchSort) => void;
+  /** お気に入り(「すべて」タブと同じもの。どのタブで押しても共通) */
+  favs: ReadonlySet<string>;
+  onToggleFav: (code: string) => void;
 }
 
-export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort }: Props) {
+export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort, favs, onToggleFav }: Props) {
   const wrap = useDragScroll<HTMLDivElement>();
   const head = useRef<HTMLDivElement>(null);
   useStickyHeader(wrap, head);
@@ -49,11 +52,12 @@ export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort }: 
       <table className="chk">
         <thead>
           <tr className="grp">
-            <th colSpan={4}></th>
+            <th colSpan={5}></th>
             {GROUPS.map((g) => <th key={g.title} colSpan={g.span} className="g">{g.title}</th>)}
             <th colSpan={4} className="g" title="「すべて」タブと同じ指標です。10項目のチェックとは別の、参考の数字です">参考(すべてタブと同じ)</th>
           </tr>
           <tr>
+            <th className="fav-cell" title="お気に入り(☆を押すと登録。「すべて」タブと共通)">★</th>
             <th className="code-cell" onClick={() => onSort("code")} title="押すと、コード順に並びます(もう一度押すと、逆順)">コード{arrow("code")}</th>
             <th className="stock-cell" onClick={() => onSort("name")} title="押すと、銘柄名の五十音順に並びます(もう一度押すと、逆順)">銘柄{arrow("name")}</th>
             <th className="pass" onClick={() => onSort("pass")} title="○の数(判定できない項目は、数えません)。押すと、並びが逆になります">
@@ -70,6 +74,11 @@ export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort }: 
             const n = passCount(s), known = (s.checklist ?? []).filter((c) => c.ok !== null).length;
             return (
               <tr key={s.code} onClick={() => onOpen(s.code)}>
+                <td className="fav-cell" onClick={(e) => { e.stopPropagation(); onToggleFav(s.code); }}>
+                  <button type="button" className={"star-btn" + (favs.has(s.code) ? " on" : "")} aria-pressed={favs.has(s.code)}
+                    aria-label={favs.has(s.code) ? `${s.name}をお気に入りから外す` : `${s.name}をお気に入りに追加`}
+                    onClick={(e) => { e.stopPropagation(); onToggleFav(s.code); }}>{favs.has(s.code) ? "★" : "☆"}</button>
+                </td>
                 <td className="code-cell">{s.code}</td>
                 <td className="stock-cell"><span className="name-text">{s.name}</span>{s.sector && <span className="sub sector-line">{s.sector}</span>}</td>
                 <td className="pass" title={s.checklist ? `判定できた項目 ${known}件のうち ${n}件を満たす` : undefined}>
