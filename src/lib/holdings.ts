@@ -238,3 +238,27 @@ export function summarize(ps: Position[]): HoldingsSummary {
     byAsset: shares(valued, (p) => ASSET[p.kind]),
   };
 }
+
+/** 保有の一覧の、並べ替えの列。比率は、評価額の大きさと同じ順なので、評価額と同じに並ぶ */
+export type HoldSortKey = "name" | "value" | "yieldNow" | "yieldCost" | "dividend" | "tier";
+export const HOLD_SORT_KEYS: readonly HoldSortKey[] = ["name", "value", "yieldNow", "yieldCost", "dividend", "tier"];
+export interface HoldSort { key: HoldSortKey; dir: 1 | -1 }
+/** 初めは、評価額の大きい順(読み込んだ直後の並びと同じ) */
+export const defaultHoldSort: HoldSort = { key: "value", dir: -1 };
+/** 列を初めて押したときの並び順。銘柄名は五十音の昇順、数字は大きい順、判定は良い順(厳選が先) */
+export const defaultHoldDir = (k: HoldSortKey): 1 | -1 => (k === "name" ? 1 : -1);
+
+const TIER_RANK: Record<Tier, number> = { 厳選: 5, 候補: 4, 注目: 3, 様子見: 2, 見送り: 1 };
+const jaCollator = new Intl.Collator("ja");
+
+/** 保有の並べ替え。値のない銘柄(利回りが出せない、判定がない、など)は、昇順でも降順でも、最後に置く。同じ値のときは、評価額の大きい順→名前順 */
+export function sortPositions(rows: readonly Position[], key: HoldSortKey, dir: 1 | -1): Position[] {
+  const tie = (a: Position, b: Position) => (b.value ?? -1) - (a.value ?? -1) || jaCollator.compare(a.name, b.name);
+  if (key === "name") return [...rows].sort((a, b) => jaCollator.compare(a.name, b.name) * dir || tie(a, b));
+  const val = (p: Position): number | null => (key === "tier" ? (p.tier ? TIER_RANK[p.tier] : null) : p[key]);
+  return [...rows].sort((a, b) => {
+    const x = val(a), y = val(b);
+    if (x === null || y === null) return x === y ? tie(a, b) : x === null ? 1 : -1;
+    return (x - y) * dir || tie(a, b);
+  });
+}
