@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Etf, EtfDataset, Stock } from "../types";
 import type { RawHolding } from "./sbi";
-import { buildPositions, JP_TAX, summarize, US_TAX_EFFECTIVE } from "./holdings";
+import { buildPositions, holdingKey, JP_TAX, removeHolding, summarize, US_TAX_EFFECTIVE } from "./holdings";
 
 const stock = (code: string, o: Partial<Stock> & { price?: number; ttm?: number; sector?: string } = {}): Stock => ({
   code, name: `銘柄${code}`, sector: o.sector ?? "輸送用機器", size: o.size ?? "大型", style: o.style ?? "景気敏感", quality: o.quality ?? false,
@@ -70,6 +70,22 @@ describe("保有とデータの結びつけ(buildPositions)", () => {
   it("評価額の大きい順に並べる(評価額が出ないものは最後)", () => {
     const ps = buildPositions([jp("1928", 1, null, null, 10), jp("7203", 1, null, null, 999), { section: "jp", code: null, name: "x", qty: 1, cost: null, price: null, value: null }], stocks, null);
     expect(ps.map((p) => p.code ?? p.name)).toEqual(["7203", "1928", "x"]);
+  });
+});
+
+describe("銘柄の削除(removeHolding)", () => {
+  const raws = [jp("7203", 100, null, null, 1), jp("1928", 100, null, null, 1), jp("7203", 50, null, null, 1),
+    { section: "fund", code: null, name: "投信", qty: 1, cost: null, price: null, value: 1 } as RawHolding];
+  it("同じ銘柄は、口座違いも、まとめて取り除く", () => {
+    expect(removeHolding(raws, "jp:7203").map((h) => h.code ?? h.name)).toEqual(["1928", "投信"]);
+  });
+  it("コードのない銘柄は、名前で見分ける。区分が違えば、別の銘柄", () => {
+    expect(removeHolding(raws, "fund:投信")).toHaveLength(3);
+    expect(removeHolding(raws, "us:7203")).toHaveLength(4);
+  });
+  it("buildPositions の key と、同じ見分け方", () => {
+    const [p] = buildPositions([raws[0]], [], null);
+    expect(p.key).toBe(holdingKey(raws[0]));
   });
 });
 

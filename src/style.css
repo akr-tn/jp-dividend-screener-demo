@@ -365,5 +365,7 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .hold-div dl>div{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:13px;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .hold-div dl>div:last-child{border-bottom:0;padding-bottom:0}
 .hold-div dt{color:var(--mut)}.hold-div dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.hold-x{float:right;margin:-2px -4px 0 6px;border:0;background:none;color:var(--mut);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:6px}
+.hold-x:hover{color:#c0392b;background:var(--bg)}
 .pf-name.plain{cursor:default;color:var(--fg)}
 .pf-name.plain:hover{text-decoration:none}
