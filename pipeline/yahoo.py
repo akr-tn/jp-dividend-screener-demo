@@ -32,6 +32,19 @@ def first_value(df, col, keys):
     return None
 
 
+def calendar_earnings(t):
+    """Ticker.calendar の「Earnings Date」(日付のリスト)から、今日以降で最も近い日(YYYY-MM-DD)。取れなければ None。失敗しても、他のデータは止めない。"""
+    try:
+        cal = t.calendar
+        days = cal.get("Earnings Date") if isinstance(cal, dict) else None
+        today = datetime.now(timezone.utc).date()
+        future = sorted(d for d in (days or []) if hasattr(d, "year") and hasattr(d, "isoformat") and d >= today)
+        return future[0].isoformat() if future else None
+    except Exception as e:
+        print(f"  calendar skipped: {e}")
+        return None
+
+
 def fetch(code, policy, name=None, sector=None, size=None, style=None):
     t = yf.Ticker(f"{code}.T")
     # 配当調整なしの実株価。利回り推移(10年)に、TTM配当を出すための1年分を足して11年取る
@@ -119,7 +132,8 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
             "fwd_per": info.get("forwardPE"), "fwd_eps": info.get("epsForward"),
             "yield5y_avg": info.get("fiveYearAvgDividendYield"),     # Yahoo が計算した5年平均の配当利回り(%)
             "ex_div_date": iso_date(info.get("exDividendDate")),
-            "earnings_date": iso_date(info.get("earningsTimestampStart") or info.get("earningsTimestamp")),
+            # 次の決算発表の予定日。カレンダー(Yahooの予定。会社の発表前は、前年からの推定を含む)を優先し、なければ info から
+            "earnings_date": calendar_earnings(t) or iso_date(info.get("earningsTimestampStart") or info.get("earningsTimestamp")),
             "inst_pct": pct(info.get("heldPercentInstitutions")),
             "target_mean": info.get("targetMeanPrice"), "target_n": info.get("numberOfAnalystOpinions"),
             "rec_key": info.get("recommendationKey"),

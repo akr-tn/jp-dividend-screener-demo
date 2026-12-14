@@ -1,10 +1,11 @@
-import type { Size, Stock, Style } from "../types";
+import type { Market, Size, Stock, Style } from "../types";
 import { passCount } from "./watch";
 
 export type SortKey =
   | "fav" | "code" | "name" | "sector" | "size" | "style" | "price" | "yield" | "avg" | "yieldDev" | "cagr" | "roe"
   | "buyYield" | "toBuy" | "inc" | "nocut" | "payout" | "per" | "pbr" | "cap" | "score"
   | "valueScore" | "stability" | "growth"   // 3つの点数
+  | "reach" | "market" | "earnings"   // 到達率(現在の利回り÷目安利回り)・市場区分・次の決算日
   | "pass"   // チェックリスト(10項目)の○の数
   | "stock" | "buy";   // 複数の情報をまとめた列(銘柄=銘柄名、買い時=スコアで並べ替え)
 export type SortDir = 1 | -1;
@@ -26,11 +27,17 @@ export interface Filters {
   /** "" = すべて */
   size: Size | "";
   style: Style | "";
+  /** 市場区分。"" = すべて */
+  market: Market | "";
+  /** 決算月(1〜12)。0 = すべて */
+  fyMonth: number;
+  /** 次の決算発表が、この日数以内(予定日が分かる銘柄だけ)。0 = 絞り込まない */
+  earnDays: number;
   /** 利回りの背景: increase=増配(配当が増えた) / drop=株価の大幅下落 / ""=すべて(「両方」は、どちらにも含む) */
   cause: "" | "increase" | "drop";
 }
 
-export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, onlyBuy: false, onlyFav: false, onlyHeld: false, onlyQuality: false, size: "", style: "", cause: "" };
+export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, onlyBuy: false, onlyFav: false, onlyHeld: false, onlyQuality: false, market: "", fyMonth: 0, earnDays: 0, size: "", style: "", cause: "" };
 
 /** 並べ替え用の順序(大型→小型、ディフェンシブ→景気敏感) */
 const SIZE_ORDER: Record<Size, number> = { 大型: 0, 中型: 1, 小型: 2 };
@@ -41,6 +48,24 @@ export const groupScore = (s: Stock, key: "value" | "stability" | "growth"): num
   s.signal.groups?.find((g) => g.key === key)?.score ?? null;
 
 type Value = number | string | null;
+/** 到達率(%)=現在の利回り÷目安利回り(過去10年の月末利回りの上位20%ライン)。100以上なら、買い時圏。どちらかが取れなければ null */
+export const reachPct = (s: Stock): number | null => {
+  const y = s.metrics.yield, b = s.metrics.buy_yield;
+  return y != null && b != null && b > 0 ? (y / b) * 100 : null;
+};
+
+const MARKET_ORDER: Record<Market, number> = { プライム: 0, スタンダード: 1, グロース: 2 };
+
+/** 次の決算発表までの日数(今日=0)。予定日がない・過去の日付・読めない日付は null。today は、テスト用に差し替えられる */
+export function daysToEarnings(s: Stock, today: Date = new Date()): number | null {
+  const d = s.earnings_date;
+  if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
+  const t = Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+  const base = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const n = Math.round((t - base) / 86400000);
+  return n >= 0 ? n : null;
+}
+
 const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
   fav: (_, fav) => (fav ? 1 : 0),
   code: (s) => s.code,
@@ -69,11 +94,15 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
   pass: (s) => (s.checklist ? passCount(s) : null),
   stock: (s) => s.name,
   buy: (s) => s.signal.score,
+  reach: reachPct,
+  market: (s) => (s.market ? MARKET_ORDER[s.market] : null),
+  earnings: (s) => daysToEarnings(s),   // 近い順(予定がない銘柄は、いつでも末尾)
 };
 
 /** 文字列の列と「買い時まで」(小さい=買い時に近い)は昇順、それ以外の数値の列は降順を初期の並び順にする */
 export const defaultDir = (key: SortKey): SortDir =>
-  key === "code" || key === "name" || key === "stock" || key === "sector" || key === "size" || key === "style" || key === "toBuy" ? 1 : -1;
+  key === "code" || key === "name" || key === "stock" || key === "sector" || key === "size" || key === "style" || key === "toBuy"
+  || key === "market" || key === "earnings" || key === "per" || key === "pbr" ? 1 : -1;   // PER・PBRは、低い(割安)順が初期
 
 /** 利回り偏差値が60以上(過去平均より1標準偏差以上高い)なら割安寄りとして強調する */
 export const isHighDev = (s: Stock): boolean => (s.metrics.yield_dev ?? 0) >= 60;
@@ -81,7 +110,7 @@ export const isHighDev = (s: Stock): boolean => (s.metrics.yield_dev ?? 0) >= 60
 /** 現在の利回りが買い時利回り以上(=買い時圏)か */
 export const inBuyZone = (s: Stock): boolean => (s.metrics.to_buy_pct ?? 1) <= 0;
 
-export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<string>, held: ReadonlySet<string> = new Set()): Stock[] {
+export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<string>, held: ReadonlySet<string> = new Set(), today: Date = new Date()): Stock[] {
   const needle = f.query.trim().toLowerCase();
   return stocks.filter(
     (s) =>
@@ -96,6 +125,9 @@ export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<stri
       (!f.onlyQuality || s.quality) &&
       (!f.size || s.size === f.size) &&
       (!f.style || s.style === f.style) &&
+      (!f.market || s.market === f.market) &&
+      (f.fyMonth <= 0 || s.metrics.fy_month === f.fyMonth) &&
+      (f.earnDays <= 0 || (daysToEarnings(s, today) ?? Infinity) <= f.earnDays) &&
       (!f.cause || s.metrics.yield_cause === f.cause || s.metrics.yield_cause === "both"),
   );
 }

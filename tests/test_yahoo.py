@@ -65,3 +65,29 @@ def test_fetch_returns_quarterly_and_52w_for_display(monkeypatch):
     assert raw["quarterly"][-1]["revenue"] == 55.0 and raw["quarterly"][-1]["op_income"] is None
     f = raw["fundamentals"]
     assert (f["w52_high"], f["w52_low"], f["beta"]) == (1200.0, 800.0, 0.8)
+
+
+class CalTicker:
+    def __init__(self, cal):
+        self._cal = cal
+
+    @property
+    def calendar(self):
+        if isinstance(self._cal, Exception):
+            raise self._cal
+        return self._cal
+
+
+def test_calendar_earnings_picks_the_nearest_future_date(monkeypatch):
+    import datetime as dt
+    today = datetime_today = dt.datetime.now(dt.timezone.utc).date()
+    past, soon, later = today - dt.timedelta(days=30), today + dt.timedelta(days=20), today + dt.timedelta(days=60)
+    assert yahoo.calendar_earnings(CalTicker({"Earnings Date": [later, past, soon]})) == soon.isoformat()
+    assert yahoo.calendar_earnings(CalTicker({"Earnings Date": [past]})) is None     # 過去だけなら、次の決算日ではない
+
+
+def test_calendar_earnings_never_raises():
+    assert yahoo.calendar_earnings(CalTicker(RuntimeError("boom"))) is None
+    assert yahoo.calendar_earnings(CalTicker({})) is None
+    assert yahoo.calendar_earnings(CalTicker(None)) is None
+    assert yahoo.calendar_earnings(CalTicker({"Earnings Date": ["2027-02-04"]})) is None   # 日付の型でない値は、無視する
