@@ -125,8 +125,21 @@ export function buildPositions(raw: RawHolding[], stocks: Stock[], etfs: EtfData
   return out.sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
 }
 
+/** 日本株と米国(ETF)の、配当の内訳。配当のデータがある銘柄だけで集計する */
+export interface MarketDividend {
+  /** 配当のデータがある銘柄の数と、その評価額(円) */
+  count: number;
+  value: number;
+  dividend: number;
+  dividendAfterTax: number;
+  yieldNow: number | null;
+  yieldCost: number | null;
+}
+
 export interface HoldingsSummary {
   count: number;
+  /** 配当を、日本株と米国で分けたもの */
+  byMarket: { jp: MarketDividend; us: MarketDividend };
   /** 評価額の合計(円)。評価額が出せない銘柄は含まない */
   value: number;
   /** 取得額と評価額の、両方がある銘柄だけの、損益(円)と、損益率(%) */
@@ -160,6 +173,18 @@ function shares(ps: Position[], label: (p: Position) => string | null): Share[] 
   return [...m.entries()].map(([label, weight]) => ({ label, weight })).sort((a, b) => b.weight - a.weight);
 }
 
+function marketDividend(ps: Position[]): MarketDividend {
+  const d = ps.filter((p) => p.dividend != null && p.value != null && p.value > 0);
+  const value = sum(d.map((p) => p.value));
+  const dividend = sum(d.map((p) => p.dividend));
+  const c = d.filter((p) => p.costTotal != null && p.costTotal > 0);
+  return {
+    count: d.length, value, dividend, dividendAfterTax: sum(d.map((p) => p.dividendAfterTax)),
+    yieldNow: value > 0 ? (dividend / value) * 100 : null,
+    yieldCost: c.length ? (sum(c.map((p) => p.dividend)) / sum(c.map((p) => p.costTotal))) * 100 : null,
+  };
+}
+
 export function summarize(ps: Position[]): HoldingsSummary {
   const valued = ps.filter((p) => p.value != null && p.value > 0);
   const value = sum(valued.map((p) => p.value));
@@ -171,6 +196,7 @@ export function summarize(ps: Position[]): HoldingsSummary {
   const costSet = withDiv.filter((p) => p.costTotal != null && p.costTotal > 0);
   return {
     count: ps.length,
+    byMarket: { jp: marketDividend(ps.filter((p) => p.section === "jp")), us: marketDividend(ps.filter((p) => p.section === "us")) },
     value,
     pnl: pnlSet.length ? sum(pnlSet.map((p) => p.value)) - pnlCost : null,
     pnlPct: pnlSet.length && pnlCost > 0 ? ((sum(pnlSet.map((p) => p.value)) - pnlCost) / pnlCost) * 100 : null,
