@@ -51,6 +51,10 @@ const allNum = (xs: (number | null)[]): xs is number[] => xs.every((x) => x != n
 export const holdingKey = (h: Pick<RawHolding, "section" | "code" | "name">): string => `${h.section}:${h.code ?? h.name}`;
 
 /** 保有から、1つの銘柄(口座違いも、すべて)を取り除く。取り除く銘柄がなければ、そのまま返す */
+/** 保有している日本株のコード(一覧の「保有」の印と、「保有のみ」の絞り込みに使う)。米国株・ETF・投資信託は、日本株の一覧には出ないので入れない */
+export const heldCodes = (raw: readonly RawHolding[] | undefined): Set<string> =>
+  new Set((raw ?? []).filter((h) => h.section === "jp" && h.code).map((h) => h.code as string));
+
 export const removeHolding = (raw: RawHolding[], key: string): RawHolding[] => raw.filter((h) => holdingKey(h) !== key);
 
 /** 保有を、データにある銘柄・ETFと結びつけ、同じ銘柄の複数の口座は、1つにまとめる。評価額の大きい順 */

@@ -16,9 +16,9 @@ interface Props extends Ctx {
 const tier = (layout: Layout, k: SortKey): string =>
   layout !== "simple" ? "" : WIDER_ONLY.has(k) ? "wider-only" : WIDE_ONLY.has(k) ? "wide-only" : "";
 
-export default function StockTable({ rows, layout, priceDate, favs, onSort, onToggleFav, onOpen }: Props) {
+export default function StockTable({ rows, layout, priceDate, favs, held, onSort, onToggleFav, onOpen }: Props) {
   const keys = VIEW_COLUMNS[layout];
-  const ctx: Ctx = { priceDate, favs, onToggleFav };
+  const ctx: Ctx = { priceDate, favs, held, onToggleFav };
   const wrap = useDragScroll<HTMLDivElement>();
   const head = useRef<HTMLDivElement>(null);
   useStickyHeader(wrap, head);

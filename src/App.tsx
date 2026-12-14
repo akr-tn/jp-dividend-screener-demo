@@ -1,10 +1,13 @@
+import { useMemo } from "react";
 import { useDataset } from "./hooks/useDataset";
 import { useEtfPrefs } from "./hooks/useEtfPrefs";
 import { useEtfs } from "./hooks/useEtfs";
 import { useFavorites } from "./hooks/useFavorites";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { useListPrefs } from "./hooks/useListPrefs";
+import { useMyHoldings } from "./hooks/useMyHoldings";
 import { latestPriceDate } from "./lib/stocks";
+import { heldCodes } from "./lib/holdings";
 import StockList from "./features/list/StockList";
 import StockDetail from "./features/detail/StockDetail";
 import EtfDetail from "./features/etf/EtfDetail";
@@ -16,6 +19,8 @@ export default function App() {
   const { data, error } = useDataset();
   const [code, go] = useHashRoute();
   const [favs, toggleFav] = useFavorites();
+  const [holdings, setHoldings] = useMyHoldings();   // 自分の保有銘柄(ポートフォリオのタブと、一覧の「保有」の印・絞り込みで共有)
+  const held = useMemo(() => heldCodes(holdings?.holdings), [holdings]);
   const [prefs, setPrefs] = useListPrefs();   // 一覧の絞り込み・並び順。詳細から戻っても残す
   const [etfPrefs, setEtfPrefs] = useEtfPrefs();
   const etfSymbol = code.startsWith(ETF_ROUTE) ? code.slice(ETF_ROUTE.length) : null;   // #etf:VYM はETFの詳細
@@ -46,7 +51,7 @@ export default function App() {
           ? <EtfDetail etfs={etfs} error={etfError} symbol={etfSymbol} ccy={etfPrefs.ccy} onCcy={(c) => setEtfPrefs({ ...etfPrefs, ccy: c })} onBack={() => go("")} />
           : data && (stock
             ? <StockDetail stock={stock} onBack={() => go("")} />
-            : <StockList stocks={data.stocks} criteria={data.quality_criteria} priceDate={priceDate} prefs={prefs} onPrefs={setPrefs} favs={favs} onToggleFav={toggleFav} onOpen={go}
+            : <StockList stocks={data.stocks} criteria={data.quality_criteria} priceDate={priceDate} prefs={prefs} onPrefs={setPrefs} favs={favs} onToggleFav={toggleFav} held={held} holdings={holdings} onHoldings={setHoldings} onOpen={go}
                 etfs={etfs} etfError={etfError} etfPrefs={etfPrefs} onEtfPrefs={setEtfPrefs} onOpenEtf={(sym) => go(ETF_ROUTE + sym)} />)}
       </main>
       <footer>

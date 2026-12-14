@@ -17,6 +17,8 @@ export interface Filters {
   minCap: number;
   onlyBuy: boolean;
   onlyFav: boolean;
+  /** 自分の保有銘柄(ポートフォリオで読み込んだCSV)だけ */
+  onlyHeld: boolean;
   /** チェックリスト(10項目)で、○がこの数以上(0=絞り込まない) */
   minPass: number;
   /** 優良銘柄のみ */
@@ -28,7 +30,7 @@ export interface Filters {
   cause: "" | "increase" | "drop";
 }
 
-export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, onlyBuy: false, onlyFav: false, onlyQuality: false, size: "", style: "", cause: "" };
+export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, onlyBuy: false, onlyFav: false, onlyHeld: false, onlyQuality: false, size: "", style: "", cause: "" };
 
 /** 並べ替え用の順序(大型→小型、ディフェンシブ→景気敏感) */
 const SIZE_ORDER: Record<Size, number> = { 大型: 0, 中型: 1, 小型: 2 };
@@ -79,7 +81,7 @@ export const isHighDev = (s: Stock): boolean => (s.metrics.yield_dev ?? 0) >= 60
 /** 現在の利回りが買い時利回り以上(=買い時圏)か */
 export const inBuyZone = (s: Stock): boolean => (s.metrics.to_buy_pct ?? 1) <= 0;
 
-export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<string>): Stock[] {
+export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<string>, held: ReadonlySet<string> = new Set()): Stock[] {
   const needle = f.query.trim().toLowerCase();
   return stocks.filter(
     (s) =>
@@ -90,6 +92,7 @@ export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<stri
       (f.minPass <= 0 || passCount(s) >= f.minPass) &&
       (!f.onlyBuy || s.signal.label === "買い時") &&
       (!f.onlyFav || favs.has(s.code)) &&
+      (!f.onlyHeld || held.has(s.code)) &&
       (!f.onlyQuality || s.quality) &&
       (!f.size || s.size === f.size) &&
       (!f.style || s.style === f.style) &&

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { EtfDataset, QualityCriteria, Stock } from "../../types";
+import type { SavedHoldings } from "../../hooks/useMyHoldings";
 import type { EtfPrefs } from "../../lib/etf";
 import type { ListPrefs } from "../../lib/prefs";
 import { defaultDir, filterStocks, sortStocks, type SortKey } from "../../lib/stocks";
@@ -22,6 +23,11 @@ interface Props {
   onPrefs: (p: ListPrefs) => void;
   favs: ReadonlySet<string>;
   onToggleFav: (code: string) => void;
+  /** 保有している日本株のコード(「保有」の印と、「保有のみ」の絞り込み) */
+  held: ReadonlySet<string>;
+  /** 読み込んだ保有銘柄(ポートフォリオのタブに渡す。状態は、Appが持つ) */
+  holdings: SavedHoldings | null;
+  onHoldings: (h: SavedHoldings | null) => void;
   onOpen: (code: string) => void;
   /** 米国ETF(別のデータ。ETFのタブを開いたときに読み込む) */
   etfs: EtfDataset | null;
@@ -31,7 +37,7 @@ interface Props {
   onOpenEtf: (symbol: string) => void;
 }
 
-export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs, favs, onToggleFav, onOpen, etfs, etfError, etfPrefs, onEtfPrefs, onOpenEtf }: Props) {
+export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs, favs, onToggleFav, held, holdings, onHoldings, onOpen, etfs, etfError, etfPrefs, onEtfPrefs, onOpenEtf }: Props) {
   const { layout, filters, sortKey, sortDir, view } = prefs;
   const watching = view === "watch";
   const etfView = view === "etf";
@@ -39,8 +45,8 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
   const pfView = view === "portfolio";
 
   const rows = useMemo(
-    () => sortStocks(filterStocks(watching ? stocks.filter((s) => s.watch) : stocks, filters, favs), sortKey, sortDir, favs),
-    [stocks, watching, filters, favs, sortKey, sortDir],
+    () => sortStocks(filterStocks(watching ? stocks.filter((s) => s.watch) : stocks, filters, favs, held), sortKey, sortDir, favs),
+    [stocks, watching, filters, favs, held, sortKey, sortDir],
   );
   const qualityCount = useMemo(() => stocks.filter((s) => s.quality).length, [stocks]);
   const watchCount = useMemo(() => stocks.filter((s) => s.watch).length, [stocks]);
@@ -74,8 +80,8 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
             title="すべての指標を並べて見る(横にスクロールしても、銘柄は左に固定)">くわしく</button>
         </div>}
       </div>
-      {guideView ? <Glossary criteria={criteria} /> : pfView ? <MyPortfolio stocks={stocks} etfs={etfs} etfError={etfError} onOpen={onOpen} onOpenEtf={onOpenEtf} /> : etfView ? <EtfList etfs={etfs} error={etfError} prefs={etfPrefs} onPrefs={onEtfPrefs} onOpen={onOpenEtf} /> : <>
-      <FilterBar filters={filters} onChange={(f) => onPrefs({ ...prefs, filters: f })} qualityCount={qualityCount} />
+      {guideView ? <Glossary criteria={criteria} /> : pfView ? <MyPortfolio saved={holdings} onSaved={onHoldings} stocks={stocks} etfs={etfs} etfError={etfError} onOpen={onOpen} onOpenEtf={onOpenEtf} /> : etfView ? <EtfList etfs={etfs} error={etfError} prefs={etfPrefs} onPrefs={onEtfPrefs} onOpen={onOpenEtf} /> : <>
+      <FilterBar filters={filters} onChange={(f) => onPrefs({ ...prefs, filters: f })} qualityCount={qualityCount} heldCount={held.size} />
       {/* 優良の基準は、いつも同じ場所に置く(「優良のみ」を押しても、表の位置がずれないように) */}
       {!watching && <details className="q-note">
         <summary>優良銘柄の基準</summary>
@@ -87,10 +93,10 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
       </details>}
       {watching ? <>
         <p className="sub scroll-hint">← 横にスクロールすると、続きの項目が見えます。銘柄を押すと、詳細を開きます。</p>
-        <ChecklistTable rows={rows} onOpen={onOpen} sort={prefs.watchSort} onSort={(s) => onPrefs({ ...prefs, watchSort: s })} favs={favs} onToggleFav={onToggleFav} />
+        <ChecklistTable rows={rows} onOpen={onOpen} sort={prefs.watchSort} onSort={(s) => onPrefs({ ...prefs, watchSort: s })} favs={favs} onToggleFav={onToggleFav} held={held} />
       </> : <>
         {layout === "full" && <p className="sub scroll-hint always">← 横にドラッグ(スマホ・タブレットは、スワイプ)すると、続きの列が見えます(銘柄は左に固定)</p>}
-        <StockTable rows={rows} layout={layout} priceDate={priceDate} favs={favs} onSort={onSort} onToggleFav={onToggleFav} onOpen={onOpen} />
+        <StockTable rows={rows} layout={layout} priceDate={priceDate} favs={favs} held={held} onSort={onSort} onToggleFav={onToggleFav} onOpen={onOpen} />
       </>}
       </>}
     </section>
