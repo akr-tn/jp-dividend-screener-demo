@@ -38,6 +38,16 @@
    "symbol": "1343",
    "name": "NEXT FUNDS 東証REIT指数連動型上場投信",
    "group": "REIT指数ETF"
+  },
+  {
+   "symbol": "1488",
+   "name": "iFreeETF 東証REIT指数",
+   "group": "REIT指数ETF"
+  },
+  {
+   "symbol": "2556",
+   "name": "One ETF 東証REIT指数",
+   "group": "REIT指数ETF"
   }
  ]
 }

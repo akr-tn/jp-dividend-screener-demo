@@ -11,6 +11,14 @@ INFO = {"longName": "Test REIT Inc.", "industry": "REIT - Residential", "currenc
         "trailingPE": 20.56, "navPrice": None, "totalAssets": None}
 
 
+@pytest.fixture(autouse=True)
+def fixed_extras(monkeypatch):
+    """reits.json の extras(東証REIT指数のETF)は、増えることがある。テストは、1343だけの固定の設定で動かす"""
+    real = config.load_reits()
+    cfg = {**real, "extras": [e for e in real["extras"] if e["symbol"] == "1343"]}
+    monkeypatch.setattr(config, "load_reits", lambda: cfg)
+
+
 def raw_reit(code="8951", name="テスト投資法人", group=None, info=None, **kw):
     r = raw_etf(price=100000.0, quarterly=1500.0, **kw)
     meta = {"code": code, "name": name, "group": group, "src": "jpx"}
@@ -123,6 +131,9 @@ def test_run_reit_swallows_errors_so_stocks_are_still_built(monkeypatch):
     assert fetch.run_reit() is False
 
 
-def test_1343_is_in_extras_and_no_longer_in_the_stock_watchlist():
-    assert [e["symbol"] for e in config.load_reits()["extras"]] == ["1343"]
-    assert all(t["code"] != "1343" for t in config.load_tickers())
+def test_reit_index_etfs_are_in_extras_and_not_in_the_stock_watchlist():
+    extras = json.loads(config.REITS_PATH.read_text())["extras"]      # 実際の設定(固定の差し替えを通さない)
+    assert {"1343", "1488", "2556"} <= {e["symbol"] for e in extras}
+    assert all(e["group"] == "REIT指数ETF" for e in extras)
+    codes = {e["symbol"] for e in extras}
+    assert all(t["code"] not in codes for t in config.load_tickers())   # 株のウォッチと、重ならない(同じ銘柄を2回取らない)
