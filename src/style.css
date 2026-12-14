@@ -376,3 +376,5 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .hold-x:hover{color:#c0392b;background:var(--bg)}
 .pf-name.plain{cursor:default;color:var(--fg)}
 .pf-name.plain:hover{text-decoration:none}
+.pf-switch{margin:10px 0 12px}
+.pf-switch button:disabled{opacity:.4;cursor:default}

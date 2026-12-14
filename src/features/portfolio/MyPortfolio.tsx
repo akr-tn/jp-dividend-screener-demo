@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type { EtfDataset, ReitDataset, Stock } from "../../types";
-import { buildPositions, JP_TAX, type MarketDividend, removeHolding, summarize, US_TAX_EFFECTIVE, type Position } from "../../lib/holdings";
+import { buildPositions, filterPositions, JP_TAX, type AssetView, type MarketDividend, removeHolding, summarize, US_TAX_EFFECTIVE, type Position } from "../../lib/holdings";
 import { decodeCsv, parseHoldingsCsv, type RawHolding } from "../../lib/holdingsCsv";
 import { fmt, jpy } from "../../lib/format";
 import type { SavedHoldings } from "../../hooks/useMyHoldings";
@@ -94,7 +94,11 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
   };
   const onDrop = (e: DragEvent) => { e.preventDefault(); setDrag(false); void read(e.dataTransfer.files); };
 
-  const positions = useMemo(() => (saved ? buildPositions(saved.holdings, stocks, etfs, reits) : []), [saved, stocks, etfs, reits]);
+  const [view, setView] = useState<AssetView>("all");   // 日本株・米国株・投資信託の切り替え(読み込み直しても、そのまま)
+  const all = useMemo(() => (saved ? buildPositions(saved.holdings, stocks, etfs, reits) : []), [saved, stocks, etfs, reits]);
+  const counts = useMemo(() => ({ all: all.length, jp: filterPositions(all, "jp").length, us: filterPositions(all, "us").length, fund: filterPositions(all, "fund").length }), [all]);
+  const shown: AssetView = view !== "all" && counts[view] === 0 ? "all" : view;   // 選んだ種類の銘柄を全部削除したら、すべてに戻す
+  const positions = useMemo(() => filterPositions(all, shown), [all, shown]);
   const sum = useMemo(() => summarize(positions), [positions]);
   const usPending = !!saved?.holdings.some((h) => h.section === "us") && !etfs && !etfError;
 
@@ -137,7 +141,7 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
   return (
     <div className="pf hold">
       <div className="hold-bar">
-        <span className="sub">{saved.fileName || "保存した保有"}({saved.savedAt}に読み込み)・{positions.length}銘柄</span>
+        <span className="sub">{saved.fileName || "保存した保有"}({saved.savedAt}に読み込み)・{all.length}銘柄</span>
         <span className="hold-actions">
           {picker("別のCSVに入れ替える")}
           <button className="hold-btn danger" onClick={() => { if (window.confirm("保存した保有銘柄を、このブラウザから消します。よいですか。")) { setSaved(null); setSkipped([]); setError(null); } }}>削除</button>
@@ -147,6 +151,15 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
       {skipped.length > 0 && <p className="sub hold-error">数量が読み取れず、取り込めなかった行: {skipped.join("、")}</p>}
       {etfError && <p className="hold-error">{etfError}(米国ETFの評価額・配当は、計算できません)</p>}
       {usPending && <p className="sub">米国ETFのデータを読み込み中…</p>}
+
+      <div className="ccy-switch pf-switch" role="group" aria-label="保有の種類">
+        {([["all", "すべて"], ["jp", "日本株"], ["us", "米国株"], ["fund", "投資信託"]] as [AssetView, string][]).map(([k, label]) => (
+          <button key={k} type="button" className={shown === k ? "on" : ""} aria-pressed={shown === k} disabled={k !== "all" && counts[k] === 0}
+            title={k === "jp" ? "日本株とJリート" : k === "us" ? "米国ETFと米国株" : undefined} onClick={() => setView(k)}>
+            {label}({counts[k]})
+          </button>
+        ))}
+      </div>
 
       <div className="grid pf-kpis">
         <Kpi label="評価額の合計">{jpy(sum.value)}</Kpi>
@@ -160,11 +173,13 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
         <p className="sub hold-cover">利回り・配当は、評価額の {(sum.coverage * 100).toFixed(0)}% にあたる銘柄(日本株・米国ETF)だけで計算しています。投資信託や、データにない銘柄は含みません。{unknown > 0 && `評価額を出せなかった銘柄が${unknown}件あり、合計に含めていません。`}</p>
       )}
 
-      <h3 className="pf-h">配当の内訳(日本株・米国)</h3>
-      <div className="two">
-        <DividendCard title="日本株・Jリートの配当" m={sum.byMarket.jp} tax={`${(JP_TAX * 100).toFixed(3)}%`} note="配当を計算できる日本株が、ありません。" />
-        <DividendCard title="米国ETFの配当(円に直した額)" m={sum.byMarket.us} tax={`約${(US_TAX_EFFECTIVE * 100).toFixed(1)}%(米国10%+日本)`} note="配当を計算できる米国ETFが、ありません。" />
-      </div>
+      {shown !== "fund" && <>
+        <h3 className="pf-h">配当の内訳{shown === "all" ? "(日本株・米国)" : ""}</h3>
+        <div className="two">
+          {shown !== "us" && <DividendCard title="日本株・Jリートの配当" m={sum.byMarket.jp} tax={`${(JP_TAX * 100).toFixed(3)}%`} note="配当を計算できる日本株が、ありません。" />}
+          {shown !== "jp" && <DividendCard title="米国ETFの配当(円に直した額)" m={sum.byMarket.us} tax={`約${(US_TAX_EFFECTIVE * 100).toFixed(1)}%(米国10%+日本)`} note="配当を計算できる米国ETFが、ありません。" />}
+        </div>
+      </>}
 
       <h3 className="pf-h">保有の一覧</h3>
       <div className="hold-scroll">
@@ -176,14 +191,14 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
 
       <h3 className="pf-h">全体の構成(評価額の比率)</h3>
       <div className="two">
-        <Bars title="資産の種類" rows={sum.byAsset} />
-        <Bars title="銘柄の比率(日本株)" rows={sum.byPosition.jp} />
-        <Bars title="銘柄の比率(米国ETF・米国株)" rows={sum.byPosition.us} />
-        <Bars title="銘柄の比率(投資信託)" rows={sum.byPosition.fund} />
-        <Bars title="業種・グループの比率" rows={sum.byGroup} />
-        <Bars title="規模の比率(日本株)" rows={sum.bySize} />
-        <Bars title="景気区分の比率(日本株)" rows={sum.byStyle} />
-        <Bars title="判定の比率(日本株)" rows={sum.byTier} />
+        {shown !== "fund" && <Bars title="資産の種類" rows={sum.byAsset} />}
+        {(shown === "all" || shown === "jp") && <Bars title="銘柄の比率(日本株)" rows={sum.byPosition.jp} />}
+        {(shown === "all" || shown === "us") && <Bars title="銘柄の比率(米国ETF・米国株)" rows={sum.byPosition.us} />}
+        {(shown === "all" || shown === "fund") && <Bars title="銘柄の比率(投資信託)" rows={sum.byPosition.fund} />}
+        {shown !== "fund" && <Bars title="業種・グループの比率" rows={sum.byGroup} />}
+        {shown !== "fund" && shown !== "us" && <Bars title="規模の比率(日本株)" rows={sum.bySize} />}
+        {shown !== "fund" && shown !== "us" && <Bars title="景気区分の比率(日本株)" rows={sum.byStyle} />}
+        {shown !== "fund" && shown !== "us" && <Bars title="判定の比率(日本株)" rows={sum.byTier} />}
       </div>
 
       <ul className="sub pf-notes">

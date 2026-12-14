@@ -140,6 +140,12 @@ export function buildPositions(raw: RawHolding[], stocks: Stock[], etfs: EtfData
   return out.sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
 }
 
+/** 画面の先頭の切り替え: すべて・日本株(Jリート込み)・米国株(ETF込み)・投資信託 */
+export type AssetView = "all" | Section;
+
+/** 切り替えで選んだ種類の銘柄だけにする("all" はそのまま) */
+export const filterPositions = (ps: Position[], view: AssetView): Position[] => (view === "all" ? ps : ps.filter((p) => p.section === view));
+
 /** 日本株と米国(ETF)の、配当の内訳。配当のデータがある銘柄だけで集計する */
 export interface MarketDividend {
   /** 配当のデータがある銘柄の数と、その評価額(円) */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Etf, EtfDataset, ReitDataset, Stock } from "../types";
 import type { RawHolding } from "./holdingsCsv";
-import { buildPositions, heldCodes, holdingKey, JP_TAX, removeHolding, summarize, US_TAX_EFFECTIVE } from "./holdings";
+import { buildPositions, filterPositions, heldCodes, holdingKey, JP_TAX, removeHolding, summarize, US_TAX_EFFECTIVE } from "./holdings";
 
 const stock = (code: string, o: Partial<Stock> & { price?: number; ttm?: number; sector?: string } = {}): Stock => ({
   code, name: `銘柄${code}`, sector: o.sector ?? "輸送用機器", size: o.size ?? "大型", style: o.style ?? "景気敏感", quality: o.quality ?? false,
@@ -190,5 +190,25 @@ describe("J-REITの保有(日本株のデータにないコードは、J-REITの
     const sum = summarize(ps);
     expect(sum.byAsset.map((x) => x.label)).toEqual(["Jリート", "日本株"]);
     expect(sum.byMarket.jp.dividend).toBe(100 * 120 + 70000);
+  });
+});
+
+describe("日本株・米国株・投資信託の切り替え(filterPositions)", () => {
+  const stocks = [stock("7203", { price: 3000, ttm: 120 })];
+  const raw: RawHolding[] = [jp("7203", 100, null, 3000, 300000), { section: "us", code: "VYM", name: "VYM", qty: 10, cost: 100, price: 120, value: 1200 },
+    { section: "fund", code: null, name: "投信A", qty: 10000, cost: null, price: null, value: 500000 }];
+  const ps = buildPositions(raw, stocks, ds([etf("VYM", 125, 3.2)], 150));
+  it("すべては、そのまま。種類を選ぶと、その種類の銘柄だけ", () => {
+    expect(filterPositions(ps, "all")).toHaveLength(3);
+    expect(filterPositions(ps, "jp").map((p) => p.code)).toEqual(["7203"]);
+    expect(filterPositions(ps, "us").map((p) => p.code)).toEqual(["VYM"]);
+    expect(filterPositions(ps, "fund").map((p) => p.name)).toEqual(["投信A"]);
+  });
+  it("選んだ種類だけで集計すると、評価額・配当・比率が、その種類だけになる", () => {
+    const us = summarize(filterPositions(ps, "us"));
+    expect(us.value).toBe(187500);
+    expect(us.byMarket.jp.dividend).toBe(0);
+    expect(us.byAsset.map((x) => x.label)).toEqual(["米国ETF"]);
+    expect(summarize(filterPositions(ps, "fund")).dividend).toBe(0);
   });
 });
