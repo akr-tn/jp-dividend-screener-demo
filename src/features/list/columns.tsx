@@ -72,7 +72,7 @@ const COLUMNS: Record<SortKey, Column> = {
   },
   code: { label: "コード", cls: () => "code-cell", render: (s) => s.code },
   name: { label: "銘柄", render: (s, { held }) => <>{s.name}{held.has(s.code) && <HeldBadge />}{s.quality && <span className="q-badge" title="優良銘柄(非減配・連続増配が基準以上で、警告なし)">優良</span>}{causeBadges(s.metrics).map((b) => <span key={b.key} className={`c-badge c-${b.key}${b.weak ? " weak" : ""}`} title={b.title}>{b.text}</span>)}</> },
-  sector: { label: "業種", render: (s) => s.sector ?? "-" },
+  sector: { label: "業種", cls: () => "sector-cell", render: (s) => s.sector ?? "-" },
   size: {
     label: "規模",
     render: (s) => (
