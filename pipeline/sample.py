@@ -49,7 +49,7 @@ def gen(code, policy, today, name=None):
          "debt_to_equity": round(rnd.uniform(10, 250), 1), "current_ratio": round(rnd.uniform(0.8, 2.5), 2),
          "fcf": rnd.uniform(-0.1, 1.5) * 3e11, "shares": rnd.uniform(5e8, 4e9),
          "fwd_per": round(rnd.uniform(7, 24), 1), "fwd_eps": round(prices[-1][1] / 13, 1),
-         "yield5y_avg": round(rnd.uniform(2, 5), 2), "ex_div_date": f"{today.year + 1}-03-30",
+         "yield5y_avg": round(rnd.uniform(2, 5), 2), "fwd_dps": round(prices[-1][1] * rnd.uniform(0.02, 0.05), 1), "ex_div_date": f"{today.year + 1}-03-30",
          "earnings_date": (today + timedelta(days=rnd.randint(3, 75))).isoformat(), "inst_pct": round(rnd.uniform(15, 60), 1),
          "target_mean": round(prices[-1][1] * rnd.uniform(0.9, 1.3), 1), "target_n": rnd.randint(1, 12), "rec_key": "buy",
          "w52_high": round(max(p[1] for p in prices[-250:]) * 1.02, 1), "w52_low": round(min(p[1] for p in prices[-250:]) * 0.98, 1),

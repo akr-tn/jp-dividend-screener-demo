@@ -32,6 +32,31 @@ def test_extras_hides_past_dates_and_thin_analyst_coverage():
 
 def test_extras_tolerates_old_data_without_cashflow_or_fields():
     x = build_extras({"fundamentals": {}}, TODAY, None)
-    assert all(v is None for v in x.values())
+    assert all(v is None for k, v in x.items() if k != "fwd_warn")
+    assert x["fwd_warn"] is False                                   # 注意書きは、予想配当が無いときは、出さない
     z = build_extras(raw(financials=[{"period_end": "2026-03-31", "net_income": -5.0}]), TODAY, 5000.0)
     assert z["total_return"] is None      # 赤字のときは、総還元性向を出さない
+
+
+def test_forward_yield_uses_yahoo_dividend_rate_over_our_price():
+    r = raw()
+    r["fundamentals"]["fwd_dps"] = 52.0
+    x = build_extras(r, TODAY, 1300.0, 49.0)
+    assert x["fwd_dps"] == 52.0 and x["fwd_yield"] == 4.0          # 52 ÷ 1300
+    assert x["fwd_diff"] == 6.1 and x["fwd_warn"] is False          # 実績(49円)より +6.1%
+
+
+def test_forward_yield_warns_when_far_from_actual():
+    r = raw()
+    r["fundamentals"]["fwd_dps"] = 136.0
+    x = build_extras(r, TODAY, 6000.0, 266.0)                       # 特別配当が実績に入っている例
+    assert x["fwd_diff"] == -48.9 and x["fwd_warn"] is True
+
+
+def test_forward_yield_is_empty_without_rate_or_price():
+    assert build_extras(raw(), TODAY, 1300.0, 49.0)["fwd_yield"] is None        # 予想配当が無い(ETF・REITなど)
+    r = raw(); r["fundamentals"]["fwd_dps"] = 52.0
+    x = build_extras(r, TODAY, None, 49.0)
+    assert x["fwd_yield"] is None and x["fwd_warn"] is False
+    r["fundamentals"]["fwd_dps"] = 52.0
+    assert build_extras(r, TODAY, 1300.0, None)["fwd_diff"] is None             # 実績が無ければ、差は出さない

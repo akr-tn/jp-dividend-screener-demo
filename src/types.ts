@@ -236,6 +236,8 @@ export interface Extras {
   fwd_per: number | null; fwd_eps: number | null;
   /** Yahooが計算した5年平均の配当利回り(%) */
   yield_avg5_yahoo: number | null;
+  /** Yahooの予想の年間配当(円)と、予想 ÷ 株価の利回り(%)。実績(直近12か月)との差(%)。差が大きい(30%以上)ときは fwd_warn。ETF・REITは null */
+  fwd_dps?: number | null; fwd_yield?: number | null; fwd_diff?: number | null; fwd_warn?: boolean;
   /** 今日以降の日付だけ(過去の日付は null) */
   ex_div_date: string | null; next_earnings: string | null;
   /** 機関投資家の保有比率(%) */
