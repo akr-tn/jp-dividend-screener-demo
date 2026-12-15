@@ -8,7 +8,7 @@ from collections import Counter
 from datetime import date
 
 from . import etf, parallel, rawcache, reit, sample, screen, yahoo
-from .config import RAW_PATH, load_screening, load_tickers, write_dataset
+from .config import RAW_PATH, load_screening, load_tickers, now_jst, write_dataset
 from .metrics import build
 from .relative import annotate
 from .yahoo import fetch_retry
@@ -206,6 +206,7 @@ def main():
     if cache is not None:
         records, missing = reuse_raw(cache, load_tickers())
         failed, fetched_on, changed, full_on = list(dict.fromkeys(cache["failed"])), cache["fetched_on"], False, cache["full_on"]
+        fetched_at = cache.get("fetched_at")   # 保存済みの生データを使うだけなら、取得した時刻のまま(再ビルドした時刻にしない)
         # 前回の取得で失敗した銘柄(上場廃止など)は、再計算のたびには取り直さない。取り直すのは、定期取得(全取得)のとき
         missing = [t for t in missing if t["code"] not in failed]
         if mode == "update":
@@ -227,16 +228,18 @@ def main():
         t1 = time.monotonic()
         records, failed = refresh_raw(candidates())
         fetched_on, changed, full_on = today, True, today
+        fetched_at = None
         print(f"FULL FETCH: {len(records)} stocks in {(time.monotonic() - t1) / 60:.1f} min")
     if not records:
         set_output(save_cache=etf_changed)
         sys.exit("no data fetched; keeping previous file")
     if changed:
-        rawcache.save(RAW_PATH, records, failed, fetched_on, full_on)
+        fetched_at = now_jst()   # 取得し終えた時刻(全取得は30分ほどかかるので、始めた時刻ではなく、終わった時刻)
+        rawcache.save(RAW_PATH, records, failed, fetched_on, full_on, fetched_at)
     # 計算は取得日を基準にする(保存済みの生データを後日使っても、株価の日付と窓がずれないように)
     stocks = [build(with_current_meta(r), fetched_on, quality=quality) for r in records]
     annotate(stocks)  # 業種内の相対評価(全銘柄が揃ってから)
-    write_dataset(stocks, fetched_on, sample=False, failed=failed, quality=quality)
+    write_dataset(stocks, fetched_on, sample=False, failed=failed, quality=quality, generated_at=fetched_at)
     set_output(save_cache=changed or etf_changed)
     print(f"ok {len(stocks)} stocks, failed {failed} (total {(time.monotonic() - t0) / 60:.1f} min)")
 

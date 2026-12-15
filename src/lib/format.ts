@@ -12,6 +12,12 @@ export const oku = (v: number | null | undefined): string => (v == null ? "-" : 
 /** "2027-03-30" -> "2027/03/30" */
 export const ymd = (iso: string | null | undefined): string => (iso ? iso.replace(/-/g, "/") : "-");
 
+/** 画面の「更新」: 取得し終えた時刻があれば "2026-12-15 16:05"(日本時間)、なければ日付だけ */
+export const updatedAt = (generated: string, generatedAt?: string | null): string => {
+  const m = generatedAt?.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);
+  return m ? `${m[1]} ${m[2]}` : generated;
+};
+
 /** "2026-12-08" -> "12/08" */
 export const md = (iso: string | null | undefined): string => (iso ? iso.slice(5).replace("-", "/") : "-");
 

@@ -8,6 +8,7 @@ import { useHashRoute } from "./hooks/useHashRoute";
 import { useListPrefs } from "./hooks/useListPrefs";
 import { useMyHoldings } from "./hooks/useMyHoldings";
 import { REIT_PREFS_KEY } from "./lib/etf";
+import { updatedAt } from "./lib/format";
 import { latestPriceDate } from "./lib/stocks";
 import { heldCodes } from "./lib/holdings";
 import StockList from "./features/list/StockList";
@@ -52,7 +53,7 @@ export default function App() {
       <header>
         <h1>JP Dividend Screener (Demo)</h1>
         <span id="meta">
-          {error ?? (data ? `更新: ${data.generated} / 株価: ${priceDate ?? "-"} 時点 / ${data.stocks.length}銘柄` : "読み込み中…")}
+          {error ?? (data ? `更新: ${updatedAt(data.generated, data.generated_at)} / 株価: ${priceDate ?? "-"} 時点 / ${data.stocks.length}銘柄` : "読み込み中…")}
         </span>
       </header>
       {data?.mock && (
