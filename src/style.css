@@ -163,17 +163,13 @@ table.full{min-width:2510px}   /* くわしく表示は、この幅より狭い�
 }
 table.simple{white-space:normal}
 table.simple th,table.full th{word-break:keep-all;overflow-wrap:anywhere}   /* 見出しは、決めた位置(label の「|」=wbr)で折り返す。「利回り偏差/値」のように、単語の途中で切れないように(それでも入らない見出しだけ、文字の途中で折り返す) */
-.wide-only,.wider-only{display:none}
-col.wide-only,col.wider-only{display:none}
+.wide-only{display:none}
+col.wide-only{display:none}
 .empty{margin:0;padding:24px 12px;text-align:center;color:var(--mut)}
 @media(min-width:1200px){
   .wide-only{display:table-cell}
   col.wide-only{display:table-column}
   th,td{padding:8px 12px}
-}
-@media(min-width:1440px){   /* 3つの点数の列は、さらに広い画面だけ(銘柄の列が、狭くなりすぎないように) */
-  .wider-only{display:table-cell}
-  col.wider-only{display:table-column}
 }
 .sc-hi{color:var(--good);font-weight:600}.sc-lo{color:var(--bad)}
 .groups{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
