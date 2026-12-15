@@ -112,10 +112,10 @@ table.full th.stock-cell,table.full th.code-cell,table.full th.fav-cell{backgrou
 .col-price,.col-yield{width:116px}.col-avg{width:92px}.col-yieldDev{width:100px}.col-inc,.col-nocut{width:84px}.col-buy{width:160px}.col-valueScore,.col-stability,.col-growth{width:80px}.col-pass{width:80px}
 .col-market{width:116px}.col-reach{width:84px}.col-payout{width:84px}.col-per,.col-pbr{width:72px}.col-earnings{width:96px}   /* くわしく表示の、追加の列 */
 table.full .col-stock{width:300px}
-table.full .col-buy{width:128px}table.full .col-earnings{width:114px}   /* 総合(中身は約66px)・決算日(約52px)は右寄せ。隣の列の中身との間が、ほかの数値の列(約63px)と同じくらいになる幅。広すぎると、間だけが空いて見える */
-table.full{min-width:2330px}   /* くわしく表示は、この幅より狭いときは、横にスクロール */
+table.full .col-buy{width:112px}table.full .col-earnings{width:114px}   /* 総合(中身は約66px)・決算日(約52px)は右寄せ。総合は、隣の列の中身との間が、チェックの列と同じ約45pxになる幅。広いと、間だけが空いて見える */
+table.full{min-width:2314px}   /* くわしく表示は、この幅より狭いときは、横にスクロール */
 @media(max-width:700px){
-  table.full .col-stock{width:230px}table.full{min-width:2260px}   /* スマホは、銘柄の列が画面の大半を占めないように、これまでの幅 */
+  table.full .col-stock{width:230px}table.full{min-width:2244px}   /* スマホは、銘柄の列が画面の大半を占めないように、これまでの幅 */
   table.full th.stock-cell,table.full td.stock-cell{left:32px}   /* ★の列(32px)のすぐ右に固定する。基本の left:44px より後ろに書く(前に書くと負けて、★との間に12pxのすき間ができ、後ろの文字が透けて見えた) */
 }
 /* コードの列は、一番左。広い画面では、コードと銘柄の両方を左に固定する(スマホは、銘柄だけを固定) */
