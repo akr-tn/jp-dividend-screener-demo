@@ -78,6 +78,7 @@ footer{max-width:var(--page);margin:0 auto;padding:8px 16px 32px;color:var(--mut
 .layout-toggle{margin-left:auto;display:flex;align-self:center;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .tabs .layout-toggle button{padding:3px 10px;font-size:13px;margin:0;border:0;border-radius:0}
 .tabs .layout-toggle button.on{background:var(--acc);color:#fff;font-weight:600}
+.basis-toggle + .layout-toggle{margin-left:8px}   /* 配当の基準の切り替えは、かんたん/くわしくの左隣(ウォッチなど、かんたん/くわしくがないタブでは、右端) */
 .who{display:flex;align-items:flex-start;gap:6px}
 .who-text{min-width:0;flex:1}
 .name-line{display:flex;align-items:center;gap:6px;min-width:0}

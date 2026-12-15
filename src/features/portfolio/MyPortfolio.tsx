@@ -5,6 +5,7 @@ import { decodeCsv, parseHoldingsCsv, type RawHolding } from "../../lib/holdings
 import { fmt, jpy } from "../../lib/format";
 import type { SavedHoldings } from "../../hooks/useMyHoldings";
 import Bars from "./Bars";
+import { DIV_BASIS_LABEL, type DivBasis } from "../../lib/dividend";
 import { useStickyHeader } from "../../hooks/useStickyHeader";
 
 interface Props {
@@ -19,6 +20,8 @@ interface Props {
   onOpen: (code: string) => void;
   onOpenEtf: (symbol: string) => void;
   onOpenReit: (code: string) => void;
+  /** 配当の基準(実績/予想)。日本株の年間配当に使う(切り替えは、一覧の上のボタン) */
+  basis: DivBasis;
 }
 
 /** 保有の一覧の並べ替えを、ブラウザに覚えておく(詳細を開いて戻っても、そのまま) */
@@ -106,7 +109,7 @@ function HoldTable({ positions, total, arrow, onSort, onOpen, onOpenEtf, onOpenR
   );
 }
 
-export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, etfError, reits, onOpen, onOpenEtf, onOpenReit }: Props) {
+export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, etfError, reits, onOpen, onOpenEtf, onOpenReit, basis }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [drag, setDrag] = useState(false);
@@ -135,7 +138,7 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
   const onDrop = (e: DragEvent) => { e.preventDefault(); setDrag(false); void read(e.dataTransfer.files); };
 
   const [view, setView] = useState<AssetView>("all");   // 日本株・米国株・投資信託の切り替え(読み込み直しても、そのまま)
-  const all = useMemo(() => (saved ? buildPositions(saved.holdings, stocks, etfs, reits) : []), [saved, stocks, etfs, reits]);
+  const all = useMemo(() => (saved ? buildPositions(saved.holdings, stocks, etfs, reits, basis) : []), [saved, stocks, etfs, reits, basis]);
   const counts = useMemo(() => ({ all: all.length, jp: filterPositions(all, "jp").length, us: filterPositions(all, "us").length, fund: filterPositions(all, "fund").length }), [all]);
   const shown: AssetView = view !== "all" && counts[view] === 0 ? "all" : view;   // 選んだ種類の銘柄を全部削除したら、すべてに戻す
   const filtered = useMemo(() => filterPositions(all, shown), [all, shown]);
@@ -186,6 +189,7 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
   }
 
   const unknown = positions.filter((p) => p.value == null).length;
+  const usedActualCount = positions.filter((p) => p.usedActual).length;
   return (
     <div className="pf hold">
       <div className="hold-bar">
@@ -214,7 +218,7 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
         <Kpi label="評価損益" sub={signed(sum.pnlPct, (x) => `${x.toFixed(1)}%`)}>{signed(sum.pnl, (x) => jpy(Math.abs(x)).replace("¥", (x < 0 ? "-" : "") + "¥"))}</Kpi>
         <Kpi label="現在の利回り" sub={`評価額で見た、配当のある銘柄の利回り`}>{fmt(sum.yieldNow, 2, "%")}</Kpi>
         <Kpi label="取得利回り" sub="買ったときの金額で見た利回り">{fmt(sum.yieldCost, 2, "%")}</Kpi>
-        <Kpi label="年間配当(税引前)" sub={`日本株・Jリート ${jpy(sum.byMarket.jp.dividend)}・米国 ${jpy(sum.byMarket.us.dividend)}`}>{jpy(sum.dividend)}</Kpi>
+        <Kpi label={`年間配当(税引前・${DIV_BASIS_LABEL[basis]})`} sub={`日本株・Jリート ${jpy(sum.byMarket.jp.dividend)}・米国 ${jpy(sum.byMarket.us.dividend)}`}>{jpy(sum.dividend)}</Kpi>
         <Kpi label="年間配当(税引後の目安)" sub={`税 日本株 ${(JP_TAX * 100).toFixed(3)}%${positions.some((p) => p.kind === "etf") ? `・米国ETF 約${(US_TAX_EFFECTIVE * 100).toFixed(1)}%` : ""}`}>{jpy(sum.dividendAfterTax)}</Kpi>
       </div>
       {sum.coverage < 0.999 && sum.value > 0 && (
@@ -246,7 +250,9 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
 
       <ul className="sub pf-notes">
         <li>一覧の「×」で、銘柄を、一覧から削除できます(このブラウザの保存だけが変わります。CSVのファイルは、変わりません)。</li>
-        <li>配当は、直近12か月の実績で、将来は保証されません。税引後は概算で、NISAは考えていません。</li>
+        <li>{basis === "forecast"
+          ? `日本株の配当は、会社の予想(Yahoo)×株数です。予想が取れない銘柄は、実績で代わりにしています${usedActualCount > 0 ? `(いま${usedActualCount}銘柄)` : ""}。米国ETF・Jリートは、予想を持たないので、直近12か月の実績です。`
+          : "配当は、直近12か月の実績です。"}将来は保証されません。税引後は概算で、NISAは考えていません。</li>
         <li>米国ETFは、CSVの取得単価を、ドルと見なして、為替(最新)で円に直します。評価額も、アプリのデータの株価と為替で出します。</li>
         <li>機械的な集計で、投資の助言ではありません。投資は、自己責任でお願いします。</li>
       </ul>

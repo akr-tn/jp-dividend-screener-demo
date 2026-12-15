@@ -492,6 +492,8 @@ def build(raw, today=None, quality=None):
     recent = [p for p in prices if p[0] >= cutoff]
     size, size_basis = resolve_size(raw.get("size"), m.get("market_cap"))
     extras = build_extras(raw, today, px, ttm)
+    # 予想の配当・利回りは、一覧でも使う(実績と切り替えて表示する)ので、一覧用の指標にも入れる。詳細の「予想の配当利回り」と同じ値
+    m["fwd_dps"], m["fwd_yield"], m["fwd_warn"] = extras["fwd_dps"], extras["fwd_yield"], extras["fwd_warn"]
     return {
         "code": raw["code"], "name": raw["name"], "sector": raw.get("sector"),
         "size": size, "size_basis": size_basis,                       # 大型/中型/小型 とその根拠(TOPIX or 時価総額)
