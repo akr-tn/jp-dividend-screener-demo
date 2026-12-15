@@ -1,5 +1,6 @@
 import gzip
 import json
+import re
 from datetime import date, timedelta
 
 import pytest
@@ -136,6 +137,8 @@ def test_full_fetch_saves_cache_then_reuse_skips_network(env, monkeypatch):
     assert by["8058"]["name"] == "三菱商事(改)" and by["8058"]["policy"] == "方針B"
     assert by["9433"]["style"] == "ディフェンシブ"
     assert second["generated"] == first["generated"] == TODAY.isoformat()        # 取得日のまま(今日の日付にしない)
+    # 取得し終えた時刻(日本時間)も、取得したときのまま。再ビルドした時刻にしない
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\+09:00", first["generated_at"]) and second["generated_at"] == first["generated_at"]
     assert [s["metrics"]["price"] for s in second["stocks"]] == [s["metrics"]["price"] for s in first["stocks"]]
 
 
@@ -431,3 +434,21 @@ def test_update_waits_a_quarter_of_the_delay_for_light_updates_only(seeded, monk
     fetch.main()
     assert sleeps.count(1.0) == 1 and sleeps.count(4.0) >= 1          # 8058(差分) は 4.0×0.25、9433(全部取り直し) は 4.0
     assert fetch.LIGHT_DELAY_SCALE == 0.25
+
+
+def test_reuse_from_old_cache_without_time_keeps_none(env, monkeypatch):
+    """取得した時刻を持たない古い保存の生データを使うだけなら、時刻は None(画面は日付だけを出す)。再ビルドした時刻を、取得した時刻として出さない"""
+    tickers = [{"code": "8058", "name": "三菱商事"}]
+    fake_fetch(monkeypatch, tickers, [])
+    monkeypatch.setenv("FETCH_MODE", "refresh")
+    fetch.main()
+    path = env / "cache" / "raw.json.gz"
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        data = json.load(f)
+    data.pop("fetched_at")
+    with gzip.open(path, "wt", encoding="utf-8") as f:
+        json.dump(data, f)
+    monkeypatch.setattr(fetch, "load_tickers", lambda: tickers)   # ウォッチ銘柄が増えていない(新しく取得する銘柄はない)
+    monkeypatch.setenv("FETCH_MODE", "reuse")
+    fetch.main()
+    assert read(env)["generated_at"] is None

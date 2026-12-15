@@ -1,5 +1,6 @@
 """パスと設定ファイルの読み込み(場所の定義はここだけ)。"""
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -60,16 +61,22 @@ def split_detail(stock: dict) -> tuple[dict, dict]:
     return lite, detail
 
 
+def now_jst() -> str:
+    """いまの日本時間(分まで)。例: 2026-12-15T16:05+09:00。画面の「更新」の時刻に使う"""
+    return datetime.now(timezone(timedelta(hours=9))).isoformat(timespec="minutes")
+
+
 def write_dataset(stocks: list[dict], generated, sample: bool, failed: list[str], quality: dict | None = None,
-                  mock: bool = False) -> None:
+                  mock: bool = False, generated_at: str | None = None) -> None:
     """quality: 優良銘柄の基準(画面の説明に使う)。mock: 更新ジョブの動作確認用に、合成データを出力したことを示す。
+    generated_at: データを取得し終えた時刻(日本時間のISO形式)。分からない(古い保存の生データを使った)ときは None で、画面は日付だけを出す。
     一覧(stocks.json)と、銘柄ごとの詳細(stock/<コード>.json)に分けて出す。詳細は、毎回、置き直す(外れた銘柄のファイルは消す)。"""
     lite, details = [], {}
     for s in stocks:
         a, b = split_detail(s)
         lite.append(a)
         details[s["code"]] = b
-    out = {"generated": generated.isoformat(), "sample": sample, "mock": mock, "failed": failed,
+    out = {"generated": generated.isoformat(), "generated_at": generated_at, "sample": sample, "mock": mock, "failed": failed,
            "quality_criteria": quality_criteria(quality), "stocks": lite}
     d = detail_dir()
     d.mkdir(parents=True, exist_ok=True)

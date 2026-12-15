@@ -16,13 +16,14 @@ RAW_VERSION = 2   # 2: キャッシュフローに、投資CF・財務CF・フ�
 MAX_AGE_DAYS = 7
 
 
-def save(path: Path, records: list[dict], failed: list[str], fetched_on: date, full_on: date | None = None) -> bool:
+def save(path: Path, records: list[dict], failed: list[str], fetched_on: date, full_on: date | None = None, fetched_at: str | None = None) -> bool:
     """records: [{"tk": 候補の情報(code, watch, reason, ...), "raw": yahoo.fetch の出力}]。失敗しても処理は止めない。
-    fetched_on: 取得した日(差分の更新でも、その日になる)。full_on: 全銘柄を取り直した日(差分の更新では、変わらない。省略すると fetched_on)。"""
+    fetched_on: 取得した日(差分の更新でも、その日になる)。full_on: 全銘柄を取り直した日(差分の更新では、変わらない。省略すると fetched_on)。
+    fetched_at: 取得し終えた時刻(日本時間のISO形式。画面の「更新」に出す)。省略できる(古い保存には、ない)。"""
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         payload = {"version": RAW_VERSION, "fetched_on": fetched_on.isoformat(), "full_on": (full_on or fetched_on).isoformat(),
-                   "failed": failed, "records": records}
+                   "fetched_at": fetched_at, "failed": failed, "records": records}
         with gzip.open(path, "wt", encoding="utf-8", compresslevel=6) as f:
             json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
         return True
@@ -32,7 +33,7 @@ def save(path: Path, records: list[dict], failed: list[str], fetched_on: date, f
 
 
 def load(path: Path, today: date | None = None, max_age_days: int = MAX_AGE_DAYS) -> dict | None:
-    """使える生データがあれば {"fetched_on": date, "full_on": date, "records": [...], "failed": [...]}、なければ None。
+    """使える生データがあれば {"fetched_on": date, "full_on": date, "fetched_at": str | None, "records": [...], "failed": [...]}、なければ None。
 
     ファイルがない・壊れている・形式のバージョンが違う・古すぎる、のどれでも None(=全取得に戻る)。
     """
@@ -49,7 +50,7 @@ def load(path: Path, today: date | None = None, max_age_days: int = MAX_AGE_DAYS
             print(f"RAW CACHE IGNORED: fetched on {fetched_on}, older than {max_age_days} days")
             return None
         full_on = date.fromisoformat(data["full_on"]) if data.get("full_on") else fetched_on   # 古い保存(full_on なし)は、取得した日に全部取ったもの
-        return {"fetched_on": fetched_on, "full_on": full_on, "records": data["records"], "failed": list(data.get("failed", []))}
+        return {"fetched_on": fetched_on, "full_on": full_on, "fetched_at": data.get("fetched_at"), "records": data["records"], "failed": list(data.get("failed", []))}
     except Exception as e:
         print(f"RAW CACHE IGNORED: unreadable ({e})")
         return None

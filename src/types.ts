@@ -286,6 +286,8 @@ export interface QualityCriteria {
 
 export interface Dataset {
   generated: string;
+  /** データを取得し終えた時刻(日本時間のISO形式。例: 2026-12-15T16:05+09:00)。古いデータには無い(そのときは、日付だけを出す) */
+  generated_at?: string | null;
   sample: boolean;
   failed: string[];
   /** 更新ジョブの動作確認用に、取得を飛ばして合成データを出力したか(画面に帯を出す) */
