@@ -5,6 +5,7 @@ import { decodeCsv, parseHoldingsCsv, type RawHolding } from "../../lib/holdings
 import { fmt, jpy } from "../../lib/format";
 import type { SavedHoldings } from "../../hooks/useMyHoldings";
 import Bars from "./Bars";
+import { useStickyHeader } from "../../hooks/useStickyHeader";
 
 interface Props {
   /** 読み込んだ保有銘柄と、その更新(状態は、App が持つ。一覧の「保有」の印と共有するため) */
@@ -76,6 +77,35 @@ function DividendCard({ title, m, tax, note }: { title: string; m: MarketDividen
 }
 
 /** 自分の保有銘柄(SBI証券・楽天証券の保有証券のCSV)を、ブラウザの中だけで読み、利回り・比率を見せる。複数のファイル(例: SBIと楽天)を、一度に選んで、まとめて読める */
+/** 保有の一覧の表。見出しの行は、下にスクロールしても、画面の上に固定する(すべて・ウォッチの表と同じ。useStickyHeader) */
+function HoldTable({ positions, total, arrow, onSort, onOpen, onOpenEtf, onOpenReit, onRemove }: {
+  positions: Position[]; total: number; arrow: (key: HoldSortKey) => string; onSort: (key: HoldSortKey) => void;
+  onOpen: (c: string) => void; onOpenEtf: (s: string) => void; onOpenReit: (c: string) => void; onRemove: (p: Position) => void;
+}) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  useStickyHeader(wrap, head);
+  return (
+    <>
+      <div className="sticky-head" ref={head} />   {/* 横にスクロールする表の、固定する見出し(useStickyHeader が、中身を作る) */}
+      <div className="hold-scroll" ref={wrap}>
+        <table className="hold-table">
+          <thead><tr>
+            <th onClick={() => onSort("name")} title="押すと、銘柄名の五十音順に並びます(もう一度押すと、逆順)">銘柄{arrow("name")}</th>
+            <th className="num" onClick={() => onSort("value")} title="押すと、評価額の大きい順に並びます(もう一度押すと、逆順)">評価額{arrow("value")}</th>
+            <th className="num" onClick={() => onSort("value")} title="評価額の比率。評価額と同じ順に並びます">比率{arrow("value")}</th>
+            <th className="num" onClick={() => onSort("yieldNow")} title="年間配当 ÷ 評価額。押すと、高い順に並びます(もう一度押すと、逆順)">現在利回り{arrow("yieldNow")}</th>
+            <th className="num" onClick={() => onSort("yieldCost")} title="年間配当 ÷ 取得額。押すと、高い順に並びます(もう一度押すと、逆順)">取得利回り{arrow("yieldCost")}</th>
+            <th className="num" onClick={() => onSort("dividend")} title="押すと、年間配当の大きい順に並びます(もう一度押すと、逆順)">年間配当(税引前){arrow("dividend")}</th>
+            <th onClick={() => onSort("tier")} title="押すと、判定の良い順(厳選が先)に並びます(もう一度押すと、逆順)">判定{arrow("tier")}</th>
+          </tr></thead>
+          <tbody>{positions.map((p) => <Row key={p.key} p={p} total={total} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} onRemove={onRemove} />)}</tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
 export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, etfError, reits, onOpen, onOpenEtf, onOpenReit }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [skipped, setSkipped] = useState<string[]>([]);
@@ -200,20 +230,7 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
       </>}
 
       <h3 className="pf-h">保有の一覧</h3>
-      <div className="hold-scroll">
-        <table className="hold-table">
-          <thead><tr>
-            <th onClick={() => onSort("name")} title="押すと、銘柄名の五十音順に並びます(もう一度押すと、逆順)">銘柄{arrow("name")}</th>
-            <th className="num" onClick={() => onSort("value")} title="押すと、評価額の大きい順に並びます(もう一度押すと、逆順)">評価額{arrow("value")}</th>
-            <th className="num" onClick={() => onSort("value")} title="評価額の比率。評価額と同じ順に並びます">比率{arrow("value")}</th>
-            <th className="num" onClick={() => onSort("yieldNow")} title="年間配当 ÷ 評価額。押すと、高い順に並びます(もう一度押すと、逆順)">現在利回り{arrow("yieldNow")}</th>
-            <th className="num" onClick={() => onSort("yieldCost")} title="年間配当 ÷ 取得額。押すと、高い順に並びます(もう一度押すと、逆順)">取得利回り{arrow("yieldCost")}</th>
-            <th className="num" onClick={() => onSort("dividend")} title="押すと、年間配当の大きい順に並びます(もう一度押すと、逆順)">年間配当(税引前){arrow("dividend")}</th>
-            <th onClick={() => onSort("tier")} title="押すと、判定の良い順(厳選が先)に並びます(もう一度押すと、逆順)">判定{arrow("tier")}</th>
-          </tr></thead>
-          <tbody>{positions.map((p) => <Row key={p.key} p={p} total={sum.value} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} onRemove={remove} />)}</tbody>
-        </table>
-      </div>
+      <HoldTable positions={positions} total={sum.value} arrow={arrow} onSort={onSort} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} onRemove={remove} />
 
       <h3 className="pf-h">全体の構成(評価額の比率)</h3>
       <div className="two">

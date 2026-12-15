@@ -401,6 +401,8 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .hold-actions{display:flex;gap:6px}
 .hold-cover{margin:0 0 6px}
 .hold-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.hold-scroll.fit-page{overflow:clip}   /* 横にはみ出さないときは、枠をスクロールする要素にしない(見出しを、画面の上に固定するため。useStickyHeader) */
+.hold-scroll.fit-page thead th{position:sticky;top:0;z-index:5;background:var(--card);box-shadow:inset 0 -1px 0 var(--line)}
 .hold-table{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
 .hold-table th,.hold-table td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}
 .hold-table tbody tr:last-child td{border-bottom:0}
