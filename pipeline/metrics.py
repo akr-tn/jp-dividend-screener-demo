@@ -490,7 +490,7 @@ def build(raw, today=None, quality=None):
     cutoff = (today - timedelta(days=365 * PRICE_CHART_YEARS)).isoformat()
     recent = [p for p in prices if p[0] >= cutoff]
     size, size_basis = resolve_size(raw.get("size"), m.get("market_cap"))
-    extras = build_extras(raw, today, px)
+    extras = build_extras(raw, today, px, ttm)
     return {
         "code": raw["code"], "name": raw["name"], "sector": raw.get("sector"),
         "size": size, "size_basis": size_basis,                       # 大型/中型/小型 とその根拠(TOPIX or 時価総額)

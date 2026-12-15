@@ -28,6 +28,8 @@ function Extras({ s, x }: { s: Stock; x: ExtrasData }) {
     ["次回の決算発表(予定)", x.next_earnings ? ymd(x.next_earnings) : null],
     ["予想PER", x.fwd_per == null ? null : `${fmt(x.fwd_per, 1)}(実績 ${fmt(s.metrics.per, 1)})`],
     ["予想EPS", x.fwd_eps == null ? null : price(x.fwd_eps)],
+    ["予想の配当利回り(Yahoo)", x.fwd_yield == null ? null
+      : `${fmt(x.fwd_yield, 2, "%")}(予想配当 ${fmt(x.fwd_dps, 1, "円")}${x.fwd_diff == null ? "" : `・実績より ${x.fwd_diff >= 0 ? "+" : ""}${fmt(x.fwd_diff, 0, "%")}`})${x.fwd_warn ? " ※実績と大きく違う" : ""}`],
     ["Yahooの5年平均利回り", x.yield_avg5_yahoo == null ? null : fmt(x.yield_avg5_yahoo, 2, "%")],
     [`営業CFの配当カバー(${x.cf_year ?? "-"}期)`, x.cash_div_cover == null ? null : fmt(x.cash_div_cover, 1, "倍")],
     ["配当の現金支払い", x.div_paid == null ? null : yen(x.div_paid)],
@@ -41,7 +43,7 @@ function Extras({ s, x }: { s: Stock; x: ExtrasData }) {
   return (
     <Card title="参考情報(総合スコアには使っていません)">
       <div className="grid">{items.map(([l, v]) => <Kpi key={l} label={l}>{v ?? "-"}</Kpi>)}</div>
-      <p className="biz-note">Yahoo Financeの値です。予想・目標株価は、アナリストの予想で、当たる保証はありません。日付は変わることがあります。</p>
+      <p className="biz-note">Yahoo Financeの値です。予想・目標株価は、アナリストの予想で、当たる保証はありません。日付は変わることがあります。予想の配当利回りは、Yahooの「予想の年間配当」÷ 株価で、会社の公式の配当予想とは限りません。実績(直近12か月)と30%以上違うときは、特別配当や年度の変更、Yahooの誤りの可能性があります。</p>
     </Card>
   );
 }

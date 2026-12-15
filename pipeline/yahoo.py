@@ -87,6 +87,7 @@ def fundamentals_from_info(info, earnings_date):
         # 参考情報(採点には使わない)
         "fwd_per": info.get("forwardPE"), "fwd_eps": info.get("epsForward"),
         "yield5y_avg": info.get("fiveYearAvgDividendYield"),     # Yahoo が計算した5年平均の配当利回り(%)
+        "fwd_dps": info.get("dividendRate"),                     # Yahoo の予想の年間配当(1株・円)。会社の公式予想そのものではない。ETF・REITは空
         "ex_div_date": iso_date(info.get("exDividendDate")),
         # 次の決算発表の予定日。カレンダー(Yahooの予定。会社の発表前は、前年からの推定を含む)を優先し、なければ info から
         "earnings_date": earnings_date,
