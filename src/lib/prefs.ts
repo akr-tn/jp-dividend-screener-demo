@@ -1,5 +1,6 @@
 import type { SortDir, SortKey } from "./stocks";
 import { defaultFilters, type Filters } from "./stocks";
+import { isPresetId } from "./presets";
 import { WATCH_SORT_KEYS, type WatchSort } from "./watch";
 
 /** 一覧の表示設定(絞り込み・並び順・かんたん/くわしく)。詳細画面から戻っても、再読み込みしても残す */
@@ -51,6 +52,7 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
       market: f.market === "プライム" || f.market === "スタンダード" || f.market === "グロース" ? f.market : "",
       fyMonth: typeof f.fyMonth === "number" && Number.isInteger(f.fyMonth) && f.fyMonth >= 1 && f.fyMonth <= 12 ? f.fyMonth : 0,
       earnDays: typeof f.earnDays === "number" && f.earnDays > 0 && f.earnDays <= 366 ? Math.round(f.earnDays) : 0,
+      preset: isPresetId(f.preset) ? f.preset : "",
       style: f.style === "ディフェンシブ" || f.style === "景気敏感" || f.style === "中間" ? f.style : "",
     },
     sortKey: typeof r.sortKey === "string" && isSortKey(r.sortKey) ? r.sortKey : fallback.sortKey,
