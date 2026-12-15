@@ -162,7 +162,10 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
             cashflow.append({"period_end": col.strftime("%Y-%m-%d"), "op_cf": g(col, "Operating Cash Flow"),
                              "div_paid": None if div is None else abs(div),               # 支払いは負の値で返るので、正にそろえる
                              "buyback": None if iss is None else max(0.0, -iss),          # 株式の純発行がマイナス=自社株買い
-                             "capex": g(col, "Capital Expenditure")})
+                             "capex": g(col, "Capital Expenditure"),
+                             # 財務の推移のグラフ用(投資・財務のキャッシュフロー、フリーキャッシュフロー)
+                             "inv_cf": g(col, "Investing Cash Flow"), "fin_cf": g(col, "Financing Cash Flow"),
+                             "fcf": g(col, "Free Cash Flow")})
         cashflow.sort(key=lambda r: r["period_end"])
     except Exception as e:
         print(f"  cashflow skipped: {e}")

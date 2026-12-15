@@ -4,6 +4,7 @@ import { useStockDetail } from "../../hooks/useStockDetail";
 import { fmt, md, oku, price, yen, ymd } from "../../lib/format";
 import { causeBadges, tierOf } from "../../lib/wording";
 import BarChart from "../../components/charts/BarChart";
+import TrendCharts from "./TrendCharts";
 import PriceChart from "../../components/charts/PriceChart";
 import YieldChart from "../../components/charts/YieldChart";
 import FinancialsTable from "./FinancialsTable";
@@ -150,6 +151,9 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
           {d.quarters && <Card title="業績(四半期)"><QuarterlyCard quarters={d.quarters} yoy={m.quarter_yoy} /></Card>}
         </div>
       )}
+
+      {/* 決算期ごとの推移のグラフは、詳細の一番下に置く(上の方は、利回り・配当・判定を優先) */}
+      {d?.trends && <TrendCharts rows={d.trends} />}
     </section>
   );
 }

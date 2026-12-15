@@ -164,6 +164,22 @@ export interface QuarterYoy {
   stale: boolean;
   items: { revenue: QuarterChange | null; op_income: QuarterChange | null; net_income: QuarterChange | null };
 }
+/** 決算期ごとの推移(詳細の「財務の推移」のグラフ用)。金額は円。取れない値は null */
+export interface Trend {
+  year: number;
+  period_end: string;
+  revenue: number | null; op_income: number | null; net_income: number | null;
+  /** 1株利益(円)・その期の1株配当(円) */
+  eps: number | null; dps: number | null;
+  /** 比率(%) */
+  op_margin: number | null; net_margin: number | null; revenue_growth: number | null; profit_growth: number | null;
+  roe: number | null; equity_ratio: number | null; payout: number | null;
+  /** 決算期末の株価で見た倍率 */
+  per: number | null; pbr: number | null;
+  /** キャッシュフロー(営業・投資・財務・フリー) */
+  op_cf: number | null; inv_cf: number | null; fin_cf: number | null; fcf: number | null;
+}
+
 export interface Financial {
   year: number;
   revenue: number | null;
@@ -221,6 +237,8 @@ export interface StockDetailData {
   yield_history: Point[];
   price_history: Point[];
   financials: Financial[];
+  /** 決算期ごとの推移(最大5期)。古いデータには無い */
+  trends?: Trend[];
   /** 直近の四半期(最大5つ)。古いデータには無い */
   quarters?: Quarter[];
   /** 判定の各ルールの根拠(Signal.reasons) */

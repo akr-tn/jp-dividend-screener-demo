@@ -9,6 +9,7 @@ from .classify import resolve_size, style_for
 from .config import quality_criteria
 from .checklist import build_checklist
 from .extras import build_extras
+from .trends import build_trends
 from .scoring import buy_signal
 
 
@@ -509,6 +510,7 @@ def build(raw, today=None, quality=None):
         "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],
         "yield_history": yh, "price_history": weekly(recent),
+        "trends": build_trends(raw, prices, annual),   # 決算期ごとの推移(詳細の「財務の推移」のグラフ用)
         "financials": [{k: v for k, v in f.items() if k != "period_end"} for f in raw.get("financials", [])],
         "quarters": (raw.get("quarterly") or [])[-5:],
         "updated": today.isoformat(),
