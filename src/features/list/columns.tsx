@@ -202,9 +202,7 @@ const COLUMNS: Record<SortKey, Column> = {
 export type Layout = "simple" | "full";
 
 /** かんたん表示で、広い画面(1200px以上)のときだけ出す列。狭い画面では隠す(横にスクロールさせないため) */
-export const WIDE_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["size", "style", "inc", "nocut", "valueScore", "stability", "growth", "pass"]);
-/** そのうち、さらに広い画面(1440px以上)のときだけ出す列(3つの点数。銘柄の列が、狭くなりすぎないように) */
-export const WIDER_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["valueScore", "stability", "growth"]);
+export const WIDE_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["size", "style", "inc", "nocut", "pass"]);
 
 /**
  * 表示ごとの列の並び(絞り込みの有無に関わらず同じ)。お気に入り(★)は、一番左に、単独の列。株価・利回りの列には、買い時の株価・利回りも、下の行に出す
@@ -214,7 +212,7 @@ export const WIDER_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["valueScore", 
  * full: すべての列(横に長いので、コードと銘柄は左に固定する)
  */
 export const VIEW_COLUMNS: Record<Layout, SortKey[]> = {
-  simple: ["fav", "code", "stock", "size", "style", "price", "yield", "inc", "nocut", "valueScore", "stability", "growth", "pass", "buy"],
+  simple: ["fav", "code", "stock", "size", "style", "price", "yield", "inc", "nocut", "pass", "buy"],
   full: ["fav", "code", "stock", "sector", "market", "size", "style", "price", "yield", "reach", "avg", "yieldDev", "inc", "nocut", "payout", "per", "pbr", "valueScore", "stability", "growth", "pass", "buy", "lastBuy", "earnings"],     // 配当性向・PER・PBRは、くわしくだけ(かんたんは、詳細画面で見る
 };
 

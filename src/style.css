@@ -162,17 +162,13 @@ table.full{min-width:2510px}   /* くわしく表示は、この幅より狭い�
   table.full .col-fav{width:44px}table.full .col-code{width:56px}table.full .col-stock{width:160px}table.full .col-sector{width:100px}table.full .col-market{width:100px}table.full .col-size{width:56px}table.full .col-style{width:98px}table.full .col-price{width:100px}table.full .col-yield{width:84px}table.full .col-reach{width:58px}table.full .col-avg{width:72px}table.full .col-yieldDev{width:64px}table.full .col-inc{width:60px}table.full .col-nocut{width:56px}table.full .col-payout{width:60px}table.full .col-per{width:56px}table.full .col-pbr{width:54px}table.full .col-valueScore{width:54px}table.full .col-stability{width:54px}table.full .col-growth{width:54px}table.full .col-pass{width:64px}table.full .col-buy{width:112px}table.full .col-earnings{width:76px}table.full .col-lastBuy{width:76px}
 }
 table.simple{white-space:normal}
-.wide-only,.wider-only{display:none}
-col.wide-only,col.wider-only{display:none}
+.wide-only{display:none}
+col.wide-only{display:none}
 .empty{margin:0;padding:24px 12px;text-align:center;color:var(--mut)}
 @media(min-width:1200px){
   .wide-only{display:table-cell}
   col.wide-only{display:table-column}
   th,td{padding:8px 12px}
-}
-@media(min-width:1440px){   /* 3つの点数の列は、さらに広い画面だけ(銘柄の列が、狭くなりすぎないように) */
-  .wider-only{display:table-cell}
-  col.wider-only{display:table-column}
 }
 .sc-hi{color:var(--good);font-weight:600}.sc-lo{color:var(--bad)}
 .groups{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
