@@ -4,6 +4,7 @@ import { useStockDetail } from "../../hooks/useStockDetail";
 import { fmt, md, oku, price, yen, ymd } from "../../lib/format";
 import { causeBadges, tierOf } from "../../lib/wording";
 import BarChart from "../../components/charts/BarChart";
+import TrendCharts from "./TrendCharts";
 import PriceChart from "../../components/charts/PriceChart";
 import YieldChart from "../../components/charts/YieldChart";
 import FinancialsTable from "./FinancialsTable";
@@ -143,6 +144,8 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
           <p className="biz-note">Yahoo Financeの英文の説明です(日本語の説明は取得できません)。日本語で読むには、ブラウザの翻訳機能が使えます。</p>
         </Card>
       )}
+
+      {d?.trends && <TrendCharts rows={d.trends} />}
 
       {d && (
         <div className="two">

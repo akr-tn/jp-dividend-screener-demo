@@ -9,7 +9,7 @@ export function inlineDetail(s: Stock): StockDetailData {
   return {
     business: x.business, industry_en: x.industry_en, website: x.website, employees: x.employees, extras: x.extras,
     annual_dividends: x.annual_dividends ?? [], yield_history: x.yield_history ?? [], price_history: x.price_history ?? [],
-    financials: x.financials ?? [], quarters: x.quarters, reasons: s.signal.reasons ?? [],
+    financials: x.financials ?? [], trends: x.trends, quarters: x.quarters, reasons: s.signal.reasons ?? [],
   };
 }
 
