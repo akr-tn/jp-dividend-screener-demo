@@ -3,8 +3,10 @@ import type { EtfDataset, QualityCriteria, ReitDataset, Stock } from "../../type
 import type { SavedHoldings } from "../../hooks/useMyHoldings";
 import type { EtfPrefs } from "../../lib/etf";
 import type { ListPrefs } from "../../lib/prefs";
-import { defaultDir, filterStocks, sortStocks, type SortKey } from "../../lib/stocks";
+import { defaultDir, defaultFilters, filterStocks, sortStocks, type SortKey } from "../../lib/stocks";
 import FilterBar from "./FilterBar";
+import PresetBar from "./PresetBar";
+import { presetOf, type PresetId } from "../../lib/presets";
 import StockTable from "./StockTable";
 import ChecklistTable from "./ChecklistTable";
 import EtfList from "../etf/EtfList";
@@ -59,6 +61,9 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
   const qualityCount = useMemo(() => stocks.filter((s) => s.quality).length, [stocks]);
   const watchCount = useMemo(() => stocks.filter((s) => s.watch).length, [stocks]);
   const total = watching ? watchCount : stocks.length;
+  const presetBase = useMemo(() => (watching ? stocks.filter((s) => s.watch) : stocks), [stocks, watching]);
+  // プリセットを押すと、いまの絞り込みを置き換えて、並び順も、そのプリセットに合わせる
+  const pickPreset = (id: PresetId) => onPrefs({ ...prefs, filters: { ...defaultFilters, preset: id }, sortKey: presetOf(id).sort, sortDir: defaultDir(presetOf(id).sort) });
 
   const onSort = (k: SortKey) => {
     if (k === sortKey) onPrefs({ ...prefs, sortDir: sortDir === 1 ? -1 : 1 });
@@ -91,6 +96,7 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
         </div>}
       </div>
       {guideView ? <Glossary criteria={criteria} /> : pfView ? <MyPortfolio saved={holdings} onSaved={onHoldings} stocks={stocks} etfs={etfs} etfError={etfError} reits={reits} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} /> : etfView ? <EtfList etfs={etfs} error={etfError} prefs={etfPrefs} onPrefs={onEtfPrefs} onOpen={onOpenEtf} /> : reitView ? <ReitList reits={reits} error={reitError} prefs={reitPrefs} onPrefs={onReitPrefs} onOpen={onOpenReit} /> : <>
+      <PresetBar stocks={presetBase} active={filters.preset} onPick={pickPreset} onClear={() => onPrefs({ ...prefs, filters: { ...filters, preset: "" } })} />
       <FilterBar filters={filters} onChange={(f) => onPrefs({ ...prefs, filters: f })} qualityCount={qualityCount} heldCount={held.size} />
       {/* 優良の基準は、いつも同じ場所に置く(「優良のみ」を押しても、表の位置がずれないように) */}
       {!watching && <details className="q-note">

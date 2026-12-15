@@ -1,4 +1,5 @@
 import type { Market, Size, Stock, Style } from "../types";
+import { presetMatches, type PresetId } from "./presets";
 import { passCount } from "./watch";
 
 export type SortKey =
@@ -35,9 +36,11 @@ export interface Filters {
   earnDays: number;
   /** 利回りの背景: increase=増配(配当が増えた) / drop=株価の大幅下落 / ""=すべて(「両方」は、どちらにも含む) */
   cause: "" | "increase" | "drop";
+  /** ワンクリックの絞り込み(presets.ts)。"" = 使わない。ほかの絞り込みと、あわせて使える */
+  preset: PresetId | "";
 }
 
-export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, onlyBuy: false, onlyFav: false, onlyHeld: false, onlyQuality: false, market: "", fyMonth: 0, earnDays: 0, size: "", style: "", cause: "" };
+export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, onlyBuy: false, onlyFav: false, onlyHeld: false, onlyQuality: false, market: "", fyMonth: 0, earnDays: 0, size: "", style: "", cause: "", preset: "" };
 
 /** 初期値から変わっている絞り込みの数(検索の文字も1つと数える)。0 なら、リセットする必要がない */
 export function changedFilterCount(f: Filters): number {
@@ -133,7 +136,8 @@ export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<stri
       (!f.market || s.market === f.market) &&
       (f.fyMonth <= 0 || s.metrics.fy_month === f.fyMonth) &&
       (f.earnDays <= 0 || (daysToEarnings(s, today) ?? Infinity) <= f.earnDays) &&
-      (!f.cause || s.metrics.yield_cause === f.cause || s.metrics.yield_cause === "both"),
+      (!f.cause || s.metrics.yield_cause === f.cause || s.metrics.yield_cause === "both") &&
+      (!f.preset || presetMatches(f.preset, s)),
   );
 }
 
