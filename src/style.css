@@ -99,6 +99,8 @@ table.full .who .sub{display:none}   /* くわしく表示は、コードと業�
 /* 行の高さを一定にする(2段のセルがある行と、ない行で、高さが変わらないように) */
 tbody td{height:62px}
 .nw{white-space:nowrap}
+.reset-filters{border:1px solid var(--bd,#d0d7de);background:none;color:var(--acc);cursor:pointer;font-size:13px;padding:3px 10px;border-radius:6px}
+.reset-filters:disabled{color:var(--mut);cursor:default;opacity:.55}
 .more-toggle{border:0;background:none;color:var(--acc);cursor:pointer;font-size:13px;padding:2px 4px}
 .stock-cell{white-space:normal;overflow:hidden}
 table.full th.fav-cell,table.full td.fav-cell{position:sticky;left:0;z-index:3;background:inherit}   /* くわしく表示は、お気に入りも左に固定 */
