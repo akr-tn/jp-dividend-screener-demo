@@ -500,6 +500,7 @@ def build(raw, today=None, quality=None):
         "style": style_for(raw.get("sector"), raw.get("style")),      # ディフェンシブ/景気敏感/中間(業種+個別上書き)
         "market": raw.get("market"),                                   # プライム/スタンダード/グロース(JPXの一覧から。ない銘柄は None)
         "earnings_date": extras["next_earnings"],                      # 次の決算発表の予定日(過去の日付は None)
+        "ex_div_date": extras["ex_div_date"],                          # 次の権利落ち日(一覧の「権利付き最終日」の列用。過去の日付は None)
         "quality": is_quality(nocut, inc, signal["warnings"], quality, m.get("payout"), m.get("roe"),
                               m.get("market_cap"), raw.get("avg_turnover"), m.get("yield")),
         "policy": raw.get("policy", ""), "metrics": m,

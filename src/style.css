@@ -119,13 +119,13 @@ table.full th.stock-cell,table.full th.code-cell,table.full th.fav-cell{backgrou
 /* 列の幅(PC)。かんたんは、銘柄の列が、残りの幅を使う */
 .col-fav{width:44px}.col-code{width:64px}.col-sector{width:132px}.col-size{width:80px}.col-style{width:124px}
 .col-price,.col-yield{width:116px}.col-avg{width:92px}.col-yieldDev{width:100px}.col-inc,.col-nocut{width:84px}.col-buy{width:112px}.col-valueScore,.col-stability,.col-growth{width:80px}.col-pass{width:80px}
-.col-market{width:116px}.col-reach{width:84px}.col-payout{width:84px}.col-per,.col-pbr{width:72px}.col-earnings{width:96px}   /* くわしく表示の、追加の列 */
+.col-market{width:116px}.col-reach{width:84px}.col-payout{width:84px}.col-per,.col-pbr{width:72px}.col-earnings{width:96px}.col-lastBuy{width:112px}   /* くわしく表示の、追加の列 */
 table.full .col-stock{width:340px}
 @media(min-width:701px){table.full .col-sector{width:148px}table.full .col-market{width:124px}table.full .col-style{width:132px}}   /* PCのくわしくは、文字の列(銘柄・業種・市場・景気区分)だけ、少し広げる。数値の列は、間隔をそろえたので、変えない */
-table.full .col-earnings{width:114px}   /* 総合(.col-buy。かんたんと共通)は、中身が約66pxで、右寄せ。隣の列の中身との間が、チェックの列と同じ約45pxになる幅(112px)。広いと、間だけが空いて見える。決算日は、中身が約52px */
-table.full{min-width:2390px}   /* くわしく表示は、この幅より狭いときは、横にスクロール */
+table.full .col-earnings{width:114px}table.full .col-lastBuy{width:120px}   /* 総合(.col-buy。かんたんと共通)は、中身が約66pxで、右寄せ。隣の列の中身との間が、チェックの列と同じ約45pxになる幅(112px)。広いと、間だけが空いて見える。決算日は、中身が約52px */
+table.full{min-width:2510px}   /* くわしく表示は、この幅より狭いときは、横にスクロール */
 @media(max-width:700px){
-  table.full .col-stock{width:clamp(88px,calc(100vw - 312px),232px)}table.full{min-width:2110px}   /* スマホは、銘柄の列を、かんたんと同じ幅にする(画面の幅 − ★・コード・株価・利回り・総合の列 − 余白。狭すぎず・広すぎないよう、88〜232px) */
+  table.full .col-stock{width:clamp(88px,calc(100vw - 312px),232px)}table.full{min-width:2230px}   /* スマホは、銘柄の列を、かんたんと同じ幅にする(画面の幅 − ★・コード・株価・利回り・総合の列 − 余白。狭すぎず・広すぎないよう、88〜232px) */
   table.full th.stock-cell,table.full td.stock-cell{left:32px}   /* ★の列(32px)のすぐ右に固定する。基本の left:44px より後ろに書く(前に書くと負けて、★との間に12pxのすき間ができ、後ろの文字が透けて見えた) */
 }
 /* コードの列は、一番左。広い画面では、コードと銘柄の両方を左に固定する(スマホは、銘柄だけを固定) */
@@ -134,32 +134,32 @@ table.full{min-width:2390px}   /* くわしく表示は、この幅より狭い�
   table.full th.code-cell{background:var(--card)}
   table.full th.stock-cell,table.full td.stock-cell{left:calc(var(--fav-w,44px) + var(--code-w,64px))}
 }
-/* くわしく(PC): 画面が広いときは、横にスクロールせず、全23列が収まるように、列の幅・文字・余白を、画面の幅に合わせて詰める(列の幅は固定のまま。絞り込みで、幅が動かないように)。
+/* くわしく(PC): 画面が広いときは、横にスクロールせず、全24列が収まるように、列の幅・文字・余白を、画面の幅に合わせて詰める(列の幅は固定のまま。絞り込みで、幅が動かないように)。
    収まらない幅(1440px未満)は、これまでどおり、横にスクロールする。幅の合計は、画面の幅 − 余白32px − スクロールバー約17px より、小さくなるようにしてある */
 .page.list:has(table.full){--page:2000px}   /* くわしくは、一覧の標準の幅(1500px)より広く使う(広い画面で、全列を出すため) */
 .sector-cell{overflow:hidden;text-overflow:ellipsis}
 /* 注意: 狭い段(1440px)から、広い段(1820px)の順に書く。広い画面は、どの段の条件にも当てはまるので、あとに書いたものが勝つ=いちばん広い段が効く */
-@media(min-width:1440px){   /* T3: 文字12px・余白4px・列の幅の合計1366px(画面1440px以上) */
+@media(min-width:1440px){   /* T3: 文字12px・余白4px・列の幅の合計1388px(画面1440px以上) */
   table.full{--fav-w:36px;--code-w:44px;min-width:0;font-size:12px}
   table.full th,table.full td{padding-left:4px;padding-right:4px}table.full th.fav-cell,table.full td.fav-cell{padding:0}
   table.full th{white-space:normal;line-height:1.25;vertical-align:bottom}
   table.full .name-text{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}
-  table.full .col-fav{width:36px}table.full .col-code{width:44px}table.full .col-stock{width:150px}table.full .col-sector{width:84px}table.full .col-market{width:80px}table.full .col-size{width:42px}table.full .col-style{width:84px}table.full .col-price{width:80px}table.full .col-yield{width:66px}table.full .col-reach{width:44px}table.full .col-avg{width:54px}table.full .col-yieldDev{width:50px}table.full .col-inc{width:46px}table.full .col-nocut{width:44px}table.full .col-payout{width:46px}table.full .col-per{width:42px}table.full .col-pbr{width:42px}table.full .col-valueScore{width:44px}table.full .col-stability{width:44px}table.full .col-growth{width:44px}table.full .col-pass{width:50px}table.full .col-buy{width:96px}table.full .col-earnings{width:58px}
+  table.full .col-fav{width:36px}table.full .col-code{width:44px}table.full .col-stock{width:122px}table.full .col-sector{width:76px}table.full .col-market{width:80px}table.full .col-size{width:42px}table.full .col-style{width:84px}table.full .col-price{width:80px}table.full .col-yield{width:66px}table.full .col-reach{width:44px}table.full .col-avg{width:54px}table.full .col-yieldDev{width:50px}table.full .col-inc{width:46px}table.full .col-nocut{width:44px}table.full .col-payout{width:46px}table.full .col-per{width:42px}table.full .col-pbr{width:42px}table.full .col-valueScore{width:44px}table.full .col-stability{width:44px}table.full .col-growth{width:44px}table.full .col-pass{width:50px}table.full .col-buy{width:96px}table.full .col-earnings{width:58px}table.full .col-lastBuy{width:58px}
   table.full .sub{font-size:10px}table.full .badge{font-size:11px;padding:1px 6px}table.full th{font-size:11px}
 }
-@media(min-width:1620px){   /* T2: 文字13px・余白6px・列の幅の合計1556px(画面1620px以上) */
+@media(min-width:1620px){   /* T2: 文字13px・余白6px・列の幅の合計1568px(画面1620px以上) */
   table.full{--fav-w:40px;--code-w:50px;min-width:0;font-size:13px}
   table.full th,table.full td{padding-left:6px;padding-right:6px}table.full th.fav-cell,table.full td.fav-cell{padding:0}
   table.full th{white-space:normal;line-height:1.25;vertical-align:bottom}
   table.full .name-text{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}
-  table.full .col-fav{width:40px}table.full .col-code{width:50px}table.full .col-stock{width:170px}table.full .col-sector{width:96px}table.full .col-market{width:90px}table.full .col-size{width:48px}table.full .col-style{width:94px}table.full .col-price{width:90px}table.full .col-yield{width:74px}table.full .col-reach{width:50px}table.full .col-avg{width:62px}table.full .col-yieldDev{width:56px}table.full .col-inc{width:54px}table.full .col-nocut{width:50px}table.full .col-payout{width:54px}table.full .col-per{width:50px}table.full .col-pbr{width:48px}table.full .col-valueScore{width:50px}table.full .col-stability{width:50px}table.full .col-growth{width:50px}table.full .col-pass{width:58px}table.full .col-buy{width:106px}table.full .col-earnings{width:66px}
+  table.full .col-fav{width:40px}table.full .col-code{width:50px}table.full .col-stock{width:140px}table.full .col-sector{width:88px}table.full .col-market{width:90px}table.full .col-size{width:48px}table.full .col-style{width:88px}table.full .col-price{width:86px}table.full .col-yield{width:74px}table.full .col-reach{width:50px}table.full .col-avg{width:62px}table.full .col-yieldDev{width:56px}table.full .col-inc{width:54px}table.full .col-nocut{width:50px}table.full .col-payout{width:54px}table.full .col-per{width:50px}table.full .col-pbr{width:48px}table.full .col-valueScore{width:50px}table.full .col-stability{width:50px}table.full .col-growth{width:50px}table.full .col-pass{width:58px}table.full .col-buy{width:100px}table.full .col-earnings{width:66px}table.full .col-lastBuy{width:66px}
 }
-@media(min-width:1820px){   /* T1: 文字14px・余白8px・列の幅の合計1738px(画面1820px以上) */
+@media(min-width:1820px){   /* T1: 文字14px・余白8px・列の幅の合計1768px(画面1820px以上) */
   table.full{--fav-w:44px;--code-w:56px;min-width:0;font-size:14px}
   table.full th,table.full td{padding-left:8px;padding-right:8px}table.full th.fav-cell,table.full td.fav-cell{padding:0}
   table.full th{white-space:normal;line-height:1.25;vertical-align:bottom}
   table.full .name-text{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}
-  table.full .col-fav{width:44px}table.full .col-code{width:56px}table.full .col-stock{width:190px}table.full .col-sector{width:110px}table.full .col-market{width:100px}table.full .col-size{width:56px}table.full .col-style{width:104px}table.full .col-price{width:100px}table.full .col-yield{width:84px}table.full .col-reach{width:58px}table.full .col-avg{width:72px}table.full .col-yieldDev{width:64px}table.full .col-inc{width:60px}table.full .col-nocut{width:56px}table.full .col-payout{width:60px}table.full .col-per{width:56px}table.full .col-pbr{width:54px}table.full .col-valueScore{width:54px}table.full .col-stability{width:54px}table.full .col-growth{width:54px}table.full .col-pass{width:64px}table.full .col-buy{width:112px}table.full .col-earnings{width:76px}
+  table.full .col-fav{width:44px}table.full .col-code{width:56px}table.full .col-stock{width:160px}table.full .col-sector{width:100px}table.full .col-market{width:100px}table.full .col-size{width:56px}table.full .col-style{width:98px}table.full .col-price{width:100px}table.full .col-yield{width:84px}table.full .col-reach{width:58px}table.full .col-avg{width:72px}table.full .col-yieldDev{width:64px}table.full .col-inc{width:60px}table.full .col-nocut{width:56px}table.full .col-payout{width:60px}table.full .col-per{width:56px}table.full .col-pbr{width:54px}table.full .col-valueScore{width:54px}table.full .col-stability{width:54px}table.full .col-growth{width:54px}table.full .col-pass{width:64px}table.full .col-buy{width:112px}table.full .col-earnings{width:76px}table.full .col-lastBuy{width:76px}
 }
 table.simple{white-space:normal}
 .wide-only,.wider-only{display:none}
