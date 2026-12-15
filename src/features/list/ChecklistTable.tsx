@@ -4,6 +4,7 @@ import { useStickyHeader } from "../../hooks/useStickyHeader";
 import type { ChecklistItem, Stock } from "../../types";
 import { HeldBadge } from "./columns";
 import { fmt } from "../../lib/format";
+import { yieldFor, type DivBasis } from "../../lib/dividend";
 import { groupScore, inBuyZone } from "../../lib/stocks";
 import { tierOf } from "../../lib/wording";
 import { defaultWatchDir, passCount, sortWatch, type WatchSort, type WatchSortKey } from "../../lib/watch";
@@ -38,13 +39,15 @@ interface Props {
   onToggleFav: (code: string) => void;
   /** 保有している日本株のコード(名前の横に、「保有」の印を出す) */
   held: ReadonlySet<string>;
+  /** 配当の基準(実績/予想)。利回りの列の表示と、利回りの並び替えに使う */
+  divBasis: DivBasis;
 }
 
-export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort, favs, onToggleFav, held }: Props) {
+export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort, favs, onToggleFav, held, divBasis }: Props) {
   const wrap = useDragScroll<HTMLDivElement>();
   const head = useRef<HTMLDivElement>(null);
   useStickyHeader(wrap, head);
-  const sorted = useMemo(() => sortWatch(rows, sort.key, sort.dir), [rows, sort]);
+  const sorted = useMemo(() => sortWatch(rows, sort.key, sort.dir, divBasis), [rows, sort, divBasis]);
   const onSort = (key: WatchSortKey) => setSort(sort.key === key ? { key, dir: sort.dir === 1 ? -1 : 1 } : { key, dir: defaultWatchDir(key) });
   const arrow = (key: WatchSortKey) => (sort.key === key ? (sort.dir === 1 ? " ▲" : " ▼") : "");
   const hasData = rows.some((s) => s.checklist);
@@ -87,10 +90,17 @@ export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort, fa
                 <td className="pass" title={s.checklist ? `判定できた項目 ${known}件のうち ${n}件を満たす` : undefined}>
                   {s.checklist ? <><b>{n}</b><span className="sub"> / 10</span></> : "-"}
                 </td>
-                <td className={`n guide${inBuyZone(s) ? " in-zone" : ""}`}>
-                  <b>{fmt(s.metrics.yield, 2, "%")}</b>
-                  <div className="sub">目安 {fmt(s.metrics.buy_yield, 2, "%")}</div>
-                </td>
+                {divBasis === "forecast" ? (
+                  <td className="n guide">
+                    <b title="会社の予想の年間配当 ÷ 株価">{fmt(yieldFor(s, "forecast"), 2, "%")}</b>
+                    <div className="sub" title={s.metrics.fwd_warn ? "予想が実績と大きく違います(株式分割などで、基準がずれている疑い)" : "直近12か月の実績の利回り"}>実績 {fmt(s.metrics.yield, 2, "%")}{s.metrics.fwd_warn ? " ⚠" : ""}</div>
+                  </td>
+                ) : (
+                  <td className={`n guide${inBuyZone(s) ? " in-zone" : ""}`}>
+                    <b>{fmt(s.metrics.yield, 2, "%")}</b>
+                    <div className="sub">目安 {fmt(s.metrics.buy_yield, 2, "%")}</div>
+                  </td>
+                )}
                 {Array.from({ length: 10 }, (_, i) => {
                   const c = s.checklist?.[i];
                   if (!c) return <td key={i} className="c na">-</td>;

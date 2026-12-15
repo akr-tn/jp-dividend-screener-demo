@@ -1,4 +1,5 @@
 import type { Stock } from "../types";
+import { yieldFor, type DivBasis } from "./dividend";
 
 /** ウォッチ銘柄のチェックリストで、○(満たす)の数 */
 export const passCount = (s: Stock): number => (s.checklist ?? []).filter((c) => c.ok === true).length;
@@ -17,11 +18,11 @@ const ja = new Intl.Collator("ja");
 const byCode = new Intl.Collator("en");   // コードは4桁固定なので、文字列として比べる(285A は 2849 と 2860 の間に入る)
 
 /** 同順位のときは、コード順にして、並びが揺れないようにする。利回りが取れない銘柄は、昇順・降順のどちらでも最後に置く */
-export function sortWatch(rows: Stock[], key: WatchSortKey, dir: WatchSortDir): Stock[] {
+export function sortWatch(rows: Stock[], key: WatchSortKey, dir: WatchSortDir, basis: DivBasis = "actual"): Stock[] {
   const tie = (a: Stock, b: Stock) => byCode.compare(a.code, b.code);
   if (key === "yield") {
     return [...rows].sort((a, b) => {
-      const x = a.metrics.yield ?? null, y = b.metrics.yield ?? null;
+      const x = yieldFor(a, basis), y = yieldFor(b, basis);
       if (x === null || y === null) return x === y ? tie(a, b) : x === null ? 1 : -1;
       return (x - y) * dir || tie(a, b);
     });

@@ -16,9 +16,9 @@ interface Props extends Ctx {
 const tier = (layout: Layout, k: SortKey): string =>
   layout !== "simple" ? "" : WIDER_ONLY.has(k) ? "wider-only" : WIDE_ONLY.has(k) ? "wide-only" : "";
 
-export default function StockTable({ rows, layout, priceDate, favs, held, onSort, onToggleFav, onOpen }: Props) {
+export default function StockTable({ rows, layout, priceDate, favs, held, divBasis, onSort, onToggleFav, onOpen }: Props) {
   const keys = VIEW_COLUMNS[layout];
-  const ctx: Ctx = { priceDate, favs, held, onToggleFav };
+  const ctx: Ctx = { priceDate, favs, held, onToggleFav, divBasis };
   const wrap = useDragScroll<HTMLDivElement>();
   const head = useRef<HTMLDivElement>(null);
   useStickyHeader(wrap, head);
@@ -50,7 +50,7 @@ export default function StockTable({ rows, layout, priceDate, favs, held, onSort
             <tr key={s.code} onClick={() => onOpen(s.code)}>
               {keys.map((k) => {
                 const c = columnFor(k);
-                const cls = [c.numeric ? "n" : "", c.cls?.(s) ?? "", tier(layout, k)].filter(Boolean).join(" ");
+                const cls = [c.numeric ? "n" : "", c.cls?.(s, ctx) ?? "", tier(layout, k)].filter(Boolean).join(" ");
                 // お気に入りの列は、セルのどこを押しても切り替える(星が小さくて押しにくいため)。詳細は開かない
                 const onClick = k === "fav" ? (e: React.MouseEvent) => { e.stopPropagation(); onToggleFav(s.code); } : undefined;
                 return <td key={k} className={cls || undefined} title={k === "fav" ? undefined : c.title} onClick={onClick}>{c.render(s, ctx)}</td>;

@@ -1,3 +1,4 @@
+import { yieldFor, type DivBasis } from "./dividend";
 import type { Market, Size, Stock, Style } from "../types";
 import { presetMatches, type PresetId } from "./presets";
 import { passCount } from "./watch";
@@ -118,12 +119,12 @@ export const isHighDev = (s: Stock): boolean => (s.metrics.yield_dev ?? 0) >= 60
 /** 現在の利回りが買い時利回り以上(=買い時圏)か */
 export const inBuyZone = (s: Stock): boolean => (s.metrics.to_buy_pct ?? 1) <= 0;
 
-export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<string>, held: ReadonlySet<string> = new Set(), today: Date = new Date()): Stock[] {
+export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<string>, held: ReadonlySet<string> = new Set(), today: Date = new Date(), basis: DivBasis = "actual"): Stock[] {
   const needle = f.query.trim().toLowerCase();
   return stocks.filter(
     (s) =>
       (!needle || (s.code + s.name).toLowerCase().includes(needle)) &&
-      (s.metrics.yield ?? 0) >= f.minYield &&
+      (yieldFor(s, basis) ?? 0) >= f.minYield &&
       s.metrics.nocut_years >= f.minNocut &&
       (f.minCap <= 0 || (s.metrics.market_cap ?? 0) >= f.minCap * 1e8) &&
       (f.minPass <= 0 || passCount(s) >= f.minPass) &&
@@ -142,8 +143,8 @@ export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<stri
 }
 
 /** 値なし(null)は並び順に関係なく常に末尾 */
-export function sortStocks(stocks: Stock[], key: SortKey, dir: SortDir, favs: ReadonlySet<string>): Stock[] {
-  const get = accessors[key];
+export function sortStocks(stocks: Stock[], key: SortKey, dir: SortDir, favs: ReadonlySet<string>, basis: DivBasis = "actual"): Stock[] {
+  const get = key === "yield" && basis === "forecast" ? (s: Stock) => yieldFor(s, basis) : accessors[key];
   return [...stocks].sort((a, b) => {
     const x = get(a, favs.has(a.code)), y = get(b, favs.has(b.code));
     if (x == null) return y == null ? 0 : 1;

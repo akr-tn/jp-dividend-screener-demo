@@ -1,4 +1,5 @@
 import type { SortDir, SortKey } from "./stocks";
+import { isDivBasis, type DivBasis } from "./dividend";
 import { defaultFilters, type Filters } from "./stocks";
 import { isPresetId } from "./presets";
 import { WATCH_SORT_KEYS, type WatchSort } from "./watch";
@@ -14,6 +15,8 @@ export interface ListPrefs {
   sortDir: SortDir;
   /** ウォッチタブの並び順(「すべて」とは別に持つ) */
   watchSort: WatchSort;
+  /** 配当の基準。actual=直近12か月の実績、forecast=会社の予想。利回りの列・最低利回り・利回りの並び替え・ポートフォリオの年間配当に使う */
+  divBasis: DivBasis;
 }
 
 export const PREFS_KEY = "list-prefs-v1";
@@ -58,5 +61,6 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
     sortKey: typeof r.sortKey === "string" && isSortKey(r.sortKey) ? r.sortKey : fallback.sortKey,
     sortDir: r.sortDir === 1 || r.sortDir === -1 ? r.sortDir : fallback.sortDir,
     watchSort: normalizeWatchSort(r.watchSort, fallback.watchSort),
+    divBasis: isDivBasis(r.divBasis) ? r.divBasis : fallback.divBasis,
   };
 }
