@@ -39,6 +39,11 @@ export interface Filters {
 
 export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, onlyBuy: false, onlyFav: false, onlyHeld: false, onlyQuality: false, market: "", fyMonth: 0, earnDays: 0, size: "", style: "", cause: "" };
 
+/** 初期値から変わっている絞り込みの数(検索の文字も1つと数える)。0 なら、リセットする必要がない */
+export function changedFilterCount(f: Filters): number {
+  return (Object.keys(defaultFilters) as (keyof Filters)[]).filter((k) => f[k] !== defaultFilters[k]).length;
+}
+
 /** 並べ替え用の順序(大型→小型、ディフェンシブ→景気敏感) */
 const SIZE_ORDER: Record<Size, number> = { 大型: 0, 中型: 1, 小型: 2 };
 const STYLE_ORDER: Record<Style, number> = { ディフェンシブ: 0, 中間: 1, 景気敏感: 2 };

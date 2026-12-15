@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Filters } from "../../lib/stocks";
+import { changedFilterCount, defaultFilters, type Filters } from "../../lib/stocks";
 import type { Market, Size, Style } from "../../types";
 
 const SIZES: Size[] = ["大型", "中型", "小型"];
@@ -21,6 +21,7 @@ export default function FilterBar({ filters: f, onChange, qualityCount, heldCoun
   // 狭い画面では、よく使う条件だけを出し、残りは「もっと絞り込む」にたたむ(表を、すぐ見えるようにするため)
   const [open, setOpen] = useState(() => typeof window === "undefined" || !window.matchMedia("(max-width: 700px)").matches);
   const active = (f.market ? 1 : 0) + (f.fyMonth > 0 ? 1 : 0) + (f.earnDays > 0 ? 1 : 0) + (f.size ? 1 : 0) + (f.style ? 1 : 0) + (f.minNocut > 0 ? 1 : 0) + (f.minCap > 0 ? 1 : 0) + (f.minPass > 0 ? 1 : 0);
+  const changed = changedFilterCount(f);
   return (
     <div className="toolbar">
       <input type="search" placeholder="銘柄名・コードで検索" value={f.query} onChange={(e) => set("query", e.target.value)} />
@@ -36,6 +37,10 @@ export default function FilterBar({ filters: f, onChange, qualityCount, heldCoun
       <label title={heldCount > 0 ? "ポートフォリオのタブで読み込んだ、保有している日本株だけを出します" : "ポートフォリオのタブで、SBI証券の保有証券のCSVを読み込むと、使えます"}>
         <input type="checkbox" checked={f.onlyHeld && heldCount > 0} disabled={heldCount === 0} onChange={(e) => set("onlyHeld", e.target.checked)} /> 保有のみ<span className="cnt">({heldCount})</span>
       </label>
+      <button type="button" className="reset-filters" disabled={changed === 0} onClick={() => onChange({ ...defaultFilters })}
+        title="検索・利回り・チェックなど、すべての絞り込みを、初期の状態に戻します(並び順と、表示の切り替えは、そのままです)">
+        絞り込みをリセット{changed > 0 && <span className="cnt">({changed})</span>}
+      </button>
       <button type="button" className="more-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "▲ 閉じる" : `▼ もっと絞り込む${active > 0 ? `(${active})` : ""}`}
       </button>

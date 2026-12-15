@@ -69,3 +69,12 @@ describe("normalizePrefs", () => {
     expect(normalizePrefs({ watchSort: "x" }, fallback, isKey).watchSort).toEqual(defaultWatchSort);
   });
 });
+
+describe("絞り込みのリセット", () => {
+  it("初期値なら変更0、変えた項目の数だけ数える(検索の文字も1つ)", async () => {
+    const { changedFilterCount } = await import("./stocks");
+    expect(changedFilterCount(defaultFilters)).toBe(0);
+    expect(changedFilterCount({ ...defaultFilters, minYield: 3, onlyQuality: true, query: "積水" })).toBe(3);
+    expect(changedFilterCount({ ...defaultFilters, market: "プライム", size: "大型", minPass: 7 })).toBe(3);
+  });
+});
