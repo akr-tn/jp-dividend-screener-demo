@@ -5,6 +5,7 @@ import { fmt, md, oku, price, yen, ymd } from "../../lib/format";
 import { causeBadges, tierOf } from "../../lib/wording";
 import BarChart from "../../components/charts/BarChart";
 import TrendCharts from "./TrendCharts";
+import { dividendDates, daysUntil, shortWithWeekday, todayIso, weekdayChar } from "../../lib/exDividend";
 import PriceChart from "../../components/charts/PriceChart";
 import YieldChart from "../../components/charts/YieldChart";
 import FinancialsTable from "./FinancialsTable";
@@ -24,8 +25,13 @@ const REC: Record<string, string> = { strong_buy: "強い買い", buy: "買い",
 
 /** 採点には使わない参考情報。取れた項目だけを並べる。 */
 function Extras({ s, x }: { s: Stock; x: ExtrasData }) {
-  const items: [string, string | null][] = [
-    ["次の権利落ち日", x.ex_div_date ? ymd(x.ex_div_date) : null],
+  // 権利落ち日(Yahoo)から、買う期限(権利付き最終日)と権利確定日を求める(日本株は、約定の2営業日後に受け渡しのため)
+  const kenri = dividendDates(x.ex_div_date);
+  const today = todayIso();
+  const countdown = (d: string) => { const n = daysUntil(d, today); return n > 0 ? `あと${n}日` : n === 0 ? "今日まで" : ""; };
+  const items: [string, ReactNode][] = [
+    ["配当をもらう期限(権利付き最終日)", kenri ? <>{ymd(kenri.lastBuy)}<div className="sub">{weekdayChar(kenri.lastBuy)}曜の大引けまで{countdown(kenri.lastBuy) && `・${countdown(kenri.lastBuy)}`}</div></> : null],
+    ["権利落ち日・権利確定日(計算)", kenri ? `${shortWithWeekday(kenri.exDate)}・${shortWithWeekday(kenri.record)}` : null],
     ["次回の決算発表(予定)", x.next_earnings ? ymd(x.next_earnings) : null],
     ["予想PER", x.fwd_per == null ? null : `${fmt(x.fwd_per, 1)}(実績 ${fmt(s.metrics.per, 1)})`],
     ["予想EPS", x.fwd_eps == null ? null : price(x.fwd_eps)],
@@ -44,7 +50,7 @@ function Extras({ s, x }: { s: Stock; x: ExtrasData }) {
   return (
     <Card title="参考情報(総合スコアには使っていません)">
       <div className="grid">{items.map(([l, v]) => <Kpi key={l} label={l}>{v ?? "-"}</Kpi>)}</div>
-      <p className="biz-note">Yahoo Financeの値です。予想・目標株価は、アナリストの予想で、当たる保証はありません。日付は変わることがあります。予想の配当利回りは、Yahooの「予想の年間配当」÷ 株価で、会社の公式の配当予想とは限りません。実績(直近12か月)と30%以上違うときは、特別配当や年度の変更、Yahooの誤りの可能性があります。</p>
+      <p className="biz-note">Yahoo Financeの値です。予想・目標株価は、アナリストの予想で、当たる保証はありません。日付は変わることがあります。予想の配当利回りは、Yahooの「予想の年間配当」÷ 株価で、会社の公式の配当予想とは限りません。実績(直近12か月)と30%以上違うときは、特別配当や年度の変更、Yahooの誤りの可能性があります。配当をもらう期限は、Yahooの権利落ち日の前の営業日です(日本株は、約定の2営業日後に受け渡されるため、権利落ち日に買っても、その回の配当はもらえません)。権利確定日は、権利落ち日の翌営業日として計算した値で、会社の発表と違うことがあります。休日は、土日・祝日・12/31と1/1〜1/3で数えます。</p>
     </Card>
   );
 }
