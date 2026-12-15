@@ -145,14 +145,15 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
         </Card>
       )}
 
-      {d?.trends && <TrendCharts rows={d.trends} />}
-
       {d && (
         <div className="two">
           <Card title="業績(年次)"><FinancialsTable rows={d.financials} /></Card>
           {d.quarters && <Card title="業績(四半期)"><QuarterlyCard quarters={d.quarters} yoy={m.quarter_yoy} /></Card>}
         </div>
       )}
+
+      {/* 決算期ごとの推移のグラフは、詳細の一番下に置く(上の方は、利回り・配当・判定を優先) */}
+      {d?.trends && <TrendCharts rows={d.trends} />}
     </section>
   );
 }
