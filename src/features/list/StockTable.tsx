@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { Fragment, useRef } from "react";
 import type { Stock } from "../../types";
 import { useDragScroll } from "../../hooks/useDragScroll";
 import { useStickyHeader } from "../../hooks/useStickyHeader";
@@ -38,7 +38,7 @@ export default function StockTable({ rows, layout, priceDate, favs, held, divBas
               const wide = tier(layout, k);
               return (
                 <th key={k} className={[c.numeric ? "n" : "", k === "stock" ? "stock-cell" : "", k === "code" ? "code-cell" : "", k === "fav" ? "fav-cell" : "", wide].filter(Boolean).join(" ") || undefined} title={c.title} onClick={() => onSort(k)}>
-                  {c.label}
+                  {c.label.split("|").map((part, i) => (i === 0 ? part : <Fragment key={i}><wbr />{part}</Fragment>))}
                   {c.sub?.(ctx)}
                 </th>
               );

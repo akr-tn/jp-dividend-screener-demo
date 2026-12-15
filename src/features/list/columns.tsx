@@ -21,6 +21,7 @@ export interface Ctx {
 }
 
 interface Column {
+  /** 見出し。「|」は、列が狭くて折り返すときの、折り返してよい位置(広いときは、1行のまま) */
   label: string;
   numeric?: boolean;
   /** 見出しの下に出す補足 */
@@ -112,9 +113,9 @@ const COLUMNS: Record<SortKey, Column> = {
       </>
     ),
   },
-  avg: { label: "平均利回り", numeric: true, render: (s) => fmt(s.metrics.yield_avg, 2, "%") },
+  avg: { label: "平均|利回り", numeric: true, render: (s) => fmt(s.metrics.yield_avg, 2, "%") },
   yieldDev: {
-    label: "利回り偏差値", numeric: true, cls: (s) => (isHighDev(s) ? "in-zone" : ""),
+    label: "利回り|偏差値", numeric: true, cls: (s) => (isHighDev(s) ? "in-zone" : ""),
     title: "過去の月末利回りの平均を50とした偏差値(60以上は平均より1標準偏差以上高い)",
     render: (s) => fmt(s.metrics.yield_dev, 0),
   },
@@ -137,16 +138,16 @@ const COLUMNS: Record<SortKey, Column> = {
   },
   /** 配当をもらう期限(権利付き最終日)。権利落ち日(Yahoo)の前営業日で、この日の大引けまでに持っていれば、その回の配当をもらえる */
   lastBuy: {
-    label: "権利付き最終日", numeric: true,
+    label: "権利付き|最終日", numeric: true,
     title: "配当をもらう期限。この日の大引けまでに株を持っていれば、その回の配当をもらえます(権利落ち日の前営業日。権利落ち日はYahoo Financeの予定で、会社の発表で変わります)。下の行は、あと何日か",
     render: (s) => {
       const k = dividendDates(s.ex_div_date), n = daysToLastBuy(s);
       return k == null || n == null ? "-" : <>{md(k.lastBuy)}<div className="sub">{n === 0 ? "今日" : `あと${n}日`}</div></>;
     },
   },
-  buyYield: { label: "目安利回り", numeric: true, render: (s) => fmt(s.metrics.buy_yield, 2, "%") },
+  buyYield: { label: "目安|利回り", numeric: true, render: (s) => fmt(s.metrics.buy_yield, 2, "%") },
   toBuy: {
-    label: "目安株価", numeric: true,
+    label: "目安|株価", numeric: true,
     render: (s) => {
       const m = s.metrics;
       return (
@@ -157,14 +158,14 @@ const COLUMNS: Record<SortKey, Column> = {
       );
     },
   },
-  inc: { label: "連続増配", numeric: true, render: (s) => `${s.metrics.increase_years}年` },
+  inc: { label: "連続|増配", numeric: true, render: (s) => `${s.metrics.increase_years}年` },
   nocut: { label: "非減配", numeric: true, render: (s) => `${s.metrics.nocut_years}年` },
-  cagr: { label: "増配率(年率)", numeric: true, title: "配当の年平均成長率", render: (s) => fmt(s.metrics.dividend_cagr, 1, "%") },
-  payout: { label: "配当性向", numeric: true, render: (s) => fmt(s.metrics.payout, 0, "%") },
+  cagr: { label: "増配率|(年率)", numeric: true, title: "配当の年平均成長率", render: (s) => fmt(s.metrics.dividend_cagr, 1, "%") },
+  payout: { label: "配当|性向", numeric: true, render: (s) => fmt(s.metrics.payout, 0, "%") },
   roe: { label: "ROE", numeric: true, render: (s) => fmt(s.metrics.roe, 1, "%") },
   per: { label: "PER", numeric: true, render: (s) => fmt(s.metrics.per, 1) },
   pbr: { label: "PBR", numeric: true, render: (s) => fmt(s.metrics.pbr, 2) },
-  cap: { label: "時価総額", numeric: true, title: "株価 × 発行済み株式数(Yahoo Finance)", render: (s) => yen(s.metrics.market_cap) },
+  cap: { label: "時価|総額", numeric: true, title: "株価 × 発行済み株式数(Yahoo Finance)", render: (s) => yen(s.metrics.market_cap) },
   valueScore: scoreColumn("割安度", "value", "割安度(0〜100)。利回りの水準・過去との比較・PER・PBR・株価位置・タイミング"),
   stability: scoreColumn("安定性", "stability", "安定性(0〜100)。非減配・配当性向・黒字・有利子負債・自己資本比率・フリーCF・株価の変動"),
   growth: scoreColumn("成長性", "growth", "成長性(0〜100)。配当・売上・利益・EPSの成長、連続増配、ROE・営業利益率"),
@@ -189,7 +190,7 @@ const COLUMNS: Record<SortKey, Column> = {
     ),
   },
   score: {
-    label: "総合スコア", numeric: true,
+    label: "総合|スコア", numeric: true,
     render: (s) => (
       <>
         {s.signal.warnings.length > 0 && <span className="warn-mark" title={s.signal.warnings.join("\n")}>⚠</span>}
