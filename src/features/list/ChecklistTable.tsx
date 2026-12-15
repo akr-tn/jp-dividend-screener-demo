@@ -5,7 +5,7 @@ import type { ChecklistItem, Stock } from "../../types";
 import { HeldBadge } from "./columns";
 import { fmt } from "../../lib/format";
 import { yieldFor, type DivBasis } from "../../lib/dividend";
-import { groupScore, inBuyZone } from "../../lib/stocks";
+import { groupScore, yieldInZone } from "../../lib/stocks";
 import { tierOf } from "../../lib/wording";
 import { defaultWatchDir, passCount, sortWatch, type WatchSort, type WatchSortKey } from "../../lib/watch";
 
@@ -91,12 +91,12 @@ export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort, fa
                   {s.checklist ? <><b>{n}</b><span className="sub"> / 10</span></> : "-"}
                 </td>
                 {divBasis === "forecast" ? (
-                  <td className="n guide">
+                  <td className={`n guide${yieldInZone(s, divBasis) ? " in-zone" : ""}`}>
                     <b title="会社の予想の年間配当 ÷ 株価">{fmt(yieldFor(s, "forecast"), 2, "%")}</b>
-                    <div className="sub" title={s.metrics.fwd_warn ? "予想が実績と大きく違います(株式分割などで、基準がずれている疑い)" : "直近12か月の実績の利回り"}>実績 {fmt(s.metrics.yield, 2, "%")}{s.metrics.fwd_warn ? " ⚠" : ""}</div>
+                    <div className="sub" title={(s.metrics.fwd_warn ? "予想が実績と大きく違います(株式分割などで、基準がずれている疑い)ので、緑にしません。" : "") + `過去10年の月末利回りの上位20%ライン。予想の利回りがこれ以上なら、緑で表示します(直近12か月の実績の利回りは ${fmt(s.metrics.yield, 2, "%")})`}>目安 {fmt(s.metrics.buy_yield, 2, "%")}{s.metrics.fwd_warn ? " ⚠" : ""}</div>
                   </td>
                 ) : (
-                  <td className={`n guide${inBuyZone(s) ? " in-zone" : ""}`}>
+                  <td className={`n guide${yieldInZone(s, divBasis) ? " in-zone" : ""}`}>
                     <b>{fmt(s.metrics.yield, 2, "%")}</b>
                     <div className="sub">目安 {fmt(s.metrics.buy_yield, 2, "%")}</div>
                   </td>

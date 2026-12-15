@@ -129,6 +129,16 @@ export const isHighDev = (s: Stock): boolean => (s.metrics.yield_dev ?? 0) >= 60
 /** 現在の利回りが買い時利回り以上(=買い時圏)か */
 export const inBuyZone = (s: Stock): boolean => (s.metrics.to_buy_pct ?? 1) <= 0;
 
+/**
+ * 一覧の「利回り」を、緑にするか。いま見ている配当の基準(実績/予想)の利回りが、目安利回り以上のとき。
+ * 予想は、実績と大きく違う銘柄(fwd_warn。株式分割などで基準がずれている疑い)では、買い時圏と言い切れないので、緑にしない(⚠を出す)
+ */
+export const yieldInZone = (s: Stock, basis: DivBasis): boolean => {
+  if (basis === "actual") return inBuyZone(s);
+  const y = yieldFor(s, "forecast"), b = s.metrics.buy_yield;
+  return y != null && b != null && !s.metrics.fwd_warn && y >= b;
+};
+
 export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<string>, held: ReadonlySet<string> = new Set(), today: Date = new Date(), basis: DivBasis = "actual"): Stock[] {
   const needle = f.query.trim().toLowerCase();
   return stocks.filter(
