@@ -1,7 +1,7 @@
 import { yieldFor, type DivBasis } from "../../lib/dividend";
 import type { ReactNode } from "react";
 import type { Stock } from "../../types";
-import { daysToEarnings, daysToLastBuy, groupScore, inBuyZone, isHighDev, isStalePrice, reachPct, type SortKey } from "../../lib/stocks";
+import { daysToEarnings, daysToLastBuy, groupScore, inBuyZone, isHighDev, isStalePrice, reachPct, yieldInZone, type SortKey } from "../../lib/stocks";
 import { passCount } from "../../lib/watch";
 import { dividendDates } from "../../lib/exDividend";
 import { fmt, md, price, yen } from "../../lib/format";
@@ -99,11 +99,11 @@ const COLUMNS: Record<SortKey, Column> = {
     ),
   },
   yield: {
-    label: "利回り", numeric: true, cls: (s, ctx) => (ctx.divBasis === "actual" && inBuyZone(s) ? "in-zone" : ""),   // 緑(買い時圏)は、実績の利回りの判定なので、予想のときは付けない
+    label: "利回り", numeric: true, cls: (s, ctx) => (yieldInZone(s, ctx.divBasis) ? "in-zone" : ""),   // 緑=いまの基準(実績/予想)の利回りが、目安利回り以上
     render: (s, ctx) => ctx.divBasis === "forecast" ? (
       <>
         <b title="会社の予想の年間配当 ÷ 株価">{fmt(yieldFor(s, "forecast"), 2, "%")}</b>
-        <div className="sub" title={s.metrics.fwd_warn ? "予想が実績と大きく違います(株式分割などで、基準がずれている疑い)" : "直近12か月の実績の利回り"}>実績 {fmt(s.metrics.yield, 2, "%")}{s.metrics.fwd_warn ? " ⚠" : ""}</div>
+        {s.metrics.buy_yield != null && <div className="sub" title={(s.metrics.fwd_warn ? "予想が実績と大きく違います(株式分割などで、基準がずれている疑い)ので、緑にしません。" : "") + `過去10年の月末利回りの上位20%ライン。予想の利回りがこれ以上なら、緑で表示します(直近12か月の実績の利回りは ${fmt(s.metrics.yield, 2, "%")})`}>目安 {fmt(s.metrics.buy_yield, 2, "%")}{s.metrics.fwd_warn ? " ⚠" : ""}</div>}
       </>
     ) : (
       <>

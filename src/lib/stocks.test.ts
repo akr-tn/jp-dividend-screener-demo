@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Stock } from "../types";
-import { daysToEarnings, daysToLastBuy, defaultDir, defaultFilters, filterStocks, groupScore, inBuyZone, isHighDev, isStalePrice, latestPriceDate, reachPct, sortStocks } from "./stocks";
+import { daysToEarnings, daysToLastBuy, defaultDir, defaultFilters, filterStocks, groupScore, inBuyZone, isHighDev, isStalePrice, latestPriceDate, reachPct, sortStocks, yieldInZone } from "./stocks";
 
 function stock(code: string, name: string, over: { yield?: number | null; nocut?: number; score?: number; label?: Stock["signal"]["label"]; size?: Stock["size"]; style?: Stock["style"]; quality?: boolean } = {}): Stock {
   return {
@@ -235,6 +235,18 @@ describe("到達率・市場・決算月・決算日", () => {
     expect(daysToEarnings({ ...A, earnings_date: null }, today)).toBeNull();
     expect(daysToEarnings(A, today)).toBeNull();
     expect(daysToEarnings({ ...A, earnings_date: "12/24" }, today)).toBeNull();
+  });
+  it("利回りの緑: 実績は、実績の利回りが目安以上。予想は、予想の利回りが目安以上(予想が実績と大きく違う銘柄は、緑にしない)", () => {
+    const x = withM(A, { yield: 3, buy_yield: 4, to_buy_pct: 33, fwd_yield: 4.5, fwd_warn: false });   // 実績は目安未満・予想は目安以上
+    expect(yieldInZone(x, "actual")).toBe(false);
+    expect(yieldInZone(x, "forecast")).toBe(true);
+    const y = withM(A, { yield: 5, buy_yield: 4, to_buy_pct: -20, fwd_yield: 3.5, fwd_warn: false });  // 実績は目安以上・予想は目安未満
+    expect(yieldInZone(y, "actual")).toBe(true);
+    expect(yieldInZone(y, "forecast")).toBe(false);
+    expect(yieldInZone(withM(A, { buy_yield: 4, fwd_yield: 4, fwd_warn: false }), "forecast")).toBe(true);   // ちょうど目安は、緑
+    expect(yieldInZone(withM(A, { buy_yield: 4, fwd_yield: 9, fwd_warn: true }), "forecast")).toBe(false);    // 予想がずれている疑い
+    expect(yieldInZone(withM(A, { buy_yield: null, fwd_yield: 9, fwd_warn: false }), "forecast")).toBe(false); // 目安がない
+    expect(yieldInZone(withM(A, { buy_yield: 4, fwd_yield: null, fwd_warn: false }), "forecast")).toBe(false); // 予想がない
   });
   it("権利付き最終日までの日数。権利落ち日の前営業日で、今日=0。期限を過ぎた・なし・読めない日付は null", () => {
     // 今日=2026-12-14(月)。権利落ち日 2026-12-16(水) → 期限は 12-15(火)=あと1日
