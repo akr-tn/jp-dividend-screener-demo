@@ -1,8 +1,9 @@
 import { yieldFor, type DivBasis } from "../../lib/dividend";
 import type { ReactNode } from "react";
 import type { Stock } from "../../types";
-import { daysToEarnings, groupScore, inBuyZone, isHighDev, isStalePrice, reachPct, type SortKey } from "../../lib/stocks";
+import { daysToEarnings, daysToLastBuy, groupScore, inBuyZone, isHighDev, isStalePrice, reachPct, type SortKey } from "../../lib/stocks";
 import { passCount } from "../../lib/watch";
+import { dividendDates } from "../../lib/exDividend";
 import { fmt, md, price, yen } from "../../lib/format";
 import { causeBadges, tierOf } from "../../lib/wording";
 
@@ -134,6 +135,15 @@ const COLUMNS: Record<SortKey, Column> = {
       return n == null ? "-" : <>{md(s.earnings_date)}<div className="sub">{n === 0 ? "今日" : `あと${n}日`}</div></>;
     },
   },
+  /** 配当をもらう期限(権利付き最終日)。権利落ち日(Yahoo)の前営業日で、この日の大引けまでに持っていれば、その回の配当をもらえる */
+  lastBuy: {
+    label: "権利付き最終日", numeric: true,
+    title: "配当をもらう期限。この日の大引けまでに株を持っていれば、その回の配当をもらえます(権利落ち日の前営業日。権利落ち日はYahoo Financeの予定で、会社の発表で変わります)。下の行は、あと何日か",
+    render: (s) => {
+      const k = dividendDates(s.ex_div_date), n = daysToLastBuy(s);
+      return k == null || n == null ? "-" : <>{md(k.lastBuy)}<div className="sub">{n === 0 ? "今日" : `あと${n}日`}</div></>;
+    },
+  },
   buyYield: { label: "目安利回り", numeric: true, render: (s) => fmt(s.metrics.buy_yield, 2, "%") },
   toBuy: {
     label: "目安株価", numeric: true,
@@ -205,7 +215,7 @@ export const WIDER_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["valueScore", 
  */
 export const VIEW_COLUMNS: Record<Layout, SortKey[]> = {
   simple: ["fav", "code", "stock", "size", "style", "price", "yield", "inc", "nocut", "valueScore", "stability", "growth", "buy"],
-  full: ["fav", "code", "stock", "sector", "market", "size", "style", "price", "yield", "reach", "avg", "yieldDev", "inc", "nocut", "payout", "per", "pbr", "valueScore", "stability", "growth", "pass", "buy", "earnings"],     // 配当性向・PER・PBRは、くわしくだけ(かんたんは、詳細画面で見る
+  full: ["fav", "code", "stock", "sector", "market", "size", "style", "price", "yield", "reach", "avg", "yieldDev", "inc", "nocut", "payout", "per", "pbr", "valueScore", "stability", "growth", "pass", "buy", "lastBuy", "earnings"],     // 配当性向・PER・PBRは、くわしくだけ(かんたんは、詳細画面で見る
 };
 
 /** 切り替えたときの初期の並び順(どちらのタブも、買い時スコア) */

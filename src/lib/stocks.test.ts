@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Stock } from "../types";
-import { daysToEarnings, defaultDir, defaultFilters, filterStocks, groupScore, inBuyZone, isHighDev, isStalePrice, latestPriceDate, reachPct, sortStocks } from "./stocks";
+import { daysToEarnings, daysToLastBuy, defaultDir, defaultFilters, filterStocks, groupScore, inBuyZone, isHighDev, isStalePrice, latestPriceDate, reachPct, sortStocks } from "./stocks";
 
 function stock(code: string, name: string, over: { yield?: number | null; nocut?: number; score?: number; label?: Stock["signal"]["label"]; size?: Stock["size"]; style?: Stock["style"]; quality?: boolean } = {}): Stock {
   return {
@@ -235,6 +235,22 @@ describe("到達率・市場・決算月・決算日", () => {
     expect(daysToEarnings({ ...A, earnings_date: null }, today)).toBeNull();
     expect(daysToEarnings(A, today)).toBeNull();
     expect(daysToEarnings({ ...A, earnings_date: "12/24" }, today)).toBeNull();
+  });
+  it("権利付き最終日までの日数。権利落ち日の前営業日で、今日=0。期限を過ぎた・なし・読めない日付は null", () => {
+    // 今日=2026-12-14(月)。権利落ち日 2026-12-16(水) → 期限は 12-15(火)=あと1日
+    expect(daysToLastBuy({ ...A, ex_div_date: "2026-12-16" }, today)).toBe(1);
+    expect(daysToLastBuy({ ...A, ex_div_date: "2026-12-15" }, today)).toBe(0);     // 権利落ち日が明日 → 期限は今日(大引けまで)
+    expect(daysToLastBuy({ ...A, ex_div_date: "2026-12-14" }, today)).toBeNull();  // 権利落ち日が今日 → 期限は昨日で、過ぎている
+    expect(daysToLastBuy({ ...A, ex_div_date: "2027-01-04" }, today)).toBe(16);    // 大発会 → 期限は 12-30(休業日をはさむ)
+    expect(daysToLastBuy({ ...A, ex_div_date: null }, today)).toBeNull();
+    expect(daysToLastBuy(A, today)).toBeNull();
+    expect(daysToLastBuy({ ...A, ex_div_date: "12/16" }, today)).toBeNull();
+  });
+  it("権利付き最終日の並び替えは、期限が近い順で、権利落ち日がない銘柄は末尾", () => {
+    expect(defaultDir("lastBuy")).toBe(1);
+    const ahead = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+    const near = { ...A, ex_div_date: ahead(20) }, far = { ...B, ex_div_date: ahead(120) };
+    expect(sortStocks([far, C, near], "lastBuy", 1, none).map((s) => s.code)).toEqual(["1111", "2222", "3333"]);
   });
   it("決算発表が近い銘柄だけに絞る(予定が分からない銘柄は出ない)。決算日の近い順に並べ、予定なしは末尾", () => {
     const a = { ...A, earnings_date: "2026-12-20" }, b = { ...B, earnings_date: "2027-02-04" }, c = C;

@@ -2,12 +2,13 @@ import { yieldFor, type DivBasis } from "./dividend";
 import type { Market, Size, Stock, Style } from "../types";
 import { presetMatches, type PresetId } from "./presets";
 import { passCount } from "./watch";
+import { dividendDates, daysUntil, todayIso } from "./exDividend";
 
 export type SortKey =
   | "fav" | "code" | "name" | "sector" | "size" | "style" | "price" | "yield" | "avg" | "yieldDev" | "cagr" | "roe"
   | "buyYield" | "toBuy" | "inc" | "nocut" | "payout" | "per" | "pbr" | "cap" | "score"
   | "valueScore" | "stability" | "growth"   // 3つの点数
-  | "reach" | "market" | "earnings"   // 到達率(現在の利回り÷目安利回り)・市場区分・次の決算日
+  | "reach" | "market" | "earnings" | "lastBuy"   // 到達率(現在の利回り÷目安利回り)・市場区分・次の決算日・配当をもらう期限(権利付き最終日)
   | "pass"   // チェックリスト(10項目)の○の数
   | "stock" | "buy";   // 複数の情報をまとめた列(銘柄=銘柄名、買い時=スコアで並べ替え)
 export type SortDir = 1 | -1;
@@ -75,6 +76,14 @@ export function daysToEarnings(s: Stock, today: Date = new Date()): number | nul
   return n >= 0 ? n : null;
 }
 
+/** 配当をもらう期限(権利付き最終日)までの日数(今日=0)。権利落ち日がない・期限を過ぎた・読めない日付は null。today は、テスト用に差し替えられる */
+export function daysToLastBuy(s: Stock, today: Date = new Date()): number | null {
+  const k = dividendDates(s.ex_div_date);
+  if (!k) return null;
+  const n = daysUntil(k.lastBuy, todayIso(today));
+  return n >= 0 ? n : null;
+}
+
 const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
   fav: (_, fav) => (fav ? 1 : 0),
   code: (s) => s.code,
@@ -106,12 +115,13 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
   reach: reachPct,
   market: (s) => (s.market ? MARKET_ORDER[s.market] : null),
   earnings: (s) => daysToEarnings(s),   // 近い順(予定がない銘柄は、いつでも末尾)
+  lastBuy: (s) => daysToLastBuy(s),     // 期限が近い順(権利落ち日がない銘柄は、いつでも末尾)
 };
 
 /** 文字列の列と「買い時まで」(小さい=買い時に近い)は昇順、それ以外の数値の列は降順を初期の並び順にする */
 export const defaultDir = (key: SortKey): SortDir =>
   key === "code" || key === "name" || key === "stock" || key === "sector" || key === "size" || key === "style" || key === "toBuy"
-  || key === "market" || key === "earnings" || key === "per" || key === "pbr" ? 1 : -1;   // PER・PBRは、低い(割安)順が初期
+  || key === "market" || key === "earnings" || key === "lastBuy" || key === "per" || key === "pbr" ? 1 : -1;   // PER・PBRは、低い(割安)順が初期
 
 /** 利回り偏差値が60以上(過去平均より1標準偏差以上高い)なら割安寄りとして強調する */
 export const isHighDev = (s: Stock): boolean => (s.metrics.yield_dev ?? 0) >= 60;

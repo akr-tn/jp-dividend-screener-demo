@@ -208,6 +208,8 @@ export interface Stock {
   market?: Market | null;
   /** 次の決算発表の予定日(YYYY-MM-DD)。取れない銘柄や、古いデータには無い。予定は、会社の発表で変わる */
   earnings_date?: string | null;
+  /** 次の権利落ち日(YYYY-MM-DD)。一覧の「権利付き最終日」は、ここから計算する。取れない銘柄や、古いデータには無い */
+  ex_div_date?: string | null;
   /** 優良銘柄か(非減配・連続増配が基準以上で、買い時スコアの警告がない)。基準は Dataset.quality_criteria */
   quality: boolean;
   /** tickers.json に載せたウォッチ銘柄か。古いデータには無い */
