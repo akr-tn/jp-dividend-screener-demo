@@ -88,7 +88,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
       <div className="grid" style={{ margin: "12px 0" }}>
         <Kpi label={`株価(${md(m.price_date)}時点)`}>{price(m.price)}</Kpi>
         <Kpi label="配当利回り">{fmt(m.yield, 2, "%")}</Kpi>
-        <Kpi label="利回り偏差値">{m.yield_dev == null ? "-" : `${fmt(m.yield_dev, 0)}(50=過去平均)`}</Kpi>
+        <Kpi label="利回り偏差値">{m.yield_dev == null ? "-" : <>{fmt(m.yield_dev, 0)}<span className="v-sub">(50=過去平均)</span></>}</Kpi>
         <Kpi label="目安利回り">{fmt(m.buy_yield, 2, "%")}</Kpi>
         <Kpi label="目安株価">{m.buy_price == null ? "-" : price(m.buy_price)}</Kpi>
         <Kpi label="株価の変化(1年)">{m.price_chg_1y == null ? "-" : fmt(m.price_chg_1y, 1, "%")}</Kpi>
@@ -104,7 +104,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
         <Kpi label="売上成長">{fmt(m.revenue_growth, 1, "%")}</Kpi>
         <Kpi label="利益成長">{fmt(m.earnings_growth, 1, "%")}</Kpi>
         <Kpi label="配当の成長率(年率)">{fmt(m.dividend_cagr, 1, "%")}</Kpi>
-        <Kpi label="EPS(1株利益)の成長率(年率)">{m.eps_cagr == null ? "-" : `${fmt(m.eps_cagr, 1, "%")}${m.eps_years ? `(直近${m.eps_years}期)` : ""}`}</Kpi>
+        <Kpi label="EPS(1株利益)の成長率(年率)">{m.eps_cagr == null ? "-" : <>{fmt(m.eps_cagr, 1, "%")}{m.eps_years ? <span className="v-sub">(直近{m.eps_years}期)</span> : null}</>}</Kpi>
         <Kpi label="有利子負債/自己資本">{fmt(m.debt_to_equity, 0, "%")}</Kpi>
         <Kpi label="自己資本比率">{fmt(m.equity_ratio, 0, "%")}</Kpi>
         <Kpi label="流動比率">{fmt(m.current_ratio, 2)}</Kpi>

@@ -24,7 +24,7 @@ export interface Envelope {
 }
 
 /** 基準線のラベル同士の、縦の最小の間隔(viewBox基準) */
-const LABEL_GAP = 11;
+const LABEL_GAP = 13;
 
 interface Props {
   points: Point[];
