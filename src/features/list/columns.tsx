@@ -197,7 +197,7 @@ export const WIDER_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["valueScore", 
  */
 export const VIEW_COLUMNS: Record<Layout, SortKey[]> = {
   simple: ["fav", "code", "stock", "size", "style", "price", "yield", "inc", "nocut", "valueScore", "stability", "growth", "buy"],
-  full: ["fav", "code", "stock", "sector", "market", "size", "style", "price", "yield", "reach", "avg", "yieldDev", "inc", "nocut", "payout", "per", "pbr", "valueScore", "stability", "growth", "pass", "earnings", "buy"],     // 配当性向・PER・PBRは、くわしくだけ(かんたんは、詳細画面で見る
+  full: ["fav", "code", "stock", "sector", "market", "size", "style", "price", "yield", "reach", "avg", "yieldDev", "inc", "nocut", "payout", "per", "pbr", "valueScore", "stability", "growth", "pass", "buy", "earnings"],     // 配当性向・PER・PBRは、くわしくだけ(かんたんは、詳細画面で見る
 };
 
 /** 切り替えたときの初期の並び順(どちらのタブも、買い時スコア) */
