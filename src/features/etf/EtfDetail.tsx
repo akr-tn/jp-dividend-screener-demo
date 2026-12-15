@@ -91,7 +91,7 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
         <Kpi label="目安利回り">{fmt(m.buy_yield, 2, "%")}</Kpi>
         <Kpi label="目安株価">{money.price(m.buy_price)}</Kpi>
         <Kpi label="目安まで">{m.to_buy_pct == null ? "-" : m.to_buy_pct <= 0 ? "目安以上" : `あと▲${m.to_buy_pct.toFixed(1)}%`}</Kpi>
-        <Kpi label="利回り偏差値">{m.yield_dev == null ? "-" : `${fmt(m.yield_dev, 0)}(50=過去平均)`}</Kpi>
+        <Kpi label="利回り偏差値">{m.yield_dev == null ? "-" : <>{fmt(m.yield_dev, 0)}<span className="v-sub">(50=過去平均)</span></>}</Kpi>
         <Kpi label={`平均利回り(${m.yield_years ?? "-"}年)`}>{fmt(m.yield_avg, 2, "%")}</Kpi>
         <Kpi label="Yahooの利回り(参考)">{fmt(m.yield_yahoo, 2, "%")}</Kpi>
         <Kpi label="分配の成長(年率・5年)">{signed(m.div_cagr_5y)}</Kpi>

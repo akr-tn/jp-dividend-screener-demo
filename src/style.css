@@ -1,5 +1,20 @@
-:root{--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--mut:#6b7585;--line:#e3e6eb;--acc:#2563eb;--good:#15803d;--warn:#b45309;--bad:#b91c1c}
-@media(prefers-color-scheme:dark){:root{--bg:#12161d;--card:#1b212b;--fg:#e6e9ef;--mut:#9aa4b4;--line:#2b3340;--acc:#6ea0ff;--good:#4ade80;--warn:#fbbf24;--bad:#f87171}}
+:root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--mut:#6b7585;--line:#e3e6eb;--acc:#2563eb;--good:#15803d;--warn:#b45309;--bad:#b91c1c;--on-acc:#fff;
+  /* バッジ・帯の色(背景/文字/枠)。明るい・暗い、どちらの画面でも、同じ意味の色にそろえる */
+  --tag-bg:#eef1f5;--tag-fg:#445;
+  --ok-bg:#e3f3e8;--ok-fg:#1f6b3a;--ok-bd:#7fc79a;
+  --ng-bg:#fdeaea;--ng-fg:#a33;--ng-bd:#e3a3a3;
+  --amber-bg:#fdf1dc;--amber-fg:#8a4b08;--amber-bd:#e3b25e;
+  --info-bg:#e4eefb;--info-fg:#1e4f8a;--info-bd:#8db3e6;
+  --fear-bg:#fde8e8;--fear-fg:#9b1c1c;--fear-bd:#e59a9a;
+  --note-bg:#fef3c7;--note-fg:#78350f}
+@media(prefers-color-scheme:dark){:root{--bg:#12161d;--card:#1b212b;--fg:#e6e9ef;--mut:#9aa4b4;--line:#2b3340;--acc:#6ea0ff;--good:#4ade80;--warn:#fbbf24;--bad:#f87171;--on-acc:#0b1220;
+  --tag-bg:#2a3340;--tag-fg:#c4ccd8;
+  --ok-bg:#15301f;--ok-fg:#86e3a6;--ok-bd:#2f7a4c;
+  --ng-bg:#3a1c1f;--ng-fg:#fca5a5;--ng-bd:#7d3a3f;
+  --amber-bg:#3a2d12;--amber-fg:#fcd37a;--amber-bd:#7a5a1c;
+  --info-bg:#14283f;--info-fg:#9cc2f5;--info-bd:#2f5a8f;
+  --fear-bg:#3d1a1a;--fear-fg:#fca5a5;--fear-bd:#8a3a3a;
+  --note-bg:#3a2f12;--note-fg:#fde68a}}
 *{box-sizing:border-box}
 .page{--page:1100px;--gutter:16px}.page.list{--page:1500px}   /* 一覧は、広い画面で列を増やすので、幅を広げる */
 /* 見出し・帯・本文・フッターの左端を、本文の幅にそろえる */
@@ -7,11 +22,13 @@
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
 header{display:flex;align-items:baseline;gap:16px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--card)}
 h1{font-size:18px;margin:0}#meta{color:var(--mut);font-size:12px}
-#banner{background:#fef3c7;color:#78350f;padding:8px 20px;font-size:13px}
+#banner{background:var(--note-bg);color:var(--note-fg);padding:8px 20px;font-size:13px}
 main{max-width:var(--page);margin:0 auto;padding:16px}
 .toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
 .toolbar input[type=search]{flex:1;min-width:180px}
-input[type=search],input[type=number]{padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
+input[type=search],input[type=number],select{padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);font:inherit;font-size:13px}
+input[type=checkbox]{accent-color:var(--acc)}
+input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 input[type=number]{width:64px}
 .table-wrap{overflow:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;background:var(--card);border:1px solid var(--line);border-radius:10px}
 .table-wrap.dragging{cursor:grabbing;user-select:none}.table-wrap.dragging tbody tr{cursor:grabbing}   /* マウスで、つかんで横に動かしているとき(はみ出している表は、ドラッグでも動く) */
@@ -45,7 +62,7 @@ button.back{border:0;background:none;color:var(--acc);cursor:pointer;font-size:1
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .kpi .l{font-size:12px;color:var(--mut)}.kpi .v{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
-svg{width:100%;height:auto;display:block}svg text{fill:var(--mut);font-size:10px}
+svg{width:100%;height:auto;display:block}svg text{fill:var(--mut);font-size:12px}   /* 画面に合わせて縮むので、少し大きめ(10pxだと、約7pxになって読めない) */
 .reasons{list-style:none;margin:0;padding:0}.reasons li::before{content:"✓ ";color:var(--good)}.reasons li.ng::before{content:"△ ";color:var(--warn)}
 .score{font-size:28px;font-weight:700}
 table.fin td,table.fin th{padding:5px 10px;cursor:default}
@@ -63,14 +80,14 @@ footer{max-width:var(--page);margin:0 auto;padding:8px 16px 32px;color:var(--mut
 .warn-mark{color:var(--bad);margin-right:4px;cursor:help}
 .in-zone{color:var(--good)}
 .reach-hi{color:var(--good);font-weight:600}   /* 到達率100%以上(買い時圏) */
-.reach-mid{color:#b45309}                     /* 90%以上(もう少し) */
+.reach-mid{color:var(--warn)}                     /* 90%以上(もう少し) */
 .th-sub{font-size:11px;font-weight:400;color:var(--mut)}
 .stale{color:var(--warn)}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
-.tag,.style{display:inline-block;white-space:nowrap;padding:1px 8px;border-radius:10px;font-size:12px;background:#eef1f5;color:#445}
-.style-ディフェンシブ{background:#e3f3e8;color:#1f6b3a}
-.style-景気敏感{background:#fdeaea;color:#a33}
-.style-中間{background:#eef1f5;color:#556}
+.tag,.style{display:inline-block;white-space:nowrap;padding:1px 8px;border-radius:10px;font-size:12px;background:var(--tag-bg);color:var(--tag-fg)}
+.style-ディフェンシブ{background:var(--ok-bg);color:var(--ok-fg)}
+.style-景気敏感{background:var(--ng-bg);color:var(--ng-fg)}
+.style-中間{background:var(--tag-bg);color:var(--tag-fg)}
 .warnings.gate{border-color:var(--warn);color:var(--warn)}.warnings.gate li::before{content:"ℹ "}
 .tabs{display:flex;gap:4px;margin-bottom:10px;border-bottom:1px solid var(--line)}
 .tabs button{border:0;background:none;padding:8px 16px;font-size:14px;cursor:pointer;color:var(--mut);border-bottom:2px solid transparent;margin-bottom:-1px}
@@ -84,12 +101,12 @@ footer{max-width:var(--page);margin:0 auto;padding:8px 16px 32px;color:var(--mut
 .name-line{display:flex;align-items:center;gap:6px;min-width:0}
 .name-text{min-width:0;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* 長い銘柄名は省略し、行の高さをそろえる(全体の名前は、マウスを重ねると見える) */
 .name-line .q-badge,.name-line .c-badge{flex:none;margin-left:0}
-.h-badge{white-space:nowrap;margin-left:6px;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600;color:#fff;background:var(--acc);vertical-align:1px;cursor:help}   /* 保有中の印(青) */
+.h-badge{white-space:nowrap;margin-left:6px;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600;color:var(--on-acc);background:var(--acc);vertical-align:1px;cursor:help}   /* 保有中の印(青) */
 .name-line .h-badge{flex:none;margin-left:0}
 .c-badge{white-space:nowrap;margin-left:6px;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600;vertical-align:1px;cursor:help}
-.c-check{color:#8a4b08;background:#fdf1dc;border:1px solid #e3b25e}
-.c-increase{color:#1f6b3a;background:#e3f3e8;border:1px solid #7fc79a}
-.c-drop{color:#a33;background:#fdeaea;border:1px solid #e3a3a3}
+.c-check{color:var(--amber-fg);background:var(--amber-bg);border:1px solid var(--amber-bd)}
+.c-increase{color:var(--ok-fg);background:var(--ok-bg);border:1px solid var(--ok-bd)}
+.c-drop{color:var(--ng-fg);background:var(--ng-bg);border:1px solid var(--ng-bd)}
 .c-drop.weak{color:#fff;background:#c0392b;border-color:#c0392b}
 /* くわしく表示の銘柄は、2段: 上が銘柄名(全体の幅を使う)、下が優良・増配・急落のバッジ。名前がバッジで隠れない。バッジがなくても、高さは同じ */
 .badges{display:contents}   /* かんたん表示は、これまでどおり、名前の右に、バッジを並べる */
@@ -230,14 +247,14 @@ table.simple td.n,table.simple th.n{white-space:nowrap}
 .fx-rate{font-weight:600}
 .fx-text{margin:6px 0 0;line-height:1.6}
 .fx-chart{margin-top:6px}.fx-chart summary{cursor:pointer;font-size:13px;color:var(--acc)}
-.c-fx-weak{color:#8a4b08;background:#fdf1dc;border:1px solid #e3b25e}
-.c-fx-strong{color:#1e4f8a;background:#e4eefb;border:1px solid #8db3e6}
+.c-fx-weak{color:var(--amber-fg);background:var(--amber-bg);border:1px solid var(--amber-bd)}
+.c-fx-strong{color:var(--info-fg);background:var(--info-bg);border:1px solid var(--info-bd)}
 .c-fx-mid{color:var(--mut);background:var(--bg);border:1px solid var(--line)}
 .vix-ref{margin-left:4px}
-.c-vix-calm{color:#1e4f8a;background:#e4eefb;border:1px solid #8db3e6}
+.c-vix-calm{color:var(--info-fg);background:var(--info-bg);border:1px solid var(--info-bd)}
 .c-vix-mid{color:var(--mut);background:var(--bg);border:1px solid var(--line)}
-.c-vix-warn{color:#8a4b08;background:#fdf1dc;border:1px solid #e3b25e}
-.c-vix-fear{color:#9b1c1c;background:#fde8e8;border:1px solid #e59a9a}
+.c-vix-warn{color:var(--amber-fg);background:var(--amber-bg);border:1px solid var(--amber-bd)}
+.c-vix-fear{color:var(--fear-fg);background:var(--fear-bg);border:1px solid var(--fear-bd)}
 .c-vix-panic{color:#fff;background:#9b1c1c;border:1px solid #7a1313}
 .vix-levels{list-style:none;margin:8px 0 4px;padding:0;display:grid;gap:4px}
 .vix-levels li{display:grid;grid-template-columns:auto 4.6em 1fr;gap:6px 8px;align-items:baseline;padding:4px 6px;border-radius:6px;font-size:12px;line-height:1.5}
@@ -274,7 +291,7 @@ table.chk td.c .mk{display:block;font-size:16px;font-weight:700}
 table.chk td.c .v{display:block;color:var(--mut);font-size:11px}
 table.chk td.c.ok{background:rgba(22,163,74,.10)}
 table.chk td.c.ok .mk{color:var(--good)}
-table.chk td.c.ng .mk{color:#dc2626}
+table.chk td.c.ng .mk{color:var(--bad)}
 table.chk td.c.na{color:var(--mut)}
 table.chk tbody tr{cursor:pointer}
 table.chk tbody tr:hover td{background-image:linear-gradient(rgba(0,0,0,.03),rgba(0,0,0,.03))}   /* 色を重ねる(背景色を置き換えると、左に固定した列が透けて、後ろの文字が見える) */
@@ -309,7 +326,7 @@ table.etf td .sub{font-size:11px}
 table.etf td.n{white-space:nowrap}
 table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(一覧の表は、行の高さをそろえている) */
 .neg{color:var(--bad)}
-.etf-sample{background:#fef3c7;color:#78350f;padding:8px 12px;border-radius:8px;font-size:13px;margin:0 0 10px}
+.etf-sample{background:var(--note-bg);color:var(--note-fg);padding:8px 12px;border-radius:8px;font-size:13px;margin:0 0 10px}
 @media (max-width:700px){
   /* 狭い画面では、コード(60px)だけを左に固定し、名称は、ほかの列と一緒に横に流す(名称を固定すると、画面の7割を占め、スワイプできる場所が、株価から右だけになるため) */
   table.etf th.code-cell,table.etf td.code-cell{width:60px;min-width:60px;padding-left:8px;padding-right:4px;box-shadow:1px 0 0 var(--line)}
@@ -399,16 +416,16 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .vix-note{margin:6px 0 0;font-size:12px;line-height:1.5}
 
 /* 自分の保有銘柄(ポートフォリオ) */
-.hold-drop{max-width:640px;margin:8px auto;text-align:left;border:2px dashed var(--line)}
+.hold-drop{max-width:720px;margin:8px 0;text-align:left;border:2px dashed var(--line)}
 .hold-drop.drag{border-color:var(--acc);background:var(--bg)}
 .hold-drop h3{margin:0 0 6px}.hold-drop p{margin:6px 0}
 .hold-steps{margin:6px 0 12px;padding-left:20px;line-height:1.7}
 .hold-btn{display:inline-block;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;padding:5px 12px;font-size:13px;cursor:pointer;font-family:inherit}
 .hold-btn:hover{border-color:var(--acc);color:var(--acc)}
-.hold-btn.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;padding:8px 18px;font-size:14px}
-.hold-btn.primary:hover{color:#fff;opacity:.9}
-.hold-btn.danger:hover{border-color:#c0392b;color:#c0392b}
-.hold-error{color:#c0392b;font-size:13px;margin:8px 0}
+.hold-btn.primary{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:600;padding:8px 18px;font-size:14px}
+.hold-btn.primary:hover{color:var(--on-acc);opacity:.9}
+.hold-btn.danger:hover{border-color:var(--bad);color:var(--bad)}
+.hold-error{color:var(--bad);font-size:13px;margin:8px 0}
 .hold-privacy{margin-top:12px}
 .hold-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin:4px 0 10px}
 .hold-actions{display:flex;gap:6px}
@@ -423,7 +440,7 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .hold-table .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .hold-table td.hold-name{min-width:170px;max-width:260px;white-space:normal;overflow-wrap:anywhere}
 .hold-table td.hold-name .pf-name{white-space:normal;text-align:left;display:inline}
-.hold-note{color:#b26a00}
+.hold-note{color:var(--warn)}
 .hold-div dl{margin:0;display:grid;gap:6px}
 .hold-div dl>div{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:13px;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .hold-div dl>div:last-child{border-bottom:0;padding-bottom:0}
@@ -452,3 +469,5 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .tr-note{margin:0 0 8px}
 .tr-legend{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--mut)}
 .tr-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+
+.kpi .v .v-sub{font-size:12px;font-weight:400;color:var(--mut);margin-left:3px}   /* 「78(50=過去平均)」の補足は、小さく。数字だけが大きく、1行に収まる */

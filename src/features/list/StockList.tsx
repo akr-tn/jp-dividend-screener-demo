@@ -80,9 +80,9 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
           <button className={watching ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "watch" })}
             title="tickers.json に載せている、いつも取得する銘柄。分析用のチェックリストで見る">ウォッチ{watchCount > 0 ? `(${watchCount})` : ""}</button>
           <button className={etfView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "etf" })}
-            title="VYM・HDV・SPYD・SCHD など、米国の主要な配当ETF(日本株とは別のデータ)">米国ETF</button>
+            title="VYM・HDV・SPYD・SCHD など、米国の主要な配当ETF(日本株とは別のデータ)">米国ETF{etfs && etfs.etfs.length > 0 ? `(${etfs.etfs.length})` : ""}</button>
           <button className={reitView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "reit" })}
-            title="東証に上場する不動産投資信託(J-REIT)と、東証REIT指数連動ETF(日本株とは別のデータ)">Jリート</button>
+            title="東証に上場する不動産投資信託(J-REIT)と、東証REIT指数連動ETF(日本株とは別のデータ)">Jリート{reits && reits.reits.length > 0 ? `(${reits.reits.length})` : ""}</button>
           <button className={pfView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "portfolio" })}
             title="SBI証券の保有証券のCSVを読み込んで、自分の保有銘柄の利回り・年間配当・比率を見る(CSVは、このブラウザの中だけで処理します)">ポートフォリオ</button>
           <button className={guideView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "glossary" })}
