@@ -1,3 +1,4 @@
+import { yieldFor, type DivBasis } from "../../lib/dividend";
 import type { ReactNode } from "react";
 import type { Stock } from "../../types";
 import { daysToEarnings, groupScore, inBuyZone, isHighDev, isStalePrice, reachPct, type SortKey } from "../../lib/stocks";
@@ -14,6 +15,8 @@ export interface Ctx {
   /** 保有している日本株のコード(名前の横に、「保有」の印を出す) */
   held: ReadonlySet<string>;
   onToggleFav: (code: string) => void;
+  /** 配当の基準(実績=直近12か月、予想=会社予想)。利回りの列の表示を切り替える */
+  divBasis: DivBasis;
 }
 
 interface Column {
@@ -22,7 +25,7 @@ interface Column {
   /** 見出しの下に出す補足 */
   sub?: (ctx: Ctx) => ReactNode;
   /** セルのクラス(強調など) */
-  cls?: (s: Stock) => string;
+  cls?: (s: Stock, ctx: Ctx) => string;
   title?: string;
   render: (s: Stock, ctx: Ctx) => ReactNode;
 }
@@ -95,8 +98,13 @@ const COLUMNS: Record<SortKey, Column> = {
     ),
   },
   yield: {
-    label: "利回り", numeric: true, cls: (s) => (inBuyZone(s) ? "in-zone" : ""),
-    render: (s) => (
+    label: "利回り", numeric: true, cls: (s, ctx) => (ctx.divBasis === "actual" && inBuyZone(s) ? "in-zone" : ""),   // 緑(買い時圏)は、実績の利回りの判定なので、予想のときは付けない
+    render: (s, ctx) => ctx.divBasis === "forecast" ? (
+      <>
+        <b title="会社の予想の年間配当 ÷ 株価">{fmt(yieldFor(s, "forecast"), 2, "%")}</b>
+        <div className="sub" title={s.metrics.fwd_warn ? "予想が実績と大きく違います(株式分割などで、基準がずれている疑い)" : "直近12か月の実績の利回り"}>実績 {fmt(s.metrics.yield, 2, "%")}{s.metrics.fwd_warn ? " ⚠" : ""}</div>
+      </>
+    ) : (
       <>
         <b>{fmt(s.metrics.yield, 2, "%")}</b>
         {s.metrics.buy_yield != null && <div className="sub" title="過去10年の月末利回りの上位20%ライン。いまの利回りがこれ以上なら、緑で表示します">目安 {fmt(s.metrics.buy_yield, 2, "%")}</div>}

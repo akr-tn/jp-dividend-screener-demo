@@ -6,6 +6,11 @@ export interface Metrics {
   price_date: string | null;
   yield: number | null;
   ttm_dividend: number;
+  /** 予想の年間配当(1株・円。Yahooの会社予想)と、それ÷株価の予想利回り(%)。取れない銘柄・古いデータは null / なし。一覧で、実績と切り替えて使う */
+  fwd_dps?: number | null;
+  fwd_yield?: number | null;
+  /** 予想が実績と大きく違う(±30%以上)。分割などで、基準がずれている疑い */
+  fwd_warn?: boolean;
   /** 履歴期間(最大10年)の月末利回りの平均(%) */
   yield_avg: number | null;
   /** 平均・パーセンタイル・買い時ラインの実際の対象年数(最大10。上場が浅い銘柄は短い) */

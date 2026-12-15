@@ -20,6 +20,31 @@ const rds = (reits: Etf[]): ReitDataset => ({ reits } as unknown as ReitDataset)
 const jp = (code: string, qty: number, cost: number | null, price: number | null, value: number | null, name = `銘柄${code}`): RawHolding =>
   ({ section: "jp", code, name, qty, cost, price, value });
 
+describe("配当の基準(予想)での年間配当", () => {
+  const fwdStock = (code: string, ttm: number, fwd: number | null): Stock => {
+    const st = stock(code, { ttm });
+    (st.metrics as { fwd_dps?: number | null }).fwd_dps = fwd;
+    return st;
+  };
+  it("予想のとき、日本株は、予想の配当×株数。予想がない銘柄は、実績で代わりにして、印を付ける", () => {
+    const stocks = [fwdStock("1111", 100, 130), fwdStock("2222", 100, null)];
+    const ps = buildPositions([jp("1111", 10, null, 3000, 30000), jp("2222", 10, null, 3000, 30000)], stocks, null, null, "forecast");
+    expect(ps.find((p) => p.stock?.code === "1111")).toMatchObject({ dividend: 1300 });
+    expect(ps.find((p) => p.stock?.code === "1111")?.usedActual).toBeUndefined();
+    expect(ps.find((p) => p.stock?.code === "2222")).toMatchObject({ dividend: 1000, usedActual: true });
+  });
+  it("実績(初期値)のとき、これまでと同じ(実績×株数)", () => {
+    const [p] = buildPositions([jp("1111", 10, null, 3000, 30000)], [fwdStock("1111", 100, 130)], null);
+    expect(p.dividend).toBe(1000);
+    expect(p.usedActual).toBeUndefined();
+  });
+  it("米国ETF・J-REITは、予想を持たないので、予想の基準でも、実績のまま(代用の印も付けない)", () => {
+    const [e] = buildPositions([{ section: "us", code: "VYM", name: "VYM", qty: 10, cost: null, price: null, value: null }], [], ds([etf("VYM", 125, 3.2)], 150), null, "forecast");
+    expect(e.dividend).toBeCloseTo(10 * 3.2 * 150);
+    expect(e.usedActual).toBeUndefined();
+  });
+});
+
 describe("保有とデータの結びつけ(buildPositions)", () => {
   const stocks = [stock("7203", { price: 3000, ttm: 120 }), stock("1928", { price: 3240, ttm: 144 })];
 

@@ -418,3 +418,18 @@ def test_build_tolerates_old_raw_without_quarterly_and_w52_and_does_not_change_s
     assert old["metrics"]["w52_pos"] is None and old["metrics"]["quarter_yoy"] is None and old["quarters"] == []
     assert old["signal"]["score"] == full["signal"]["score"] and old["signal"]["label"] == full["signal"]["label"]
     assert full["metrics"]["w52_pos"] is not None and full["metrics"]["quarter_yoy"] is not None
+
+
+def test_build_puts_forward_dividend_in_list_metrics_too():
+    """予想の配当・利回りは、一覧用の指標(metrics)にも入る(一覧で、実績と切り替えて使う)。詳細の extras と、同じ値"""
+    prices = [(f"{y}-{m:02d}-{day:02d}", 1000.0) for y in range(2021, 2027) for m in range(1, 13) for day in (5, 25) if (y, m) <= (2026, 6)]
+    dv = divs(*[(y, mth, 10 + y - 2020) for y in range(2020, 2027) for mth in (3, 9) if (y, mth) <= (2026, 6)])
+    raw = {"code": "0000", "name": "t", "prices": prices, "dividends": dv, "financials": [],
+           "fundamentals": {"per": 10, "pbr": 1.0, "payout": 40, "fwd_dps": 40.0}}
+    s = build(raw, today=TODAY)
+    m, x = s["metrics"], s["extras"]
+    assert (m["fwd_dps"], m["fwd_yield"], m["fwd_warn"]) == (x["fwd_dps"], x["fwd_yield"], x["fwd_warn"])
+    assert m["fwd_dps"] == 40.0 and m["fwd_yield"] == 4.0   # 40円 ÷ 株価1000円
+    raw["fundamentals"] = {"per": 10}   # 予想が取れない銘柄
+    s2 = build(raw, today=TODAY)
+    assert s2["metrics"]["fwd_dps"] is None and s2["metrics"]["fwd_yield"] is None and s2["metrics"]["fwd_warn"] is False

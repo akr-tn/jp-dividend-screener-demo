@@ -3,7 +3,7 @@ import { normalizePrefs, type ListPrefs } from "./prefs";
 import { defaultFilters, type SortKey } from "./stocks";
 import { defaultWatchSort } from "./watch";
 
-const fallback: ListPrefs = { view: "all", layout: "simple", filters: defaultFilters, sortKey: "score", sortDir: -1, watchSort: defaultWatchSort };
+const fallback: ListPrefs = { view: "all", layout: "simple", filters: defaultFilters, sortKey: "score", sortDir: -1, watchSort: defaultWatchSort, divBasis: "actual" };
 const isKey = (k: string): k is SortKey => ["score", "yield", "inc"].includes(k);
 
 describe("normalizePrefs", () => {
@@ -25,6 +25,13 @@ describe("normalizePrefs", () => {
     const bad = normalizePrefs({ filters: { market: "東証", fyMonth: 13, earnDays: -5 } }, fallback, isKey).filters;
     expect(bad).toMatchObject({ market: "", fyMonth: 0, earnDays: 0 });
     expect(normalizePrefs({ filters: { fyMonth: 3.5, earnDays: "7" } }, fallback, isKey).filters).toMatchObject({ fyMonth: 0, earnDays: 0 });
+  });
+
+  it("配当の基準(実績・予想)を、読み込む。値が合わなければ、初期値(実績)に戻す", () => {
+    expect(normalizePrefs({ divBasis: "forecast" }, fallback, isKey).divBasis).toBe("forecast");
+    expect(normalizePrefs({ divBasis: "actual" }, fallback, isKey).divBasis).toBe("actual");
+    expect(normalizePrefs({ divBasis: "x" }, fallback, isKey).divBasis).toBe("actual");
+    expect(normalizePrefs({}, fallback, isKey).divBasis).toBe("actual");   // 以前の保存(この項目がない)も、実績
   });
 
   it("falls back for anything that is not a usable value", () => {
