@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type { EtfDataset, ReitDataset, Stock } from "../../types";
-import { buildPositions, defaultHoldDir, defaultHoldSort, filterPositions, HOLD_SORT_KEYS, JP_TAX, sortPositions, type HoldSort, type HoldSortKey, type AssetView, type MarketDividend, removeHolding, summarize, US_TAX_EFFECTIVE, type Position } from "../../lib/holdings";
+import { buildPositions, NO_YIELD_LABEL, defaultHoldDir, defaultHoldSort, filterPositions, HOLD_SORT_KEYS, JP_TAX, sortPositions, type HoldSort, type HoldSortKey, type AssetView, type MarketDividend, removeHolding, summarize, US_TAX_EFFECTIVE, type Position } from "../../lib/holdings";
 import { decodeCsv, parseHoldingsCsv, type RawHolding } from "../../lib/holdingsCsv";
 import { fmt, jpy } from "../../lib/format";
 import type { SavedHoldings } from "../../hooks/useMyHoldings";
 import Bars from "./Bars";
+import YieldPie from "./YieldPie";
 import { DIV_BASIS_LABEL, type DivBasis } from "../../lib/dividend";
 import { useStickyHeader } from "../../hooks/useStickyHeader";
 
@@ -235,6 +236,14 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
 
       <h3 className="pf-h">保有の一覧</h3>
       <HoldTable positions={positions} total={sum.value} arrow={arrow} onSort={onSort} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} onRemove={remove} />
+
+      {sum.byYield.now.some((b) => b.weight > 0 && b.label !== NO_YIELD_LABEL) && <>
+        <h3 className="pf-h">利回りの分布(評価額の比率)</h3>
+        <div className="two">
+          <YieldPie title="現在利回りの分布" bands={sum.byYield.now} note="銘柄ごとの、年間配当 ÷ 評価額 を、1%きざみの帯に分けて、その帯にある評価額の比率を出しています。銘柄名は、行に触れると出ます。" />
+          <YieldPie title="取得利回りの分布" bands={sum.byYield.cost} note="銘柄ごとの、年間配当 ÷ 取得額 の帯です。取得額が分からない銘柄・配当のデータがない銘柄は「データなし」です(比率は、どちらも評価額)。" />
+        </div>
+      </>}
 
       <h3 className="pf-h">全体の構成(評価額の比率)</h3>
       <div className="two">
