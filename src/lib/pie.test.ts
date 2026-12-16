@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arcPath, colorOf, PIE_COLORS, PIE_OTHER, pieSlices } from "./pie";
+import { arcPath, colorOf, orderedSlices, PIE_COLORS, PIE_OTHER, pieSlices } from "./pie";
 
 const rows = (...ws: number[]) => ws.map((w, i) => ({ label: "L" + i, weight: w }));
 
@@ -39,5 +39,15 @@ describe("arcPath", () => {
   it("12時から時計回り。半周を超えると、large-arc になる", () => {
     expect(arcPath(60, 60, 50, 0, 0.25)).toBe("M60 60L60.00 10.00A50 50 0 0 1 110.00 60.00Z");
     expect(arcPath(60, 60, 50, 0, 0.75)).toContain("A50 50 0 1 1");
+  });
+});
+
+describe("orderedSlices", () => {
+  it("与えた順・色のまま、12時から時計回りに。0以下は除く。合計は1に取り直す", () => {
+    const s = orderedSlices([{ label: "A", weight: 1, color: "#111" }, { label: "Z", weight: 0, color: "#222" }, { label: "B", weight: 3, color: "#333" }]);
+    expect(s.map((x) => x.label)).toEqual(["A", "B"]);          // 大きい順には並べ替えない
+    expect(s[0]).toMatchObject({ from: 0, to: 0.25, color: "#111" });
+    expect(s[1]).toMatchObject({ from: 0.25, to: 1, color: "#333" });
+    expect(orderedSlices([])).toEqual([]);
   });
 });

@@ -162,6 +162,33 @@ export interface MarketDividend {
   yieldCost: number | null;
 }
 
+/** 利回りの帯(下限以上・上限未満。%)。円グラフの色も、この順に、低い→高い */
+export const YIELD_BANDS = [
+  { label: "1%未満", to: 1, color: "#a78bfa" },
+  { label: "1〜2%", to: 2, color: "#3b82f6" },
+  { label: "2〜3%", to: 3, color: "#06b6d4" },
+  { label: "3〜4%", to: 4, color: "#22c55e" },
+  { label: "4〜5%", to: 5, color: "#f59e0b" },
+  { label: "5%以上", to: Infinity, color: "#ef4444" },
+] as const;
+export const NO_YIELD_LABEL = "データなし";
+
+/** 利回りの帯ごとの、評価額と銘柄 */
+export interface YieldBand { label: string; color: string; weight: number; count: number; names: string[] }
+
+/** 評価額のある銘柄を、利回り(取る関数)の帯に分ける。利回りが出せない銘柄は「データなし」(最後)。空の帯は残す(円グラフでは、除く) */
+export function yieldBands(ps: Position[], pick: (p: Position) => number | null): YieldBand[] {
+  const bands: YieldBand[] = [...YIELD_BANDS.map((b) => ({ label: b.label, color: b.color as string })), { label: NO_YIELD_LABEL, color: "#94a3b8" }]
+    .map((b) => ({ ...b, weight: 0, count: 0, names: [] as string[] }));
+  for (const p of ps) {
+    if (!p.value || p.value <= 0) continue;
+    const y = pick(p);
+    const i = y == null ? bands.length - 1 : YIELD_BANDS.findIndex((b) => y < b.to);
+    bands[i].weight += p.value; bands[i].count += 1; bands[i].names.push(p.name);
+  }
+  return bands;
+}
+
 export interface HoldingsSummary {
   count: number;
   /** 配当を、日本株と米国で分けたもの */
@@ -186,6 +213,8 @@ export interface HoldingsSummary {
   byStyle: Share[];
   byTier: Share[];
   byAsset: Share[];
+  /** 利回りの分布(評価額の比率)。現在利回り・取得利回りそれぞれ */
+  byYield: { now: YieldBand[]; cost: YieldBand[] };
 }
 
 const ASSET: Record<PosKind, string> = { stock: "日本株", reit: "Jリート", etf: "米国ETF", fund: "投資信託", other: "その他" };
@@ -241,6 +270,7 @@ export function summarize(ps: Position[]): HoldingsSummary {
     byStyle: shares(valued, (p) => p.style),
     byTier: shares(valued, (p) => p.tier),
     byAsset: shares(valued, (p) => ASSET[p.kind]),
+    byYield: { now: yieldBands(valued, (p) => p.yieldNow), cost: yieldBands(valued, (p) => p.yieldCost) },
   };
 }
 

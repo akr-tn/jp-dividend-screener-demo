@@ -1,10 +1,10 @@
-import { arcPath, pieSlices, type Share } from "../../lib/pie";
+import { arcPath, orderedSlices, pieSlices, type OrderedShare, type Share } from "../../lib/pie";
 
 const SIZE = 120, C = SIZE / 2, R = 54;
 
 /** 比率の円グラフ(12時から時計回り、比率の大きい順。小さい項目は「その他」にまとめる) */
-export default function PieChart({ rows, label }: { rows: Share[]; label: string }) {
-  const slices = pieSlices(rows);
+export default function PieChart({ rows, label, ordered }: { rows?: Share[]; label: string; /** 順番・色が決まっている項目(あれば、rows の代わりに、この順で描く) */ ordered?: OrderedShare[] }) {
+  const slices = ordered ? orderedSlices(ordered) : pieSlices(rows ?? []);
   if (!slices.length) return null;
   const summary = slices.map((s) => `${s.label} ${(s.weight * 100).toFixed(0)}%`).join("、");
   return (
