@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Point } from "../../types";
-import { DEFAULT_LINE_PERIOD, avg5y, sigmaInfo, spanYears, yieldGuideLines, type LinePeriod } from "../../lib/yieldLines";
+import { AVG5_MONTHS, DEFAULT_LINE_PERIOD, avg5y, sigmaInfo, spanYears, yieldGuideLines, type LinePeriod } from "../../lib/yieldLines";
 import { fmt } from "../../lib/format";
 import { yRange } from "./layout";
 import LineChart, { type Band } from "./LineChart";
@@ -29,13 +29,15 @@ export default function YieldChart({ points, avg, buyYield }: { points: Point[];
   const lines = yieldGuideLines(points, avg, buyYield, period);
   const years = spanYears(points);
   const has5 = avg5y(points) != null;
+  // 5年のときは、5年の始まり(直近60か月の最初の月)に、縦線を引く
+  const startMark = period === 5 && has5 ? { date: points[points.length - AVG5_MONTHS][0], label: `5年の始まり ${points[points.length - AVG5_MONTHS][0].slice(0, 7).replace("-", "/")}` } : undefined;
   const info = sigmaInfo(points);
   const bands: Band[] = info ? info.bands.map((b) => ({ from: b.from, to: b.to, opacity: b.opacity })) : [];
   // グラフの縦軸に入る帯だけを、凡例に値つきで出す(入らない帯は、「グラフの範囲外」)
   const { lo, hi } = yRange(points.map((p) => p[1]), lines.map((l) => l.value));
   return (
     <>
-      <LineChart points={points} lines={lines} bands={bands} unit="%" />
+      <LineChart points={points} lines={lines} bands={bands} startMark={startMark} unit="%" />
       {has5 && (
         <div className="yl-opts" role="group" aria-label="線の期間">
           <span className="sub">線の期間</span>
