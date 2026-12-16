@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Etf, EtfDataset, ReitDataset, Stock } from "../types";
 import type { RawHolding } from "./holdingsCsv";
-import { buildPositions, defaultHoldDir, filterPositions, heldCodes, holdingKey, JP_TAX, removeHolding, sortPositions, summarize, US_TAX_EFFECTIVE, type Position } from "./holdings";
+import { buildPositions, defaultHoldDir, filterPositions, heldCodes, holdingKey, JP_TAX, removeHolding, sortPositions, summarize, US_TAX_EFFECTIVE, yieldBands, type Position } from "./holdings";
 
 const stock = (code: string, o: Partial<Stock> & { price?: number; ttm?: number; sector?: string } = {}): Stock => ({
   code, name: `銘柄${code}`, sector: o.sector ?? "輸送用機器", size: o.size ?? "大型", style: o.style ?? "景気敏感", quality: o.quality ?? false,
@@ -125,6 +125,20 @@ describe("全体の集計(summarize)", () => {
     { section: "fund", code: null, name: "投信", qty: 1, cost: null, price: null, value: 1000000 } as RawHolding];
   const sm = summarize(buildPositions(raws, stocks, null));
 
+  it("利回りの分布: 評価額の比率を、利回りの帯ごとに出す(利回りが出せない銘柄は「データなし」)", () => {
+    const now = sm.byYield.now;
+    expect(now.map((b) => b.label)).toEqual(["1%未満", "1〜2%", "2〜3%", "3〜4%", "4〜5%", "5%以上", "データなし"]);
+    const w = (bs: typeof now, l: string) => bs.find((b) => b.label === l)!;
+    expect(w(now, "4〜5%")).toMatchObject({ weight: 280000 + 648000, count: 2 });   // 4.29%と4.44%
+    expect(w(now, "データなし")).toMatchObject({ weight: 1000000, count: 1, names: ["投信"] });
+    expect(w(sm.byYield.cost, "4〜5%").count).toBe(2);                              // 取得利回りは 4.8% と 4.8%
+    expect(now.reduce((a, b) => a + b.weight, 0)).toBe(sm.value);                  // 全部の評価額が、どこかの帯に入る
+  });
+  it("yieldBands: 帯の境目は、下限を含み、上限を含まない。評価額のない銘柄は数えない", () => {
+    const mk = (name: string, value: number | null, y: number | null) => ({ name, value, yieldNow: y } as unknown as Position);
+    const bs = yieldBands([mk("a", 100, 1), mk("b", 100, 0.99), mk("c", 100, 5), mk("d", null, 3), mk("e", 100, 0)], (p) => p.yieldNow);
+    expect(bs.map((b) => b.count)).toEqual([2, 1, 0, 0, 0, 1, 0]);   // 0.99と0は「1%未満」、1は「1〜2%」、5は「5%以上」
+  });
   it("評価額・損益・配当・利回り", () => {
     expect(sm.value).toBe(1928000);
     expect(sm.dividend).toBeCloseTo(12000 + 28800, 6);

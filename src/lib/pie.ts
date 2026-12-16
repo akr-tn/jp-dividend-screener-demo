@@ -45,3 +45,19 @@ export function arcPath(cx: number, cy: number, r: number, from: number, to: num
   const large = to - from > 0.5 ? 1 : 0;
   return `M${cx} ${cy}L${x(from)} ${y(from)}A${r} ${r} 0 ${large} 1 ${x(to)} ${y(to)}Z`;
 }
+
+/** 色・順番が決まっている項目(利回りの帯など。比率の大きい順には、並べ替えない) */
+export interface OrderedShare { label: string; weight: number; color: string }
+
+/** 与えた順のまま、12時から時計回りに扇形にする。比率が0以下の項目は除く。合計は、1に取り直す */
+export function orderedSlices(rows: OrderedShare[]): Slice[] {
+  const rs = rows.filter((r) => r.weight > 0);
+  const total = rs.reduce((a, r) => a + r.weight, 0);
+  if (!total) return [];
+  let acc = 0;
+  return rs.map((r) => {
+    const from = acc / total;
+    acc += r.weight;
+    return { ...r, from, to: acc / total };
+  });
+}
