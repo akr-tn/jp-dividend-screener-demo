@@ -226,7 +226,8 @@ def merge_light(raw, light, today):
         raise NeedFull(f"保存済みと終値が合いません({bad[0]} など。株式分割・修正の可能性)")
     cut = (today - timedelta(days=HISTORY_YEARS_DAYS)).isoformat()
     prices = [p for p in raw["prices"] if cut <= p[0] < first] + tail
-    divs = [d for d in raw["dividends"] if cut <= d[0] < first] + light["dividends"]
+    # 配当は、株価と違って、古い分も切らずに全部残す(連続増配・非減配の年数を、取得できる限り、長く数えるため。数が少ないので、重くならない)
+    divs = [d for d in raw["dividends"] if d[0] < first] + light["dividends"]
     out = {**raw, "prices": prices, "dividends": divs, "avg_turnover": light["avg_turnover"] if light["avg_turnover"] is not None else raw.get("avg_turnover")}
     info = light["info"]
     if info:    # info が取れなかったときは、前回の値のまま

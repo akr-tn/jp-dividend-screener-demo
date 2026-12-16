@@ -76,6 +76,28 @@ def streaks(annual):
     return inc, nocut
 
 
+def history_truncated(divs, prices):
+    """配当の履歴が、株価の取得期間(約11年)の端で切られているか。
+
+    切られているとき、いちばん古い決算期の配当は、期の途中からの分しか入っておらず、実際より少ない。
+    それを基準にすると、次の期が「増配」に見えて、連続増配・非減配が1年分、水増しされる。
+    配当の履歴が、株価の取得期間の始まりより、1年以上さかのぼれていれば、切られていない(全期間を取れている)。
+    """
+    if not divs or not prices:
+        return False
+    return min(d[0] for d in divs) >= (_d(prices[0][0]) - timedelta(days=TRUNCATION_MARGIN_DAYS)).isoformat()
+
+
+TRUNCATION_MARGIN_DAYS = 400   # 株価の始まりより、これ以上前の配当があれば、配当は、全期間を取れている
+
+
+def counted_years(annual, truncated):
+    """連続増配・非減配に使う決算期の配当。履歴が切られているときは、途中までの可能性がある、いちばん古い期を除く。"""
+    if truncated and len(annual) > 1:
+        return {y: v for y, v in annual.items() if y != min(annual)}
+    return annual
+
+
 def best_streaks(divs, today):
     """決算月がわからないとき(一括スクリーニング)用。12通りの決算月で数え、連続増配・非減配のそれぞれの最大を返す(候補を漏らさないための、甘めの概算)。"""
     inc = nocut = 0
@@ -423,7 +445,7 @@ def build(raw, today=None, quality=None):
     ttm = ttm_at(divs, today)
     fy = fiscal_month(raw.get("financials"))
     annual = annual_dividends(divs, today, fy)
-    inc, nocut = streaks(annual)
+    inc, nocut = streaks(counted_years(annual, history_truncated(divs, prices)))
     yh = yield_history(prices, divs)
     yv = [v for _, v in yh]
     cur_yield = round(ttm / px * 100, 3) if px and ttm else None

@@ -15,6 +15,35 @@ def test_annual_dividends_excludes_current_year():
     assert annual_dividends(d, TODAY) == {2024: 20, 2025: 12}
 
 
+def test_history_truncated_only_when_dividends_do_not_go_back_before_prices():
+    from pipeline.metrics import history_truncated
+    prices = [("2015-06-01", 100.0), ("2026-06-01", 200.0)]
+    assert history_truncated([("2015-09-29", 5.0)], prices) is True       # 株価の始まりと同じ頃から → 切られている
+    assert history_truncated([("2014-12-30", 5.0), ("2015-09-29", 5.0)], prices) is True    # 1年未満さかのぼるだけ
+    assert history_truncated([("2010-03-30", 3.0), ("2015-09-29", 5.0)], prices) is False   # 株価の始まりより5年前まで → 全期間
+    assert history_truncated([], prices) is False and history_truncated([("2015-09-29", 5.0)], []) is False
+
+
+def test_counted_years_drops_the_oldest_year_only_when_truncated():
+    from pipeline.metrics import counted_years
+    a = {2016: 8, 2017: 26, 2018: 30}
+    assert counted_years(a, True) == {2017: 26, 2018: 30}       # 2016は途中の年かもしれない。数えない
+    assert counted_years(a, False) == a
+    assert counted_years({2018: 30}, True) == {2018: 30}         # 1期しかなければ、そのまま
+
+
+def test_build_does_not_count_the_partial_oldest_year():
+    # 履歴が切られている(配当が、株価の始まりから)ときは、いちばん古い期の途中までの配当を、増配の基準にしない
+    prices = [(f"{y}-{m:02d}-15", 1000.0) for y in range(2015, 2027) for m in range(1, 13) if (y, m) <= (2026, 6)]
+    cut = [("2015-09-29", 5.0)] + [(f"{y}-03-30", 20.0 + 2 * (y - 2016)) for y in range(2016, 2027) if y <= 2026]   # 2015年は途中からの1回分だけ
+    base = {"code": "0000", "name": "t", "prices": prices, "dividends": cut, "fundamentals": {}, "financials": []}
+    today = date(2026, 6, 20)
+    inc_cut = build(base, today=today)["metrics"]["increase_years"]
+    full = [("2005-03-30", 3.0), ("2005-09-29", 3.0)] + cut     # 全期間を取れている(株価の始まりより10年前から)
+    inc_full = build({**base, "dividends": full}, today=today)["metrics"]["increase_years"]
+    assert inc_full - inc_cut == 1       # 全期間なら、増配の基準になる年も数える。切られているときは、その1年分を数えない
+
+
 def test_streaks_increase_and_nocut():
     assert streaks({2021: 10, 2022: 12, 2023: 12, 2024: 14, 2025: 16}) == (2, 4)
 

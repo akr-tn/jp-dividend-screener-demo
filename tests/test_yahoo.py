@@ -182,13 +182,14 @@ def test_merge_light_needs_full_when_stored_data_is_too_old():
         yahoo.merge_light(raw, light(far), TODAY)
 
 
-def test_merge_light_trims_to_eleven_years():
+def test_merge_light_trims_prices_to_eleven_years_but_keeps_all_dividends():
     raw = raw_old(days=10)
     raw["prices"] = [("2015-01-05", 900.0)] + raw["prices"]
     raw["dividends"] = [("2015-03-30", 10.0), ("2026-03-30", 30.0)]
     new = yahoo.merge_light(raw, light(tail_from(raw, n_overlap=5)), TODAY)
-    assert new["prices"][0][0] >= (TODAY - timedelta(days=11 * 365 + 3)).isoformat()      # 11年より古い分は、落とす
-    assert new["dividends"] == [("2026-03-30", 30.0)]
+    assert new["prices"][0][0] >= (TODAY - timedelta(days=11 * 365 + 3)).isoformat()      # 株価は、11年より古い分を落とす
+    # 配当は、古い分も落とさない(連続増配・非減配を、取得できる限り長く数えるため)
+    assert new["dividends"] == [("2015-03-30", 10.0), ("2026-03-30", 30.0)]
 
 
 def test_merge_light_keeps_old_fundamentals_when_info_is_missing():
