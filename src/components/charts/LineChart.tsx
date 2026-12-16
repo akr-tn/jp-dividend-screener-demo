@@ -1,5 +1,5 @@
 import type { Point } from "../../types";
-import { H, PAD as P, W, yRange } from "./layout";
+import { H, PAD, W, yRange } from "./layout";
 
 export interface RefLine {
   value: number;
@@ -44,6 +44,10 @@ export default function LineChart({ points, lines = [], bands = [], envelope, st
   const ys = points.map((p) => p[1]);
   const ref = [...lines.map((l) => l.value), ...(envelope?.points.flatMap((e) => [e.upper, e.lower]) ?? [])];
   const { lo, hi } = yRange(ys, ref);
+  // 縦軸の目盛りの文字(「164.7円」など)が、左で切れないように、左の余白を、いちばん長い文字に合わせて広げる(最小は、共通の余白)
+  const tickText = (v: number) => `${unit ? v.toFixed(1) : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("ja-JP") : v.toFixed(0)}${unit}`;
+  const textW = (t: string) => [...t].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 12 : 6.8), 0);
+  const P = { ...PAD, l: Math.max(PAD.l, Math.ceil(Math.max(...[0, 1, 2, 3, 4].map((i) => textW(tickText(lo + ((hi - lo) * i) / 4)))) + 8)) };
   const t0 = +new Date(points[0][0]);
   const t1 = +new Date(points[points.length - 1][0]) || t0 + 1;
   const X = (d: string) => P.l + ((+new Date(d) - t0) / (t1 - t0)) * (W - P.l - P.r);
@@ -105,7 +109,7 @@ export default function LineChart({ points, lines = [], bands = [], envelope, st
         return (
           <g key={i}>
             <line x1={P.l} x2={W - P.r} y1={y} y2={y} stroke="var(--line)" />
-            <text x={P.l - 4} y={y + 3} textAnchor="end">{unit ? v.toFixed(1) : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("ja-JP") : v.toFixed(0)}{unit}</text>
+            <text x={P.l - 4} y={y + 3} textAnchor="end">{tickText(v)}</text>
           </g>
         );
       })}
