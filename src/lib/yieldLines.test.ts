@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Point } from "../types";
-import { quantile, sigmaInfo, yieldGuideLines } from "./yieldLines";
+import { DEFAULT_LINE_OPTS, avg5y, quantile, sigmaInfo, spanYears, yieldGuideLines } from "./yieldLines";
 
 const pts = (vs: number[]): Point[] => vs.map((v, i) => [`2020-${String((i % 12) + 1).padStart(2, "0")}-28`, v]);
 
@@ -70,5 +70,36 @@ describe("yieldGuideLines の平均", () => {
   });
   it("推移が24か月未満(σが出せない)ときは、渡された avg を使う", () => {
     expect(yieldGuideLines(pts(ys.slice(0, 10)), 4.2, null)).toEqual([{ value: 4.2, label: "平均" }]);
+  });
+});
+
+describe("5年平均・線の選択", () => {
+  // 2016-01〜2025-12 の月末(120点)。前半5年は2%、後半5年は4%(10年平均3%、5年平均4%)
+  const monthly = (vs: number[]): Point[] => vs.map((v, i) => [new Date(Date.UTC(2016, i + 1, 0)).toISOString().slice(0, 10), v]);
+  const ys = [...Array.from({ length: 60 }, () => 2), ...Array.from({ length: 60 }, () => 4)];
+  it("avg5y: 直近60か月の平均。履歴が5年以内なら null", () => {
+    expect(avg5y(monthly(ys))).toBe(4);
+    expect(avg5y(monthly(ys.slice(0, 60)))).toBeNull();
+    expect(avg5y([])).toBeNull();
+  });
+  it("spanYears: 推移の期間(年)", () => {
+    expect(spanYears(monthly(ys))).toBe(10);
+    expect(spanYears([])).toBe(0);
+  });
+  it("既定は、10年平均・目安ライン・上位10%/5%(5年平均は出さない)。ラベルに年数が入る", () => {
+    const lines = yieldGuideLines(monthly(ys), 3, 4.5);
+    expect(lines[0]).toMatchObject({ label: "10年平均", value: 3 });
+    expect(lines.some((l) => l.label === "5年平均")).toBe(false);
+  });
+  it("5年平均を選ぶと、10年平均の次に出る(値は、直近5年の平均)", () => {
+    const lines = yieldGuideLines(monthly(ys), 3, 4.5, { ...DEFAULT_LINE_OPTS, avg5: true });
+    expect(lines.map((l) => l.label).slice(0, 3)).toEqual(["10年平均", "5年平均", "目安ライン"]);
+    expect(lines[1].value).toBe(4);
+  });
+  it("線ごとに、出す・出さないを選べる", () => {
+    const only5 = yieldGuideLines(monthly(ys), 3, 4.5, { avg: false, avg5: true, target: false, extra: false });
+    expect(only5.map((l) => l.label)).toEqual(["5年平均"]);
+    const none = yieldGuideLines(monthly(ys), 3, 4.5, { avg: false, avg5: false, target: false, extra: false });
+    expect(none).toEqual([]);
   });
 });

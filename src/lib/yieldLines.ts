@@ -49,6 +49,35 @@ export function sigmaInfo(points: Point[]): SigmaInfo | null {
   };
 }
 
+/** 5年平均に使う月数。これより履歴が長いときだけ、全期間の平均(10年平均)と別の線になる */
+export const AVG5_MONTHS = 60;
+
+/** グラフに出す線の選択(日本株・ETFの詳細で共通。画面の切り替えで変える) */
+export interface LineOpts {
+  /** 全期間(最大10年)の平均 */
+  avg: boolean;
+  /** 直近5年の平均(履歴が5年より長いときだけ) */
+  avg5: boolean;
+  /** 目安ライン(上位20%) */
+  target: boolean;
+  /** 上位10%・5%の線 */
+  extra: boolean;
+}
+export const DEFAULT_LINE_OPTS: LineOpts = { avg: true, avg5: false, target: true, extra: true };
+
+/** 推移の期間(年。四捨五入)。「10年平均」のラベルに使う */
+export function spanYears(points: Point[]): number {
+  if (points.length < 2) return 0;
+  return Math.round((+new Date(points[points.length - 1][0]) - +new Date(points[0][0])) / (365.25 * 86400000));
+}
+
+/** 直近5年(60か月)の月末利回りの平均。履歴が5年以内なら null(全期間の平均と同じになるため) */
+export function avg5y(points: Point[]): number | null {
+  if (points.length <= AVG5_MONTHS) return null;
+  const ys = points.slice(-AVG5_MONTHS).map((p) => p[1]);
+  return ys.reduce((a, b) => a + b, 0) / ys.length;
+}
+
 /**
  * 利回りの推移のグラフに出す基準線。平均と、目安ライン(上位20%。計算済みの値 buyYield をそのまま使う)、
  * そして、上位10%・5%のライン(推移の月末利回りから、同じ計算で出す)。
@@ -56,14 +85,17 @@ export function sigmaInfo(points: Point[]): SigmaInfo | null {
  * 目安ラインがない(履歴が24か月未満など)ときは、上位10%・5%も出さない。
  * ラベルは、左側に置く(右側は最新の推移の線が隠れるため。線が近いときの重なりは、LineChart 側でずらす)
  */
-export function yieldGuideLines(points: Point[], avg: number | null | undefined, buyYield: number | null | undefined): RefLine[] {
+export function yieldGuideLines(points: Point[], avg: number | null | undefined, buyYield: number | null | undefined, opts: LineOpts = DEFAULT_LINE_OPTS): RefLine[] {
   const lines: RefLine[] = [];
   const mean = sigmaInfo(points)?.mean ?? avg;
-  if (mean != null) lines.push({ value: mean, label: "平均" });
+  const years = spanYears(points);
+  if (mean != null && opts.avg) lines.push({ value: mean, label: years >= 2 ? `${years}年平均` : "平均" });
+  const m5 = avg5y(points);
+  if (m5 != null && opts.avg5) lines.push({ value: m5, label: "5年平均", color: "var(--fg)" });
   if (buyYield == null) return lines;
-  lines.push({ value: buyYield, label: "目安ライン", color: "var(--good)" });
+  if (opts.target) lines.push({ value: buyYield, label: "目安ライン", color: "var(--good)" });
   const ys = points.map((p) => p[1]);
-  EXTRA_TOPS.forEach((top) => {
+  if (opts.extra) EXTRA_TOPS.forEach((top) => {
     const v = quantile(ys, 1 - top / 100);
     if (v != null && v > buyYield) lines.push({ value: v, label: `上位${top}%`, color: "var(--good)", faint: true });
   });
