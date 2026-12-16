@@ -247,6 +247,7 @@ table.simple td.n,table.simple th.n{white-space:nowrap}
 .fx-rate{font-weight:600}
 .fx-text{margin:6px 0 0;line-height:1.6}
 .fx-chart{margin-top:6px}.fx-chart summary{cursor:pointer;font-size:13px;color:var(--acc)}
+.fx-chart svg{max-width:360px}   /* 為替・VIXのグラフも、詳細のグラフ(横に3つ並ぶ、約330px)と同じ大きさに。広い画面で、横いっぱいに伸びないように */
 .c-fx-weak{color:var(--amber-fg);background:var(--amber-bg);border:1px solid var(--amber-bd)}
 .c-fx-strong{color:var(--info-fg);background:var(--info-bg);border:1px solid var(--info-bd)}
 .c-fx-mid{color:var(--mut);background:var(--bg);border:1px solid var(--line)}
