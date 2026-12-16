@@ -7,17 +7,17 @@ import LineChart, { type Band } from "./LineChart";
 
 /**
  * 利回りの推移のグラフ(日本株・米国ETFの詳細で共通)。
- * 線は、平均(全期間・直近5年)と、過去の順位(目安ライン=上位20%・上位10%・上位5%)。背景の色は、σ(平均+1σ・2σ・3σ)。
- * 線は、グラフの下のチェックで、出すものを選べる(選んだものは、このブラウザに覚えておく)。
+ * 線は、期間ごとに、平均と、過去の順位(目安ライン=上位20%・上位10%・上位5%)。背景の色は、σ(平均+1σ・2σ・3σ)。
+ * 期間(10年・5年)は、グラフの下のスイッチで、出すものを選べる(選んだものは、このブラウザに覚えておく)。
  */
-const OPTS_KEY = "yield-lines-v1";
+const OPTS_KEY = "yield-lines-v2";
 
 function loadOpts(): LineOpts {
   try {
     const o = JSON.parse(localStorage.getItem(OPTS_KEY) ?? "null");
     if (o && typeof o === "object") {
       const b = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
-      return { avg: b(o.avg, true), avg5: b(o.avg5, false), target: b(o.target, true), extra: b(o.extra, true) };
+      return { y10: b(o.y10, true), y5: b(o.y5, false) };
     }
   } catch { /* 読めなければ、既定 */ }
   return DEFAULT_LINE_OPTS;
@@ -32,7 +32,7 @@ export default function YieldChart({ points, avg, buyYield }: { points: Point[];
   });
   const lines = yieldGuideLines(points, avg, buyYield, opts);
   const years = spanYears(points);
-  const has5 = avg5y(points) != null, hasTarget = buyYield != null;
+  const has5 = avg5y(points) != null;
   const info = sigmaInfo(points);
   const bands: Band[] = info ? info.bands.map((b) => ({ from: b.from, to: b.to, opacity: b.opacity })) : [];
   // グラフの縦軸に入る帯だけを、凡例に値つきで出す(入らない帯は、「グラフの範囲外」)
@@ -40,11 +40,9 @@ export default function YieldChart({ points, avg, buyYield }: { points: Point[];
   return (
     <>
       <LineChart points={points} lines={lines} bands={bands} unit="%" />
-      <div className="yl-opts" role="group" aria-label="グラフに出す線">
-        <label><input type="checkbox" checked={opts.avg} onChange={() => toggle("avg")} />{years >= 2 ? `${years}年平均` : "平均"}</label>
-        {has5 && <label><input type="checkbox" checked={opts.avg5} onChange={() => toggle("avg5")} />5年平均</label>}
-        {hasTarget && <label><input type="checkbox" checked={opts.target} onChange={() => toggle("target")} />目安ライン(上位20%)</label>}
-        {hasTarget && <label><input type="checkbox" checked={opts.extra} onChange={() => toggle("extra")} />上位10%・5%</label>}
+      <div className="yl-opts" role="group" aria-label="グラフに出す線(期間)">
+        <label className="yl-switch"><input type="checkbox" role="switch" checked={opts.y10} onChange={() => toggle("y10")} />{years >= 2 ? `${years}年` : "全期間"}<span className="sub">平均・上位20%/10%/5%</span></label>
+        {has5 && <label className="yl-switch"><input type="checkbox" role="switch" checked={opts.y5} onChange={() => toggle("y5")} />5年<span className="sub">直近60か月(点線)</span></label>}
       </div>
       {info && (
         <>

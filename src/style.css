@@ -471,4 +471,9 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .tr-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 
 .kpi .v .v-sub{font-size:12px;font-weight:400;color:var(--mut);margin-left:3px}   /* 「78(50=過去平均)」の補足は、小さく。数字だけが大きく、1行に収まる */
-.yl-opts{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:12px}.yl-opts label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}   /* グラフに出す線の選択 */
+.yl-opts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 0;font-size:13px}   /* グラフに出す線(期間)のスイッチ */
+.yl-switch{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.yl-switch .sub{font-size:11px}
+.yl-switch input{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:32px;height:18px;margin:0;border-radius:99px;background:var(--line);cursor:pointer;transition:background .15s}
+.yl-switch input::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--card);box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 25%,transparent);transition:left .15s}
+.yl-switch input:checked{background:var(--acc)}.yl-switch input:checked::after{left:16px}
+.yl-switch input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}

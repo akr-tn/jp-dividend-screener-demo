@@ -8,6 +8,8 @@ export interface RefLine {
   color?: string;
   /** 補助の線(目安ラインより細く、薄く出す) */
   faint?: boolean;
+  /** 線の種類(strokeDasharray)。省略時は、faint なら「2 3」、そうでなければ「4 3」 */
+  dash?: string;
 }
 
 /** 背景に敷く帯(from〜to。to が無限大なら、上端まで)。縦軸の範囲には含めず、はみ出す分は、切る */
@@ -109,7 +111,7 @@ export default function LineChart({ points, lines = [], bands = [], envelope, un
       {envArea && <path d={lineOf("mid")} fill="none" stroke="var(--mut)" strokeWidth={1} strokeDasharray="3 3" />}
       {lines.map((l) => (
         <line key={l.label} x1={P.l} x2={W - P.r} y1={Y(l.value)} y2={Y(l.value)} stroke={l.color ?? "var(--warn)"}
-          strokeDasharray={l.faint ? "2 3" : "4 3"} strokeOpacity={l.faint ? 0.7 : 1} />
+          strokeDasharray={l.dash ?? (l.faint ? "2 3" : "4 3")} strokeOpacity={l.faint ? 0.7 : 1} />
       ))}
       <path d={path} fill="none" stroke="var(--acc)" strokeWidth={1.8} />
       {/* ラベルは、推移の線より手前に。縁取りをして、線に重なっても読めるようにする */}
