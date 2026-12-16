@@ -34,10 +34,12 @@ interface Props {
   bands?: Band[];
   /** 推移に重ねる帯(ボリンジャーバンドなど、任意)。縦軸の範囲には、含める */
   envelope?: Envelope;
+  /** この日付の縦線(期間の始まりなど、任意)。線より左は、少し暗くする */
+  startMark?: { date: string; label: string };
   unit?: string;
 }
 
-export default function LineChart({ points, lines = [], bands = [], envelope, unit = "" }: Props) {
+export default function LineChart({ points, lines = [], bands = [], envelope, startMark, unit = "" }: Props) {
   if (!points.length) return <span className="sub">データなし</span>;
   const ys = points.map((p) => p[1]);
   const ref = [...lines.map((l) => l.value), ...(envelope?.points.flatMap((e) => [e.upper, e.lower]) ?? [])];
@@ -92,6 +94,12 @@ export default function LineChart({ points, lines = [], bands = [], envelope, un
         const y0 = clampY(b.to), y1 = clampY(b.from);
         return y1 - y0 > 0.5 ? <rect key={i} x={P.l} y={y0} width={W - P.l - P.r} height={y1 - y0} fill="var(--good)" fillOpacity={b.opacity} stroke="var(--card)" strokeWidth={1} /> : null;
       })}
+      {startMark && (() => {
+        const x = X(startMark.date);
+        return x > P.l + 1 && x < W - P.r ? (
+          <rect x={P.l} y={yTop} width={x - P.l} height={yBottom - yTop} fill="var(--card)" fillOpacity={0.55} stroke="none" />
+        ) : null;
+      })()}
       {[0, 1, 2, 3, 4].map((i) => {
         const v = lo + ((hi - lo) * i) / 4, y = Y(v);
         return (
@@ -111,6 +119,15 @@ export default function LineChart({ points, lines = [], bands = [], envelope, un
         <line key={l.label} x1={P.l} x2={W - P.r} y1={Y(l.value)} y2={Y(l.value)} stroke={l.color ?? "var(--warn)"}
           strokeDasharray={l.faint ? "2 3" : "4 3"} strokeOpacity={l.faint ? 0.7 : 1} />
       ))}
+      {startMark && (() => {
+        const x = X(startMark.date);
+        return x > P.l + 1 && x < W - P.r ? (
+          <g>
+            <line x1={x} x2={x} y1={yTop} y2={yBottom} stroke="var(--fg)" strokeWidth={1.2} strokeDasharray="5 3" />
+            <text x={x + 4} y={yTop + 10} textAnchor="start" style={{ fill: "var(--fg)", stroke: "var(--card)", strokeWidth: 3, paintOrder: "stroke" }}>{startMark.label}</text>
+          </g>
+        ) : null;
+      })()}
       <path d={path} fill="none" stroke="var(--acc)" strokeWidth={1.8} />
       {/* ラベルは、推移の線より手前に。縁取りをして、線に重なっても読めるようにする */}
       {lines.map((l, i) => (
