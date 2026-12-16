@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Point } from "../types";
-import { quantile, sigmaInfo, yieldGuideLines } from "./yieldLines";
+import { avg5y, quantile, sigmaInfo, spanYears, yieldGuideLines } from "./yieldLines";
 
 const pts = (vs: number[]): Point[] => vs.map((v, i) => [`2020-${String((i % 12) + 1).padStart(2, "0")}-28`, v]);
 
@@ -70,5 +70,42 @@ describe("yieldGuideLines の平均", () => {
   });
   it("推移が24か月未満(σが出せない)ときは、渡された avg を使う", () => {
     expect(yieldGuideLines(pts(ys.slice(0, 10)), 4.2, null)).toEqual([{ value: 4.2, label: "平均" }]);
+  });
+});
+
+describe("5年平均・線の選択", () => {
+  // 2016-01〜2025-12 の月末(120点)。前半5年は2%、後半5年は4%(10年平均3%、5年平均4%)
+  const monthly = (vs: number[]): Point[] => vs.map((v, i) => [new Date(Date.UTC(2016, i + 1, 0)).toISOString().slice(0, 10), v]);
+  const ys = [...Array.from({ length: 60 }, () => 2), ...Array.from({ length: 60 }, () => 4)];
+  it("avg5y: 直近60か月の平均。履歴が5年以内なら null", () => {
+    expect(avg5y(monthly(ys))).toBe(4);
+    expect(avg5y(monthly(ys.slice(0, 60)))).toBeNull();
+    expect(avg5y([])).toBeNull();
+  });
+  it("spanYears: 推移の期間(年)", () => {
+    expect(spanYears(monthly(ys))).toBe(10);
+    expect(spanYears([])).toBe(0);
+  });
+  it("既定は、10年(全期間)の4本(平均・目安・上位10%・5%)。10年平均のラベルには年数が入る", () => {
+    const lines = yieldGuideLines(monthly(ys), 3, 3.9);
+    expect(lines.map((l) => l.label)).toEqual(["10年平均", "目安ライン", "上位10%", "上位5%"]);
+    expect(lines[0].value).toBe(3);
+    expect(lines[1].value).toBe(3.9);                  // 10年の目安は、計算済みの値をそのまま
+  });
+  it("5年を選ぶと、直近60か月から出した4本になる(平均・目安・上位10%/5%)", () => {
+    const ys5 = Array.from({ length: 60 }, (_, i) => 4 + i / 60);   // 直近5年だけ、少しずつ上がる
+    const lines = yieldGuideLines(monthly([...Array.from({ length: 60 }, () => 2), ...ys5]), 3, 3.9, 5);
+    expect(lines.map((l) => l.label)).toEqual(["5年平均", "目安ライン", "上位10%", "上位5%"]);
+    expect(lines[0].value).toBeCloseTo(ys5.reduce((a, b) => a + b, 0) / 60, 10);
+    expect(lines[1].value).toBeCloseTo(quantile(ys5, 0.8)!, 10);     // 5年の目安は、直近60か月の上位20%
+    expect(lines[2].value).toBeCloseTo(quantile(ys5, 0.9)!, 10);
+    expect(lines[3].value).toBeCloseTo(quantile(ys5, 0.95)!, 10);
+  });
+  it("履歴が5年以内なら、5年を選んでも、全期間の線のまま(10年の目安をそのまま使う)", () => {
+    const short = monthly(ys.slice(0, 60));
+    expect(yieldGuideLines(short, 2, 2.5, 5)).toEqual(yieldGuideLines(short, 2, 2.5, 10));
+  });
+  it("目安ラインがない(履歴が短いなど)ときは、5年でも、平均だけ", () => {
+    expect(yieldGuideLines(monthly(ys), 3, null, 5).map((l) => l.label)).toEqual(["5年平均"]);
   });
 });

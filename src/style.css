@@ -471,3 +471,4 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .tr-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 
 .kpi .v .v-sub{font-size:12px;font-weight:400;color:var(--mut);margin-left:3px}   /* 「78(50=過去平均)」の補足は、小さく。数字だけが大きく、1行に収まる */
+.yl-opts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0 0;font-size:13px}   /* 線の期間(10年・5年)の切り替え */
