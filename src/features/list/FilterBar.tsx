@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { changedFilterCount, defaultFilters, type Filters } from "../../lib/stocks";
-import type { Market, Size, Style } from "../../types";
+import type { Market, QualityCriteria, Size, Style } from "../../types";
+import { TIP_BUY, TIP_CAUSE, TIP_FAV, tipHeld, tipQuality } from "../../lib/filterTips";
 
 const SIZES: Size[] = ["大型", "中型", "小型"];
 const STYLES: Style[] = ["ディフェンシブ", "中間", "景気敏感"];
@@ -14,9 +15,11 @@ interface Props {
   qualityCount?: number;
   /** 読み込んだ保有銘柄(日本株)の数。0 のときは「保有のみ」を選べない */
   heldCount?: number;
+  /** 優良の基準(「優良のみ」の吹き出しに出す) */
+  criteria?: QualityCriteria;
 }
 
-export default function FilterBar({ filters: f, onChange, qualityCount, heldCount = 0 }: Props) {
+export default function FilterBar({ filters: f, onChange, qualityCount, heldCount = 0, criteria }: Props) {
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => onChange({ ...f, [k]: v });
   // 狭い画面では、よく使う条件だけを出し、残りは「もっと絞り込む」にたたむ(表を、すぐ見えるようにするため)
   const [open, setOpen] = useState(() => typeof window === "undefined" || !window.matchMedia("(max-width: 700px)").matches);
@@ -27,34 +30,30 @@ export default function FilterBar({ filters: f, onChange, qualityCount, heldCoun
       <input type="search" placeholder="銘柄名・コードで検索" value={f.query} onChange={(e) => set("query", e.target.value)} />
       <label>最低利回り <input type="number" step="0.5" min="0" value={f.minYield}
         onChange={(e) => set("minYield", Number(e.target.value) || 0)} />%</label>
-      <label><input type="checkbox" checked={f.onlyBuy} onChange={(e) => set("onlyBuy", e.target.checked)} /> 候補以上のみ</label>
-      <label><input type="checkbox" checked={f.onlyQuality} onChange={(e) => set("onlyQuality", e.target.checked)} /> 優良のみ{qualityCount !== undefined && <span className="cnt">({qualityCount})</span>}</label>
-      <label>利回りの背景 <select value={f.cause} onChange={(e) => set("cause", e.target.value as Filters["cause"])}
-        title="増配: 直近の決算期に配当が10%以上増えた / 株価の下落: 1年で25%以上、または3年の高値から30%以上下がった">
+      <label className="tip" data-tip={TIP_BUY}><input type="checkbox" checked={f.onlyBuy} onChange={(e) => set("onlyBuy", e.target.checked)} /> 候補以上のみ</label>
+      <label className="tip" data-tip={tipQuality(criteria)}><input type="checkbox" checked={f.onlyQuality} onChange={(e) => set("onlyQuality", e.target.checked)} /> 優良のみ{qualityCount !== undefined && <span className="cnt">({qualityCount})</span>}</label>
+      <label className="tip" data-tip={TIP_CAUSE}>利回りの背景 <select value={f.cause} onChange={(e) => set("cause", e.target.value as Filters["cause"])}>
         <option value="">すべて</option><option value="increase">増配</option><option value="drop">株価の下落</option>
       </select></label>
-      <label><input type="checkbox" checked={f.onlyFav} onChange={(e) => set("onlyFav", e.target.checked)} /> ★お気に入りのみ</label>
-      <label title={heldCount > 0 ? "ポートフォリオのタブで読み込んだ、保有している日本株だけを出します" : "ポートフォリオのタブで、SBI証券の保有証券のCSVを読み込むと、使えます"}>
+      <label className="tip" data-tip={TIP_FAV}><input type="checkbox" checked={f.onlyFav} onChange={(e) => set("onlyFav", e.target.checked)} /> ★お気に入りのみ</label>
+      <label className="tip" data-tip={tipHeld(heldCount)}>
         <input type="checkbox" checked={f.onlyHeld && heldCount > 0} disabled={heldCount === 0} onChange={(e) => set("onlyHeld", e.target.checked)} /> 保有のみ<span className="cnt">({heldCount})</span>
       </label>
-      <button type="button" className="reset-filters" disabled={changed === 0} onClick={() => onChange({ ...defaultFilters })}
-        title="検索・利回り・チェックなど、すべての絞り込みを、初期の状態に戻します(並び順と、表示の切り替えは、そのままです)">
+      <button type="button" className="reset-filters tip" disabled={changed === 0} onClick={() => onChange({ ...defaultFilters })}
+        data-tip="検索・利回り・チェックなど、すべての絞り込みを、初期の状態に戻します(並び順と、表示の切り替えは、そのままです)。">
         絞り込みをリセット{changed > 0 && <span className="cnt">({changed})</span>}
       </button>
       <button type="button" className="more-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "▲ 閉じる" : `▼ もっと絞り込む${active > 0 ? `(${active})` : ""}`}
       </button>
       {open && <>
-      <label>市場 <select value={f.market} onChange={(e) => set("market", e.target.value as Filters["market"])}
-        title="東証の市場区分(JPXの一覧から)。一覧にない銘柄(取得の更新前など)は、どれを選んでも出ません">
+      <label className="tip" data-tip="東証の市場区分(JPXの一覧から)。一覧にない銘柄(取得の更新前など)は、どれを選んでも出ません。">市場 <select value={f.market} onChange={(e) => set("market", e.target.value as Filters["market"])}>
         <option value="">すべて</option>{MARKETS.map((v) => <option key={v}>{v}</option>)}
       </select></label>
-      <label>決算月 <select value={f.fyMonth} onChange={(e) => set("fyMonth", Number(e.target.value))}
-        title="決算期の末の月(3月決算なら「3月」)">
+      <label className="tip" data-tip="決算期の末の月(3月決算なら「3月」)。">決算月 <select value={f.fyMonth} onChange={(e) => set("fyMonth", Number(e.target.value))}>
         <option value={0}>すべて</option>{MONTHS.map((m) => <option key={m} value={m}>{m}月</option>)}
       </select></label>
-      <label>決算発表 <select value={f.earnDays} onChange={(e) => set("earnDays", Number(e.target.value))}
-        title="次の決算発表の予定日が、この日数以内の銘柄だけ(予定が分かる銘柄のみ。予定は、会社の発表で変わります)">
+      <label className="tip" data-tip="次の決算発表の予定日が、この日数以内の銘柄だけ(予定が分かる銘柄のみ。予定は、会社の発表で変わります)。">決算発表 <select value={f.earnDays} onChange={(e) => set("earnDays", Number(e.target.value))}>
         <option value={0}>すべて</option><option value={7}>7日以内</option><option value={14}>14日以内</option><option value={30}>30日以内</option>
       </select></label>
       <label>規模 <select value={f.size} onChange={(e) => set("size", e.target.value as Filters["size"])}>
@@ -67,7 +66,7 @@ export default function FilterBar({ filters: f, onChange, qualityCount, heldCoun
         onChange={(e) => set("minNocut", Number(e.target.value) || 0)} />年</label>
       <label>最低時価総額 <input type="number" step="100" min="0" value={f.minCap}
         onChange={(e) => set("minCap", Number(e.target.value) || 0)} />億円</label>
-      <label title="チェックリスト(10項目)で、○(満たす)の数。判定できない項目は、数えません">チェック合格 <input type="number" step="1" min="0" max="10" value={f.minPass}
+      <label className="tip" data-tip="チェックリスト(10項目)で、○(満たす)の数。判定できない項目は、数えません。">チェック合格 <input type="number" step="1" min="0" max="10" value={f.minPass}
         onChange={(e) => set("minPass", Math.min(10, Math.max(0, Math.round(Number(e.target.value) || 0))))} />/10以上</label>
       </>}
     </div>

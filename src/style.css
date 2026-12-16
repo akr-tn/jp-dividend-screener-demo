@@ -472,3 +472,14 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 
 .kpi .v .v-sub{font-size:12px;font-weight:400;color:var(--mut);margin-left:3px}   /* 「78(50=過去平均)」の補足は、小さく。数字だけが大きく、1行に収まる */
 .yl-opts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0 0;font-size:13px}   /* 線の期間(10年・5年)の切り替え */
+
+/* 絞り込み欄の吹き出し: マウスを載せる(スマホは、押して選ぶ)と、意味が出る。ブラウザ標準の title より、すぐ出て、改行もできる */
+.tip{position:relative}
+.tip[data-tip]:hover::after,.tip[data-tip]:focus-within::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 6px);z-index:40;width:max-content;max-width:min(340px,calc(100vw - 32px));padding:8px 10px;border-radius:8px;background:var(--fg);color:var(--bg);font-size:12px;font-weight:400;line-height:1.55;white-space:pre-line;text-align:left;box-shadow:0 4px 14px rgb(0 0 0/.28);pointer-events:none}
+.tip[data-tip]:hover::before,.tip[data-tip]:focus-within::before{content:"";position:absolute;left:14px;top:calc(100% + 1px);z-index:40;border:5px solid transparent;border-bottom-color:var(--fg);border-top:0;pointer-events:none}
+.toolbar{position:relative}
+@media(max-width:700px){   /* 狭い画面では、吹き出しを、絞り込み欄の幅いっぱいに出す(右端で切れないように) */
+  .toolbar .tip{position:static}
+  .toolbar .tip[data-tip]:hover::after,.toolbar .tip[data-tip]:focus-within::after{left:0;right:0;width:auto;max-width:none;margin-top:24px}
+  .toolbar .tip[data-tip]:hover::before,.toolbar .tip[data-tip]:focus-within::before{display:none}
+}
