@@ -402,7 +402,7 @@ def warnings_for(m: dict) -> list[str]:
     t = m.get("avg_turnover")
     if t is not None and t < 1e7:
         w.append(f"1日平均売買代金が{t / 1e4:.0f}万円と小さく、売買しにくい可能性があります")
-    w.extend(m.get("risk_warnings") or [])       # 配当性向の急上昇・営業CFの悪化・複数年のFCF不足・予想配当の低下(pipeline/risk.py)
+    w.extend(m.get("risk_warnings") or [])       # 配当性向の急上昇・営業CFの悪化・予想配当の低下(pipeline/risk.py)
     return w
 
 

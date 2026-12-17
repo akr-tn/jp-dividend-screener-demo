@@ -21,11 +21,10 @@ def test_operating_cf_needs_three_periods_and_a_sustained_fall():
     assert any("マイナスに転じ" in w for w in risk_warnings({}, tr(op_cf=[100.0, 50.0, -10.0])))
 
 
-def test_multi_year_fcf_shortfall_and_financials_are_skipped():
+def test_multi_year_fcf_is_scored_not_a_warning_and_financials_skip_operating_cf():
     m = {"fcf_cover_multi": {"ratio": 0.6, "years": 4, "negative_years": 2, "from": "a", "to": "b"}}
-    assert any("フリーキャッシュフロー" in w for w in risk_warnings(m, []))
-    assert risk_warnings({**m, "fcf_cover_multi": {**m["fcf_cover_multi"], "ratio": 1.4}}, []) == []
-    assert risk_warnings({**m, "is_financial": True}, tr(op_cf=[100.0, 50.0, -10.0])) == []   # 金融業は、営業CF・FCFの見方が違う
+    assert risk_warnings(m, []) == []                                    # FCF不足は、警告にしない(点数だけで見る)
+    assert risk_warnings({"is_financial": True}, tr(op_cf=[100.0, 50.0, -10.0])) == []   # 金融業は、営業CFの見方が違う
 
 
 def test_forecast_dividend_lower_than_actual():
