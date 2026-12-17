@@ -8,6 +8,7 @@ DATA_PATH = ROOT / "public" / "data" / "stocks.json"
 TICKERS_PATH = ROOT / "tickers.json"
 SCREENING_PATH = ROOT / "screening.json"
 ETFS_PATH = ROOT / "etfs.json"                       # 米国ETFの一覧(コード・名前・グループ)
+CHANGES_PATH = ROOT / "public" / "data" / "changes.json"
 ETF_DATA_PATH = ROOT / "public" / "data" / "etfs.json"
 REITS_PATH = ROOT / "reits.json"                     # J-REITの設定(グループの説明・JPXの一覧に載らない銘柄)
 REIT_DATA_PATH = ROOT / "public" / "data" / "reits.json"
@@ -67,8 +68,9 @@ def now_jst() -> str:
 
 
 def write_dataset(stocks: list[dict], generated, sample: bool, failed: list[str], quality: dict | None = None,
-                  mock: bool = False, generated_at: str | None = None) -> None:
-    """quality: 優良銘柄の基準(画面の説明に使う)。mock: 更新ジョブの動作確認用に、合成データを出力したことを示す。
+                  mock: bool = False, generated_at: str | None = None, track_changes: bool = True) -> None:
+    """track_changes: 前回の更新との違い(changes.json)を、記録するか。取得し直していない再ビルドでは、False(同じデータの比べ直しで、通知が増えないように)。
+    quality: 優良銘柄の基準(画面の説明に使う)。mock: 更新ジョブの動作確認用に、合成データを出力したことを示す。
     generated_at: データを取得し終えた時刻(日本時間のISO形式)。分からない(古い保存の生データを使った)ときは None で、画面は日付だけを出す。
     一覧(stocks.json)と、銘柄ごとの詳細(stock/<コード>.json)に分けて出す。詳細は、毎回、置き直す(外れた銘柄のファイルは消す)。"""
     lite, details = [], {}
@@ -78,6 +80,11 @@ def write_dataset(stocks: list[dict], generated, sample: bool, failed: list[str]
         details[s["code"]] = b
     out = {"generated": generated.isoformat(), "generated_at": generated_at, "sample": sample, "mock": mock, "failed": failed,
            "quality_criteria": quality_criteria(quality), "stocks": lite}
+    # 前回の更新との違い(通知)。前の一覧を、置き直す前に読む
+    from .changes import build_changes, read_json
+    ch = build_changes(read_json(DATA_PATH), read_json(CHANGES_PATH), lite, generated_at, generated.isoformat(), sample or mock) if track_changes else None
+    if ch is not None:
+        CHANGES_PATH.write_text(json.dumps(ch, ensure_ascii=False, separators=(",", ":")))
     d = detail_dir()
     d.mkdir(parents=True, exist_ok=True)
     for old in d.glob("*.json"):

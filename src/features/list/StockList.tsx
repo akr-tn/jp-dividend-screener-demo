@@ -13,11 +13,16 @@ import ChecklistTable from "./ChecklistTable";
 import EtfList from "../etf/EtfList";
 import ReitList from "../reit/ReitList";
 import MyPortfolio from "../portfolio/MyPortfolio";
+import NoticeList from "../notice/NoticeList";
+import { countNew, type NoticeData } from "../../lib/notice";
 import Glossary from "../glossary/Glossary";
 import type { Layout } from "./columns";
 
 interface Props {
   stocks: Stock[];
+  /** 前回の更新からの変化(通知)。まだ作られていなければ null */
+  changes: NoticeData | null;
+  changesLoaded: boolean;
   /** 優良銘柄の基準(「優良のみ」の説明用) */
   criteria: QualityCriteria;
   /** 最新の株価の日付(テーブルの注記用) */
@@ -47,13 +52,14 @@ interface Props {
   onOpenReit: (code: string) => void;
 }
 
-export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs, favs, onToggleFav, held, holdings, onHoldings, onOpen, etfs, etfError, etfPrefs, onEtfPrefs, onOpenEtf, reits, reitError, reitPrefs, onReitPrefs, onOpenReit }: Props) {
+export default function StockList({ stocks, changes, changesLoaded, criteria, priceDate, prefs, onPrefs, favs, onToggleFav, held, holdings, onHoldings, onOpen, etfs, etfError, etfPrefs, onEtfPrefs, onOpenEtf, reits, reitError, reitPrefs, onReitPrefs, onOpenReit }: Props) {
   const { layout, filters, sortKey, sortDir, view, divBasis } = prefs;
   const watching = view === "watch";
   const etfView = view === "etf";
   const reitView = view === "reit";
   const guideView = view === "glossary";
   const pfView = view === "portfolio";
+  const noticeView = view === "notice";
 
   const rows = useMemo(
     () => sortStocks(filterStocks(watching ? stocks.filter((s) => s.watch) : stocks, filters, favs, held, new Date(), divBasis), sortKey, sortDir, favs, divBasis),
@@ -61,6 +67,8 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
   );
   const qualityCount = useMemo(() => stocks.filter((s) => s.quality).length, [stocks]);
   const watchCount = useMemo(() => stocks.filter((s) => s.watch).length, [stocks]);
+  const mine = useMemo(() => new Set([...stocks.filter((s) => s.watch).map((s) => s.code), ...held, ...favs]), [stocks, held, favs]);   // 通知の「自分の銘柄」
+  const newCount = useMemo(() => countNew(changes, mine), [changes, mine]);
   const total = watching ? watchCount : stocks.length;
   const presetBase = useMemo(() => (watching ? stocks.filter((s) => s.watch) : stocks), [stocks, watching]);
   // プリセットを押すと、いまの絞り込みを置き換えて、並び順も、そのプリセットに合わせる
@@ -76,7 +84,7 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
     <section>
       <div className="tabs list-head">
         <div className="tab-buttons">
-          <button className={!watching && !etfView && !reitView && !guideView && !pfView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "all" })}>すべて</button>
+          <button className={!watching && !etfView && !reitView && !guideView && !pfView && !noticeView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "all" })}>すべて</button>
           <button className={watching ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "watch" })}
             title="tickers.json に載せている、いつも取得する銘柄。分析用のチェックリストで見る">ウォッチ{watchCount > 0 ? `(${watchCount})` : ""}</button>
           <button className={etfView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "etf" })}
@@ -85,24 +93,26 @@ export default function StockList({ stocks, criteria, priceDate, prefs, onPrefs,
             title="東証に上場する不動産投資信託(J-REIT)と、東証REIT指数連動ETF(日本株とは別のデータ)">Jリート{reits && reits.reits.length > 0 ? `(${reits.reits.length})` : ""}</button>
           <button className={pfView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "portfolio" })}
             title="SBI証券の保有証券のCSVを読み込んで、自分の保有銘柄の利回り・年間配当・比率を見る(CSVは、このブラウザの中だけで処理します)">ポートフォリオ</button>
+          <button className={noticeView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "notice" })}
+            title="前回の更新からの変化(候補への到達・判定の変化・新しい警告・目安利回りへの到達)。ウォッチ・保有・お気に入りの銘柄を中心に見る">通知{newCount > 0 ? `(${newCount})` : ""}</button>
           <button className={guideView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "glossary" })}
             title="一覧や詳細に出てくる指標・判定・警告の意味と、見方の目安">指標の説明</button>
         </div>
-        {!etfView && !reitView && !guideView && !pfView && <span className="list-count">{rows.length === total ? `${total}銘柄` : `${rows.length} / ${total}銘柄`}</span>}
-        {!etfView && !reitView && !guideView && <div className="layout-toggle basis-toggle" role="group" aria-label="配当の基準の切り替え">
+        {!etfView && !reitView && !guideView && !pfView && !noticeView && <span className="list-count">{rows.length === total ? `${total}銘柄` : `${rows.length} / ${total}銘柄`}</span>}
+        {!etfView && !reitView && !guideView && !noticeView && <div className="layout-toggle basis-toggle" role="group" aria-label="配当の基準の切り替え">
           {(["actual", "forecast"] as const).map((b) => (
             <button key={b} className={divBasis === b ? "on" : ""} aria-pressed={divBasis === b} onClick={() => onPrefs({ ...prefs, divBasis: b })}
               title={b === "actual" ? "直近12か月に払われた配当(実績)で、利回り・年間配当を見る" : "会社の予想の年間配当(Yahoo)で、利回り・年間配当を見る(予想が取れない銘柄は、利回りが「-」。年間配当の見込みは、実績で代わりにします)"}>配当:{DIV_BASIS_LABEL[b]}</button>
           ))}
         </div>}
-        {!watching && !etfView && !reitView && !guideView && !pfView && <div className="layout-toggle" role="group" aria-label="表示の切り替え">
+        {!watching && !etfView && !reitView && !guideView && !pfView && !noticeView && <div className="layout-toggle" role="group" aria-label="表示の切り替え">
           <button className={layout === "simple" ? "on" : ""} aria-pressed={layout === "simple"} onClick={() => switchLayout("simple")}
             title="コード・銘柄・株価・利回り・総合判定を、ひと目で(スマホでも、横にスクロールしません)">かんたん</button>
           <button className={layout === "full" ? "on" : ""} aria-pressed={layout === "full"} onClick={() => switchLayout("full")}
             title="すべての指標を並べて見る(横にスクロールしても、銘柄は左に固定)">くわしく</button>
         </div>}
       </div>
-      {guideView ? <Glossary criteria={criteria} /> : pfView ? <MyPortfolio basis={divBasis} saved={holdings} onSaved={onHoldings} stocks={stocks} etfs={etfs} etfError={etfError} reits={reits} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} /> : etfView ? <EtfList etfs={etfs} error={etfError} prefs={etfPrefs} onPrefs={onEtfPrefs} onOpen={onOpenEtf} /> : reitView ? <ReitList reits={reits} error={reitError} prefs={reitPrefs} onPrefs={onReitPrefs} onOpen={onOpenReit} /> : <>
+      {guideView ? <Glossary criteria={criteria} /> : noticeView ? <NoticeList changes={changes} loaded={changesLoaded} stocks={stocks} mine={mine} onOpen={onOpen} /> : pfView ? <MyPortfolio basis={divBasis} saved={holdings} onSaved={onHoldings} stocks={stocks} etfs={etfs} etfError={etfError} reits={reits} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} /> : etfView ? <EtfList etfs={etfs} error={etfError} prefs={etfPrefs} onPrefs={onEtfPrefs} onOpen={onOpenEtf} /> : reitView ? <ReitList reits={reits} error={reitError} prefs={reitPrefs} onPrefs={onReitPrefs} onOpen={onOpenReit} /> : <>
       <PresetBar stocks={presetBase} active={filters.preset} onPick={pickPreset} onClear={() => onPrefs({ ...prefs, filters: { ...filters, preset: "" } })} />
       <FilterBar filters={filters} onChange={(f) => onPrefs({ ...prefs, filters: f })} qualityCount={qualityCount} heldCount={held.size} criteria={criteria} />
       {/* 優良の基準は、いつも同じ場所に置く(「優良のみ」を押しても、表の位置がずれないように)。ウォッチも「すべて」と同じ */}

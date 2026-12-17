@@ -239,7 +239,7 @@ def main():
     # 計算は取得日を基準にする(保存済みの生データを後日使っても、株価の日付と窓がずれないように)
     stocks = [build(with_current_meta(r), fetched_on, quality=quality) for r in records]
     annotate(stocks)  # 業種内の相対評価(全銘柄が揃ってから)
-    write_dataset(stocks, fetched_on, sample=False, failed=failed, quality=quality, generated_at=fetched_at)
+    write_dataset(stocks, fetched_on, sample=False, failed=failed, quality=quality, generated_at=fetched_at, track_changes=changed)
     set_output(save_cache=changed or etf_changed)
     print(f"ok {len(stocks)} stocks, failed {failed} (total {(time.monotonic() - t0) / 60:.1f} min)")
 

@@ -10,6 +10,7 @@ def isolate_etf(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "ETF_DATA_PATH", tmp_path / "etfs.json")
     monkeypatch.setattr(config, "ETF_RAW_PATH", tmp_path / "etf_raw.json.gz")
     monkeypatch.setattr(config, "REIT_DATA_PATH", tmp_path / "reits.json")
+    monkeypatch.setattr(config, "CHANGES_PATH", tmp_path / "changes.json")
     monkeypatch.setattr(config, "REIT_RAW_PATH", tmp_path / "reit_raw.json.gz")
     monkeypatch.setenv("FETCH_WORKERS", "1")     # 取得は、順番に(結果の並びと、呼ばれた順を、決まったものにする)
     monkeypatch.setenv("FETCH_DELAY", "0")
