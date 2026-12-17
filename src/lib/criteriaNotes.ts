@@ -1,7 +1,7 @@
 import { FINAL_WEIGHT_CHECK, FINAL_WEIGHT_SCORE } from "./finalScore";
 
 /**
- * 一覧(「すべて」「ウォッチ」)の上に出す、判定・最終スコア・チェックの基準の説明。
+ * 一覧(「すべて」「ウォッチ」)の上に出す、判定・総合点(参考)・チェックの基準の説明。
  * 数字は pipeline/scoring.py(しきい値・下限)と pipeline/checklist.py(10項目)の値に、手で合わせている。
  * ずれないように、tests/test_criteria_notes.py が、両方の値を突き合わせる。
  */
