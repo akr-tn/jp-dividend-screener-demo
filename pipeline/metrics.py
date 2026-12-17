@@ -10,6 +10,7 @@ from . import dividends as dividend_calc
 from .config import quality_criteria
 from .checklist import build_checklist
 from .extras import build_extras
+from .risk import risk_warnings
 from .trends import build_trends
 from .scoring import buy_signal
 
@@ -535,14 +536,17 @@ def build(raw, today=None, quality=None):
     m["div_chg_fy"] = dividend_change_fy(annual)
     m["yield_cause"] = yield_cause(m["div_chg_fy"], m["price_chg_1y"], m["drawdown_3y"])
     m["drop_weak"] = drop_has_weakness(m) if m["yield_cause"] in ("drop", "both") else None
+    extras = build_extras(raw, today, px, ttm)
+    # 予想の配当・利回りは、一覧でも使う(実績と切り替えて表示する)ので、一覧用の指標にも入れる。詳細の「予想の配当利回り」と同じ値
+    m["fwd_dps"], m["fwd_yield"], m["fwd_warn"] = extras["fwd_dps"], extras["fwd_yield"], extras["fwd_warn"]
+    trends = build_trends(raw, prices, annual)
+    m["risk_warnings"] = risk_warnings(m, trends)    # 配当が続かなくなりそうな兆し(警告になる。pipeline/risk.py)
     signal = buy_signal(m)
+    m.pop("risk_warnings", None)      # 警告の文は signal.warnings に入るので、指標には残さない
     # 価格推移は週次に間引いて軽量化
     cutoff = (today - timedelta(days=365 * PRICE_CHART_YEARS)).isoformat()
     recent = [p for p in prices if p[0] >= cutoff]
     size, size_basis = resolve_size(raw.get("size"), m.get("market_cap"))
-    extras = build_extras(raw, today, px, ttm)
-    # 予想の配当・利回りは、一覧でも使う(実績と切り替えて表示する)ので、一覧用の指標にも入れる。詳細の「予想の配当利回り」と同じ値
-    m["fwd_dps"], m["fwd_yield"], m["fwd_warn"] = extras["fwd_dps"], extras["fwd_yield"], extras["fwd_warn"]
     return {
         "code": raw["code"], "name": raw["name"], "sector": raw.get("sector"),
         "size": size, "size_basis": size_basis,                       # 大型/中型/小型 とその根拠(TOPIX or 時価総額)
@@ -561,7 +565,7 @@ def build(raw, today=None, quality=None):
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],
         "dividend_check": dv["check"],
         "yield_history": yh, "price_history": weekly(recent),
-        "trends": build_trends(raw, prices, annual),   # 決算期ごとの推移(詳細の「財務の推移」のグラフ用)
+        "trends": trends,   # 決算期ごとの推移(詳細の「財務の推移」のグラフ用)
         "financials": [{k: v for k, v in f.items() if k != "period_end"} for f in raw.get("financials", [])],
         "quarters": (raw.get("quarterly") or [])[-5:],
         "updated": today.isoformat(),
