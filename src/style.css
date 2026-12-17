@@ -497,3 +497,15 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .rel .rel-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .rel-hi .rel-h b{color:var(--good)}.rel-mid .rel-h b{color:var(--warn)}.rel-lo .rel-h b{color:var(--bad)}
 .rel .rel-dates{margin:2px 0 4px}.rel .warnings{margin:6px 0}
+.notice .toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.notice-run h3{font-size:15px;margin:14px 0 6px}.notice-run h3 .sub{margin-left:8px;font-weight:400}
+.notice-list{list-style:none;margin:0;padding:0}
+.notice-list li{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.nt-kind{font-size:11px;padding:1px 7px;border-radius:10px;background:var(--tag-bg);color:var(--tag-fg);white-space:nowrap}
+.nt-buy .nt-kind,.nt-target .nt-kind{background:var(--ok-bg);color:var(--ok-fg)}
+.nt-bad .nt-kind{background:var(--ng-bg);color:var(--ng-fg)}
+.nt-name{background:none;border:0;padding:0;color:var(--acc);cursor:pointer;font:inherit;font-weight:600;text-align:left}
+.nt-mine{color:var(--warn)}.nt-text{color:var(--mut)}
+.notice .layout-toggle{margin-left:0}
+.notice .layout-toggle button{padding:3px 10px;font-size:13px;margin:0;border:0;border-radius:0;background:var(--card);color:var(--fg);cursor:pointer}
+.notice .layout-toggle button.on{background:var(--acc);color:var(--on-acc);font-weight:600}

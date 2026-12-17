@@ -73,6 +73,7 @@ jobs:
           real() { python -c "import json,sys; d=json.load(open('$1')); sys.exit(0 if not d['sample'] and not d.get('mock') else 1)"; }
           # 株は、一覧(stocks.json)と、銘柄ごとの詳細(stock/<コード>.json。外れた銘柄のファイルの削除も含む)
           real public/data/stocks.json && git add -A public/data/stocks.json public/data/stock
+          [ -f public/data/changes.json ] && git add public/data/changes.json   # 前回の更新との違い(通知)。実データのときだけ作られる
           real public/data/etfs.json && git add public/data/etfs.json
           real public/data/reits.json && git add public/data/reits.json
           git diff --cached --quiet && { echo "実データではない、または変更なしなので、コミットしません"; exit 0; }

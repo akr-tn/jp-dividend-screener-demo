@@ -9,7 +9,7 @@ export interface ListPrefs {
   /** simple=かんたん(横にスクロールしない)、full=くわしく(すべての列。銘柄を左に固定) */
   layout: "simple" | "full";
   /** all=すべて、watch=ウォッチ銘柄(分析用のチェックリスト)、etf=米国ETF(別のデータ) */
-  view: "all" | "watch" | "etf" | "reit" | "portfolio" | "glossary";
+  view: "all" | "watch" | "etf" | "reit" | "portfolio" | "notice" | "glossary";
   filters: Filters;
   sortKey: SortKey;
   sortDir: SortDir;
@@ -38,7 +38,7 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
   const f = (typeof r.filters === "object" && r.filters !== null ? r.filters : {}) as Record<string, unknown>;
   const d = defaultFilters;
   return {
-    view: r.view === "watch" || r.view === "etf" || r.view === "reit" || r.view === "portfolio" || r.view === "glossary" ? r.view : "all",
+    view: r.view === "watch" || r.view === "etf" || r.view === "reit" || r.view === "portfolio" || r.view === "notice" || r.view === "glossary" ? r.view : "all",
     layout: r.layout === "full" || r.layout === "legacy" ? "full" : "simple",   // legacy は、以前あった「従来」表示(くわしくに統合した)
     filters: {
       query: typeof f.query === "string" ? f.query : d.query,
