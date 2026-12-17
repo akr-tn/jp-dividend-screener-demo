@@ -5,6 +5,7 @@ import type { SavedHoldings } from "../../hooks/useMyHoldings";
 import type { EtfPrefs } from "../../lib/etf";
 import type { ListPrefs } from "../../lib/prefs";
 import { defaultDir, defaultFilters, filterStocks, sortStocks, type SortKey } from "../../lib/stocks";
+import CriteriaNotes from "./CriteriaNotes";
 import FilterBar from "./FilterBar";
 import PresetBar from "./PresetBar";
 import { presetOf, type PresetId } from "../../lib/presets";
@@ -116,15 +117,8 @@ export default function StockList({ stocks, changes, changesLoaded, live, criter
       {guideView ? <Glossary criteria={criteria} /> : noticeView ? <NoticeList changes={changes} loaded={changesLoaded} live={live} stocks={stocks} mine={mine} onOpen={onOpen} /> : pfView ? <MyPortfolio basis={divBasis} saved={holdings} onSaved={onHoldings} stocks={stocks} etfs={etfs} etfError={etfError} reits={reits} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} /> : etfView ? <EtfList etfs={etfs} error={etfError} prefs={etfPrefs} onPrefs={onEtfPrefs} onOpen={onOpenEtf} /> : reitView ? <ReitList reits={reits} error={reitError} prefs={reitPrefs} onPrefs={onReitPrefs} onOpen={onOpenReit} /> : <>
       <PresetBar stocks={presetBase} active={filters.preset} onPick={pickPreset} onClear={() => onPrefs({ ...prefs, filters: { ...filters, preset: "" } })} />
       <FilterBar filters={filters} onChange={(f) => onPrefs({ ...prefs, filters: f })} qualityCount={qualityCount} heldCount={held.size} criteria={criteria} />
-      {/* 優良の基準は、いつも同じ場所に置く(「優良のみ」を押しても、表の位置がずれないように)。ウォッチも「すべて」と同じ */}
-      <details className="q-note">
-        <summary>優良銘柄の基準</summary>
-        <p className="sub tab-note">
-          優良: 非減配{criteria.min_nocut_years}年以上{criteria.min_increase_years > 0 ? `・連続増配${criteria.min_increase_years}年以上` : "(配当が同額の年は、減配に数えません。連続増配は問いません)"}(決算期ごとに数えます)で、利回り{criteria.min_yield}%以上・配当性向{criteria.max_payout}%以下・ROE{criteria.min_roe}%以上・時価総額{criteria.min_market_cap_oku}億円以上・1日の売買代金{criteria.min_turnover_man}万円以上(取れない場合は除きません)、
-          かつ総合スコアの警告(直近の決算期の純利益がマイナス〈赤字〉、直近3年以内の減配など)がない銘柄です。
-          機械的な目安で、将来の増配を保証するものではありません。
-        </p>
-      </details>
+      {/* 基準の説明は、いつも同じ場所に置く(「優良のみ」を押しても、表の位置がずれないように)。ウォッチも「すべて」と同じ */}
+      <CriteriaNotes criteria={criteria} stocks={stocks} />
       {watching ? <>
         <p className="sub scroll-hint">← 横にスクロールすると、続きの項目が見えます。銘柄を押すと、詳細を開きます。</p>
         <ChecklistTable rows={rows} divBasis={divBasis} onOpen={onOpen} sort={prefs.watchSort} onSort={(s) => onPrefs({ ...prefs, watchSort: s })} favs={favs} onToggleFav={onToggleFav} held={held} />
