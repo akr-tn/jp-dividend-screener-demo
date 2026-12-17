@@ -6,7 +6,7 @@ import { HeldBadge } from "./columns";
 import { fmt } from "../../lib/format";
 import { yieldFor, type DivBasis } from "../../lib/dividend";
 import { groupScore, yieldInZone } from "../../lib/stocks";
-import { tierOf } from "../../lib/wording";
+import TierBadge, { cappedFrom } from "./TierBadge";
 import { finalScore } from "../../lib/finalScore";
 import { defaultWatchDir, passCount, sortWatch, type WatchSort, type WatchSortKey } from "../../lib/watch";
 
@@ -118,7 +118,8 @@ export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort, fa
                 {REF.map((r, i) => { const v = groupScore(s, r.key); return <td key={r.key} className={`n ref${i === 0 ? " first" : ""} ${scCls(v)}`}>{v == null ? "-" : v}</td>; })}
                 <td className="n ref">
                   {s.signal.warnings.length > 0 && <span className="warn-mark" title={s.signal.warnings.join("\n")}>⚠</span>}
-                  <span className={`badge t-${tierOf(s)}`}>{tierOf(s)}</span> <b>{s.signal.score}</b>
+                  <TierBadge s={s} /> <b>{s.signal.score}</b>
+                  {cappedFrom(s) != null && <div className="sub" title="上限を掛ける前の点(素点)">元{cappedFrom(s)}</div>}
                 </td>
                 <td className={`n final ${scCls(finalScore(s))}`}>{finalScore(s) ?? "-"}</td>
               </tr>

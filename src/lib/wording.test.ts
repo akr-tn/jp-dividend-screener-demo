@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DISCLAIMER, GUIDE, labelText, tierOf } from "./wording";
-import type { Label } from "../types";
+import { DISCLAIMER, GUIDE, labelText, tierOf, waitingReasons } from "./wording";
+import type { Label, Signal } from "../types";
 
 describe("画面の言葉", () => {
   it("データ上の判定名は変えず、表示だけ「候補」「注目」にする", () => {
@@ -16,6 +16,29 @@ describe("画面の言葉", () => {
     expect(t("検討", true)).toBe("注目");          // 優良でも、候補に届かなければ厳選にならない
     expect(t("様子見", false)).toBe("様子見");
     expect(t("見送り", true)).toBe("見送り");
+  });
+  it("条件待ち: 素点は70以上なのに、候補になれなかった銘柄(データ上は検討)", () => {
+    const t = (label: Label, raw: number | undefined, quality = false) => tierOf({ signal: { label, raw_score: raw }, quality });
+    expect(t("検討", 85)).toBe("条件待ち");
+    expect(t("検討", 70)).toBe("条件待ち");
+    expect(t("検討", 69)).toBe("注目");
+    expect(t("検討", 66, true)).toBe("注目");
+    expect(t("検討", undefined)).toBe("注目");        // 素点が、ない古いデータ
+    expect(t("買い時", 85, true)).toBe("厳選");        // 候補になれたものは、条件待ちにならない
+  });
+  it("条件待ちの理由: 止まっている条件を、すべて挙げる", () => {
+    const g = { score: 69, label: "検討", raw_score: 85, categories: [], warnings: ["配当性向100%超"],
+      gate: { passed: false, favorable: ["PER"], available: ["利回り", "PER", "PBR"], need: 2 },
+      size_limit: { limited: true, market_cap: 3e10, min: 5e10 },
+      balance_gate: { passed: false, failed: ["成長性"], need: { stability: 50, growth: 40 } },
+      reliability: { rate: 0.5, level: "低", key_missing: [], missing: [], na: [], passed: false } } as unknown as Signal;
+    const r = waitingReasons(g);
+    expect(r).toHaveLength(5);
+    expect(r.join("|")).toContain("警告: 配当性向100%超");
+    expect(r.join("|")).toContain("割安 1/3、必要 2");
+    expect(r.join("|")).toContain("500億円未満");
+    expect(waitingReasons({ ...g, warnings: [], gate: { passed: true, favorable: [], available: ["PER"], need: 2 }, size_limit: { limited: false, market_cap: 1, min: 1 },
+      balance_gate: undefined, reliability: undefined } as unknown as Signal)).toEqual([]);
   });
   it("目安の水準は「買い時」とは呼ばない", () => {
     for (const v of Object.values(GUIDE)) expect(v).not.toContain("買い時");

@@ -7,7 +7,7 @@ import { FINAL_WEIGHT_CHECK, FINAL_WEIGHT_SCORE } from "./finalScore";
  */
 export const BUY_NOTE = {
   /** 判定点(0〜100)の区切り。pipeline/scoring.py の THRESHOLD_* */
-  tiers: [["候補", "70点以上"], ["注目", "65〜69点"], ["様子見", "50〜64点"], ["見送り", "50点未満"]] as const,
+  tiers: [["候補", "70点以上"], ["条件待ち", "素点は70点以上だが、下の条件で止まっているもの(点は69が上限)"], ["注目", "素点が65〜69点"], ["様子見", "50〜64点"], ["見送り", "50点未満"]] as const,
   stabilityMin: 50,   // STABILITY_MIN
   growthMin: 40,      // GROWTH_MIN
   marketCapOku: 500,  // BUY_MIN_MARKET_CAP(億円)

@@ -22,7 +22,7 @@ export default function CriteriaNotes({ criteria, stocks }: { criteria: QualityC
             {BUY_NOTE.tiers.map(([name, range]) => <li key={name}><b>{name}</b>: {range}</li>)}
             <li><b>厳選</b>: 候補のうち、優良銘柄でもあるもの</li>
           </ul>
-          <p>点が高くても、次のどれかに当てはまると、「候補」にならず、{BUY_NOTE.cap}点が上限になります(注目止まり)。</p>
+          <p>点が高くても、次のどれかに当てはまると、「候補」にならず、「条件待ち」になります(点は{BUY_NOTE.cap}点が上限で、元の点は「元85」のように出ます。止まっている条件は、条件待ちのバッジの吹き出しに出ます)。</p>
           <ul>
             <li>安定性が{BUY_NOTE.stabilityMin}点未満、または成長性が{BUY_NOTE.growthMin}点未満</li>
             <li>過去比較の4つの物差し(利回り・PER・PBR・株価位置)のうち、割安を示すものが2つ未満</li>
