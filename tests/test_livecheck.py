@@ -1,60 +1,134 @@
+import gzip
 import json
-from datetime import date
+from datetime import date, timedelta
 
-from pipeline import config
-from pipeline.livecheck import evaluate, snapshot, tier_of, update_log
+from pipeline import config, livecheck, livelog
+from pipeline.scoring import CATEGORY_LABELS, RULES
+
+RULE_IDS = [r.__name__ for r in RULES]
+CAT_KEYS = list(CATEGORY_LABELS)
 
 
-def st(code, label="様子見", quality=False, price=100.0):
-    return {"code": code, "quality": quality, "signal": {"label": label, "warnings": []}, "metrics": {"price": price}}
+def st(code, label="様子見", quality=False, price=100.0, ttm=3.0, nocut=5, checklist=None, **extra):
+    return {"code": code, "quality": quality, "checklist": checklist,
+            "signal": {"label": label, "score": 60, "raw_score": 62, "warnings": ["w1"] if extra.get("warn") else [],
+                       "groups": [{"key": "value", "score": 10}, {"key": "stability", "score": 20}, {"key": "growth", "score": 30}],
+                       "categories": [{"key": "yield", "score": 7}], "reliability": {"rate": 0.95}},
+            "metrics": {"price": price, "price_date": "2026-12-01", "ttm_dividend": ttm, "nocut_years": nocut, "yield": 3.0, "per": 12.34567}}
+
+
+def rec(day, stocks, details=None):
+    return livelog.build_record(day, stocks, details or {}, RULE_IDS, CAT_KEYS)
+
+
+def put(live_dir, day, stocks, details=None):
+    r = rec(day, stocks, details)
+    livelog.write_day(live_dir, r)
 
 
 def test_tier_of_separates_selected_from_plain_buy():
-    assert tier_of(st("1", "買い時", True)) == "q" and tier_of(st("1", "買い時")) == "b"
-    assert [tier_of(st("1", l)) for l in ("検討", "様子見", "見送り")] == ["c", "w", "x"]
+    assert livelog.tier_of(st("1", "買い時", True)) == "q" and livelog.tier_of(st("1", "買い時")) == "b"
+    assert [livelog.tier_of(st("1", l)) for l in ("検討", "様子見", "見送り")] == ["c", "w", "x"]
 
 
-def test_snapshot_skips_stocks_without_price():
-    sn = snapshot("2026-12-01", [st("1"), st("2", price=None)])
-    assert list(sn["s"]) == ["1"] and sn["s"]["1"] == ["w", 100.0]
+def test_record_keeps_scores_rules_checks_and_metrics():
+    cl = [{"n": i + 1, "ok": (True if i % 3 == 0 else False if i % 3 == 1 else None)} for i in range(10)]
+    details = {"1": {"reasons": [{"id": RULE_IDS[0], "ok": True, "pts": 12.5}, {"id": RULE_IDS[2], "ok": False, "pts": 0.0}]}}
+    r = rec("2026-12-01", [st("1", checklist=cl, warn=True), st("2", price=None)], details)
+    assert list(r["rows"]) == ["1"]                               # 株価のない銘柄は、記録しない
+    row = r["rows"]["1"]
+    assert row[0] == "w" and row[1] == 60 and row[2] == 62 and row[4] == 0.95
+    assert row[5] == [10, 20, 30] and row[6][0] == 7 and row[6][1] is None
+    assert row[7] == ["w1"]
+    assert row[8][0] == 12.5 and row[8][1] is None and row[8][2] == 0.0
+    assert row[9].startswith("1-0") and len(row[9]) == len(RULE_IDS)       # 1=OK, 0=NG, -=採点されず
+    assert row[10] == "10-10-10-1" and row[11] == 4                         # チェックの○×(-は、判定できず)と、○の数
+    assert row[12][r["m"].index("per")] == 12.3 and row[12][r["m"].index("price")] == 100.0
 
 
-def test_update_log_records_weekly_and_caps_length():
-    log = update_log(None, "2026-12-01", [st("1")])
-    assert len(log["snapshots"]) == 1
-    assert len(update_log(log, "2026-12-03", [st("1")])["snapshots"]) == 1        # 6日未満は、記録しない
-    assert len(update_log(log, "2026-12-08", [st("1")])["snapshots"]) == 2
-    big = {"snapshots": [{"d": f"2020-01-{i % 28 + 1:02d}", "s": {}} for i in range(130)]}
-    assert len(update_log(big, "2026-12-08", [st("1")])["snapshots"]) == 120
+def test_write_day_is_append_only_prune_keeps_three_years(tmp_path):
+    live = tmp_path / "live"
+    assert livelog.write_day(live, rec("2026-12-01", [st("1")])) is True
+    assert livelog.write_day(live, rec("2026-12-01", [st("1", price=999)])) is False      # 同じ日は、書き直さない
+    assert livelog.read_day(live, "2026-12-01")["rows"]["1"][12][0] == 100.0
+    for d in ("2020-01-01", "2024-01-01"):
+        livelog.write_day(live, rec(d, [st("1")]))
+    assert livelog.prune(live, "2026-12-17") == 1 and livelog.list_days(live) == ["2024-01-01", "2026-12-01"]
+    assert livelog.read_day(live, "1999-01-01") is None
 
 
-def test_evaluate_groups_returns_by_tier_and_uses_the_latest_old_enough_snapshot():
-    stocks0 = [st("1", "買い時", price=100), st("2", "様子見", price=100), st("3", "見送り", price=100), st("4", "検討", price=100)]
-    log = {"snapshots": [snapshot("2026-06-01", stocks0), snapshot("2026-09-10", stocks0)]}
-    now = [st("1", price=120), st("2", price=100), st("3", price=90), st("4", price=110)]
-    r = evaluate(log, now, "2026-12-17")
-    h30, h90, h180 = r["horizons"]
-    assert h30["snapshot"] == "2026-09-10" and h90["snapshot"] == "2026-09-10"   # 98日前。90日以上前の、最も新しい記録
-    assert h180["snapshot"] == "2026-06-01"
-    g = h90["groups"]
-    assert g["候補"]["mean"] == 20.0 and g["様子見"]["mean"] == 0.0 and g["見送り"]["mean"] == -10.0 and g["注目"]["mean"] == 10.0
-    assert h90["buy_gap"] == round(20.0 - (10.0 + 0.0 - 10.0) / 3, 2)
-    assert r["snapshots"] == 2 and r["first"] == "2026-06-01"
+def test_latest_price_date():
+    a, b = st("1"), st("2")
+    b["metrics"]["price_date"] = "2026-12-03"
+    assert livelog.latest_price_date([a, b]) == "2026-12-03" and livelog.latest_price_date([]) is None
 
 
-def test_evaluate_ignores_split_like_jumps_and_handles_no_history():
-    log = {"snapshots": [snapshot("2026-06-01", [st("1", price=100), st("2", price=100)])]}
-    r = evaluate(log, [st("1", price=1000), st("2", price=110)], "2026-12-17")        # 1銘柄は+900%(分割の疑い)
-    assert r["horizons"][2]["all"]["n"] == 1
-    assert evaluate(None, [], "2026-12-17")["horizons"][0]["snapshot"] is None
+def _history(tmp_path, base="2026-01-05", days=70):
+    """毎日(土日も含めて)記録した、合成の履歴。1=厳選(上がる) 2=様子見(横ばい) 3=見送り(下がり、減配)"""
+    live = tmp_path / "live"
+    d0 = date.fromisoformat(base)
+    for i in range(days):
+        d = (d0 + timedelta(days=i)).isoformat()
+        stocks = [st("1", "買い時", True, price=100 + i, ttm=4), st("2", price=100.0), st("3", "見送り", price=100 - i * 0.5, nocut=(5 if i < 40 else 0))]
+        put(live, d, stocks)
+    return live
 
 
-def test_write_dataset_writes_live_files(tmp_path, monkeypatch):
+def test_evaluate_monthly_cohorts_every_30_days(tmp_path):
+    live = _history(tmp_path)
+    r = livecheck.evaluate(live, "2026-03-16")
+    assert r["days"] == 70 and r["first"] == "2026-01-05" and r["step"] == 30 and r["steps"] == 12
+    jan = next(m for m in r["months"] if m["m"] == "2026-01")
+    q30 = jan["cells"]["q"][0]                        # 厳選の、30日後
+    nd, n, ret, tot, exc, cut = q30
+    assert nd >= 20 and n == nd and 20 < ret < 31                    # 30日後の株価の変化(+25%前後)
+    assert tot > ret                                  # 配当込みは、配当の分だけ上
+    assert exc > 0                                    # 全体の平均より上
+    assert jan["cells"]["x"][0][2] < 0 and jan["cells"]["w"][0][2] == 0.0
+    assert jan["cells"]["qb"][0][2] == jan["cells"]["q"][0][2]          # 候補以上 = 厳選 + 候補(候補はなし)
+    assert jan["cells"]["q"][2] is None                                 # 90日後の記録は、まだない(履歴が70日分)
+    assert jan["cells"]["x"][0][5] is not None and jan["cells"]["x"][0][5] > 0     # 見送りは、非減配の年数が減った銘柄がある
+    assert jan["cells"]["q"][0][5] == 0.0
+
+
+def test_evaluate_uses_nearest_later_record_within_window_and_skips_gaps(tmp_path):
+    live = tmp_path / "live"
+    put(live, "2026-01-01", [st("1", price=100)])
+    put(live, "2026-02-03", [st("1", price=110)])             # 30日後(1/31)から3日あと: 窓の中
+    put(live, "2026-03-20", [st("1", price=500)])             # 60日後(3/2)から18日あと: 窓の外
+    r = livecheck.evaluate(live, "2026-03-20")
+    cells = next(m for m in r["months"] if m["m"] == "2026-01")["cells"]["all"]
+    assert cells[0][2] == 10.0 and cells[1] is None
+    assert livecheck.evaluate(tmp_path / "none", "2026-03-20")["months"] == []
+
+
+def test_evaluate_ignores_split_like_jumps(tmp_path):
+    live = tmp_path / "live"
+    put(live, "2026-01-01", [st("1", price=100), st("2", price=100)])
+    put(live, "2026-01-31", [st("1", price=1000), st("2", price=110)])        # 1銘柄は+900%(分割の疑い)
+    c = livecheck.evaluate(live, "2026-02-01")["months"][0]["cells"]["all"][0]
+    assert c[1] == 1 and c[2] == 10.0
+
+
+def test_summary_reads_by_the_files_own_header(tmp_path):
+    r = rec("2026-12-01", [st("1", nocut=7)])
+    s = livelog.summary(r)
+    assert s["1"] == ("w", 100.0, 3.0, 7)
+    old = {**r, "m": ["price", "nocut_years"], "rows": {"1": ["q", 1, 1, 1, 1, [], [], [], [], "", None, None, [50.0, 3]]}}       # 指標の一覧が、いまと違う古いファイル
+    assert livelog.summary(old)["1"] == ("q", 50.0, None, 3)
+
+
+def test_write_dataset_records_a_day_and_writes_the_summary(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DATA_PATH", tmp_path / "stocks.json")
-    s = {**st("1"), "name": "x", "signal": {"label": "様子見", "warnings": [], "reasons": []}}
+    s = {**st("1"), "name": "x", "signal": {**st("1")["signal"], "reasons": [{"id": RULE_IDS[0], "ok": True, "pts": 5, "text": "t", "category": "yield", "max": 10}]}}
     config.write_dataset([s], date(2026, 12, 17), sample=False, failed=[], generated_at="a")
-    assert json.loads(config.LIVE_LOG_PATH.read_text())["snapshots"][0]["d"] == "2026-12-17"
-    assert json.loads(config.LIVE_CHECK_PATH.read_text())["snapshots"] == 1
-    config.LIVE_LOG_PATH.unlink()
-    config.write_dataset([s], date(2026, 12, 18), sample=True, failed=[], generated_at="b")      # サンプルでは、記録しない
-    assert not config.LIVE_LOG_PATH.exists()
+    assert livelog.list_days(config.LIVE_DIR) == ["2026-12-01"]                    # 記録の日付は、株価の日付
+    row = livelog.read_day(config.LIVE_DIR, "2026-12-01")["rows"]["1"]
+    assert row[8][0] == 5.0                                                          # 詳細の根拠から、ルールごとの点を取る
+    assert json.loads(config.LIVE_CHECK_PATH.read_text())["days"] == 1
+    config.write_dataset([s], date(2026, 12, 17), sample=False, failed=[], generated_at="b")      # 同じ株価の日付は、二重に記録しない
+    assert livelog.list_days(config.LIVE_DIR) == ["2026-12-01"]
+    for p in config.LIVE_DIR.glob("*"):
+        p.unlink()
+    config.write_dataset([s], date(2026, 12, 18), sample=True, failed=[], generated_at="c")      # サンプルでは、記録しない
+    assert livelog.list_days(config.LIVE_DIR) == []

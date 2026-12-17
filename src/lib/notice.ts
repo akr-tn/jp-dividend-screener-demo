@@ -19,7 +19,40 @@ export function countNew(data: NoticeData | null, mine: Set<string>): number {
   return run ? run.events.filter((e) => mine.has(e.code) && (e.kind === "buy" || e.kind === "target" || e.kind === "warning")).length : 0;
 }
 
-/** ライブ検証: 判定ごとの、その後の株価の変化(配当は入れない)。観察が短いうちは、件数が少ない */
-export interface LiveStats { n: number; mean?: number; median?: number; pos?: number }
-export interface LiveHorizon { days: number; snapshot: string | null; all?: LiveStats; groups?: Record<string, LiveStats>; buy_gap?: number | null }
-export interface LiveCheck { as_of: string; snapshots: number; first: string | null; horizons: LiveHorizon[] }
+/**
+ * ライブ検証(月別・30日ごと)。行 = 記録した月、列 = 30日後・60日後・…。
+ * セル = [その月の、集計に使えた日数, のべ件数, 株価の変化%, 配当込み%, 全体との差pt, 減配の割合%] か、まだ記録がなければ null。
+ */
+export type LiveCell = [number, number, number, number, number, number | null];
+export interface LiveMonth { m: string; days: number; cells: Record<string, (LiveCell | null)[]> }
+export interface LiveCheck {
+  as_of: string; days: number; first: string | null; last: string | null; step: number; steps: number;
+  groups: { key: string; name: string }[]; months: LiveMonth[];
+}
+/** 画面で切り替える4つの値。index = セルの中の位置 */
+export const LIVE_METRICS = [
+  { key: "ret", label: "株価の変化", index: 2, note: "その月に記録した各日の、30×k日後までの株価の変化(%)を、判定の区分ごとに平均したもの" },
+  { key: "tot", label: "配当込み", index: 3, note: "株価の変化に、記録時点の年間配当÷株価 × 経過日数/365 を足した近似(%)" },
+  { key: "exc", label: "全体との差", index: 4, note: "同じ日の、全銘柄の平均の変化との差(ポイント)。プラスなら、全体より良かった" },
+  { key: "cut", label: "減配の割合", index: 5, note: "非減配の年数が、記録の日より減った銘柄の割合(%)。低いほど、配当が続いた" },
+] as const;
+export type LiveMetricKey = (typeof LIVE_METRICS)[number]["key"];
+
+/** セルの値を、表示用の文字にする。記録がなければ "-"。減配の割合は、符号を付けない */
+export function liveValue(cell: LiveCell | null | undefined, metric: LiveMetricKey): string {
+  if (!cell) return "-";
+  const m = LIVE_METRICS.find((x) => x.key === metric)!;
+  const v = cell[m.index];
+  if (v == null) return "-";
+  if (metric === "cut") return `${v.toFixed(1)}%`;
+  const sign = v > 0 ? "+" : "";
+  return metric === "exc" ? `${sign}${v.toFixed(1)}pt` : `${sign}${v.toFixed(1)}%`;
+}
+/** 良い(true)・悪い(false)・どちらでもない(null)。色づけ用。減配の割合は、0%より大きければ悪い */
+export function liveTone(cell: LiveCell | null | undefined, metric: LiveMetricKey): boolean | null {
+  if (!cell) return null;
+  const v = cell[LIVE_METRICS.find((x) => x.key === metric)!.index];
+  if (v == null) return null;
+  if (metric === "cut") return v > 0 ? false : true;
+  return v > 0 ? true : v < 0 ? false : null;
+}
