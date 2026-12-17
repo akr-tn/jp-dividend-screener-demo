@@ -136,10 +136,10 @@ table.full th.stock-cell,table.full th.code-cell,table.full th.fav-cell{backgrou
 /* 列の幅(PC)。かんたんは、銘柄の列が、残りの幅を使う */
 .col-fav{width:44px}.col-code{width:64px}.col-sector{width:132px}.col-size{width:80px}.col-style{width:124px}
 .col-price,.col-yield{width:116px}.col-avg{width:92px}.col-yieldDev{width:100px}.col-inc,.col-nocut{width:84px}.col-buy{width:112px}.col-valueScore,.col-stability,.col-growth{width:80px}.col-pass{width:80px}
-.col-market{width:116px}.col-reach{width:84px}.col-payout{width:84px}.col-per,.col-pbr{width:72px}.col-earnings{width:96px}.col-lastBuy{width:112px}   /* くわしく表示の、追加の列 */
+.col-market{width:116px}.col-reach{width:84px}.col-payout{width:84px}.col-per,.col-pbr{width:72px}.col-lastBuy{width:112px}   /* くわしく表示の、追加の列 */
 table.full .col-stock{width:340px}
 @media(min-width:701px){table.full .col-sector{width:148px}table.full .col-market{width:124px}table.full .col-style{width:132px}}   /* PCのくわしくは、文字の列(銘柄・業種・市場・景気区分)だけ、少し広げる。数値の列は、間隔をそろえたので、変えない */
-table.full .col-earnings{width:114px}table.full .col-lastBuy{width:120px}   /* 総合(.col-buy。かんたんと共通)は、中身が約66pxで、右寄せ。隣の列の中身との間が、チェックの列と同じ約45pxになる幅(112px)。広いと、間だけが空いて見える。決算日は、中身が約52px */
+table.full .col-lastBuy{width:120px}   /* 総合(.col-buy。かんたんと共通)は、中身が約66pxで、右寄せ。隣の列の中身との間が、チェックの列と同じ約45pxになる幅(112px)。広いと、間だけが空いて見える。決算日は、中身が約52px */
 table.full{min-width:2510px}   /* くわしく表示は、この幅より狭いときは、横にスクロール */
 @media(max-width:700px){
   table.full .col-stock{width:clamp(88px,calc(100vw - 312px),232px)}table.full{min-width:2230px}   /* スマホは、銘柄の列を、かんたんと同じ幅にする(画面の幅 − ★・コード・株価・利回り・総合の列 − 余白。狭すぎず・広すぎないよう、88〜232px) */
@@ -151,7 +151,7 @@ table.full{min-width:2510px}   /* くわしく表示は、この幅より狭い�
   table.full th.code-cell{background:var(--card)}
   table.full th.stock-cell,table.full td.stock-cell{left:calc(var(--fav-w,44px) + var(--code-w,64px))}
 }
-/* くわしく(PC): 画面が広いときは、横にスクロールせず、全24列が収まるように、列の幅・文字・余白を、画面の幅に合わせて詰める(列の幅は固定のまま。絞り込みで、幅が動かないように)。
+/* くわしく(PC): 画面が広いときは、横にスクロールせず、全23列が収まるように、列の幅・文字・余白を、画面の幅に合わせて詰める(列の幅は固定のまま。絞り込みで、幅が動かないように)。
    収まらない幅(1440px未満)は、これまでどおり、横にスクロールする。幅の合計は、画面の幅 − 余白32px − スクロールバー約17px より、小さくなるようにしてある */
 .page.list:has(table.full){--page:2000px}   /* くわしくは、一覧の標準の幅(1500px)より広く使う(広い画面で、全列を出すため) */
 .sector-cell{overflow:hidden;text-overflow:ellipsis}

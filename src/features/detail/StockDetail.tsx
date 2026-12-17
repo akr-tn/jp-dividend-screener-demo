@@ -30,10 +30,11 @@ function Extras({ s, x }: { s: Stock; x: ExtrasData }) {
   const kenri = dividendDates(x.ex_div_date);
   const today = todayIso();
   const countdown = (d: string) => { const n = daysUntil(d, today); return n > 0 ? `あと${n}日` : n === 0 ? "今日まで" : ""; };
+  const untilEarnings = (d: string) => { const n = daysUntil(d, today); return n > 0 ? `あと${n}日` : n === 0 ? "今日" : ""; };
   const items: [string, ReactNode][] = [
     ["配当をもらう期限(権利付き最終日)", kenri ? <>{ymd(kenri.lastBuy)}<div className="sub">{weekdayChar(kenri.lastBuy)}曜の大引けまで{countdown(kenri.lastBuy) && `・${countdown(kenri.lastBuy)}`}</div></> : null],
     ["権利落ち日・権利確定日(計算)", kenri ? `${shortWithWeekday(kenri.exDate)}・${shortWithWeekday(kenri.record)}` : null],
-    ["次回の決算発表(予定)", x.next_earnings ? ymd(x.next_earnings) : null],
+    ["次回の決算発表(予定)", x.next_earnings ? <>{ymd(x.next_earnings)}<div className="sub">{weekdayChar(x.next_earnings)}曜{untilEarnings(x.next_earnings) && `・${untilEarnings(x.next_earnings)}`}(会社の発表で変わります)</div></> : null],
     ["予想PER", x.fwd_per == null ? null : `${fmt(x.fwd_per, 1)}(実績 ${fmt(s.metrics.per, 1)})`],
     ["予想EPS", x.fwd_eps == null ? null : price(x.fwd_eps)],
     ["予想の配当利回り(Yahoo)", x.fwd_yield == null ? null
