@@ -509,3 +509,5 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .notice .layout-toggle{margin-left:0}
 .notice .layout-toggle button{padding:3px 10px;font-size:13px;margin:0;border:0;border-radius:0;background:var(--card);color:var(--fg);cursor:pointer}
 .notice .layout-toggle button.on{background:var(--acc);color:var(--on-acc);font-weight:600}
+.live-tbl{width:100%;border-collapse:collapse;font-size:13px}.live-tbl th,.live-tbl td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.live-tbl th:first-child{text-align:left}.live-tbl thead th{color:var(--mut);font-weight:500;font-size:12px}

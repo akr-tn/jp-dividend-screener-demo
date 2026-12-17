@@ -18,3 +18,8 @@ export function countNew(data: NoticeData | null, mine: Set<string>): number {
   const run = data?.runs[0];
   return run ? run.events.filter((e) => mine.has(e.code) && (e.kind === "buy" || e.kind === "target" || e.kind === "warning")).length : 0;
 }
+
+/** ライブ検証: 判定ごとの、その後の株価の変化(配当は入れない)。観察が短いうちは、件数が少ない */
+export interface LiveStats { n: number; mean?: number; median?: number; pos?: number }
+export interface LiveHorizon { days: number; snapshot: string | null; all?: LiveStats; groups?: Record<string, LiveStats>; buy_gap?: number | null }
+export interface LiveCheck { as_of: string; snapshots: number; first: string | null; horizons: LiveHorizon[] }
