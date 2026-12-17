@@ -162,7 +162,7 @@ const COLUMNS: Record<SortKey, Column> = {
   stability: scoreColumn("安定性", "stability", "安定性(0〜100)。非減配・配当性向・黒字・有利子負債・自己資本比率・フリーCF・株価の変動"),
   growth: scoreColumn("成長性", "growth", "成長性(0〜100)。配当・売上・利益・EPSの成長、連続増配、ROE・営業利益率"),
   pass: {
-    label: "チェック", numeric: true,
+    label: "定番条件|チェック", numeric: true,
     title: "チェックリスト(10項目)で、○(満たす)の数。判定できない項目は、数えません。総合スコアや優良とは別の基準です(詳細画面で、項目ごとに見られます)",
     render: (s) => s.checklist ? <><b>{passCount(s)}</b><span className="sub"> / 10</span></> : "-",
   },
@@ -174,8 +174,8 @@ const COLUMNS: Record<SortKey, Column> = {
     render: (s) => { const v = finalScore(s); return v == null ? "-" : <b>{v}</b>; },
   },
   buy: {
-    label: "判定", numeric: true,
-    title: "判定(候補・注目など)と、判定点(割安度・安定性・成長性から出した、0〜100の点。チェックは入っていません)。下の行は、目安利回りになる株価まであと何%下がればよいか(過去の統計で、値上がりを示すものではありません)",
+    label: "買時|判定", numeric: true,
+    title: "買時判定(候補・注目など)と、判定点(割安度・安定性・成長性から出した、0〜100の点。チェックは入っていません)。下の行は、目安利回りになる株価まであと何%下がればよいか(過去の統計で、値上がりを示すものではありません)",
     render: (s) => (
       <>
         {s.signal.warnings.length > 0 && <span className="warn-mark" title={s.signal.warnings.join("\n")}>⚠</span>}
