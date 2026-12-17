@@ -540,9 +540,9 @@ def build(raw, today=None, quality=None):
     # 予想の配当・利回りは、一覧でも使う(実績と切り替えて表示する)ので、一覧用の指標にも入れる。詳細の「予想の配当利回り」と同じ値
     m["fwd_dps"], m["fwd_yield"], m["fwd_warn"] = extras["fwd_dps"], extras["fwd_yield"], extras["fwd_warn"]
     trends = build_trends(raw, prices, annual)
+    # 指標に残す: 業種内の相対評価(relative.annotate)が、判定をもう一度計算するときも、この警告を含めるため(消すと、警告と、優良の判定が食い違う)
     m["risk_warnings"] = risk_warnings(m, trends)    # 配当が続かなくなりそうな兆し(警告になる。pipeline/risk.py)
     signal = buy_signal(m)
-    m.pop("risk_warnings", None)      # 警告の文は signal.warnings に入るので、指標には残さない
     # 価格推移は週次に間引いて軽量化
     cutoff = (today - timedelta(days=365 * PRICE_CHART_YEARS)).isoformat()
     recent = [p for p in prices if p[0] >= cutoff]
