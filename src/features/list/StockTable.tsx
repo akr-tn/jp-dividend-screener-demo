@@ -3,7 +3,7 @@ import type { Stock } from "../../types";
 import { useDragScroll } from "../../hooks/useDragScroll";
 import { useStickyHeader } from "../../hooks/useStickyHeader";
 import type { SortKey } from "../../lib/stocks";
-import { columnFor, VIEW_COLUMNS, WIDE_ONLY, type Ctx, type Layout } from "./columns";
+import { columnFor, MID_ONLY, VIEW_COLUMNS, WIDE_ONLY, type Ctx, type Layout } from "./columns";
 
 interface Props extends Ctx {
   rows: Stock[];
@@ -14,7 +14,7 @@ interface Props extends Ctx {
 
 /** かんたん表示の、広い画面(1200px以上)だけの列のクラス(wide-only) */
 const tier = (layout: Layout, k: SortKey): string =>
-  layout === "simple" && WIDE_ONLY.has(k) ? "wide-only" : "";
+  layout === "simple" ? (WIDE_ONLY.has(k) ? "wide-only" : MID_ONLY.has(k) ? "mid-only" : "") : "";
 
 export default function StockTable({ rows, layout, priceDate, favs, held, divBasis, onSort, onToggleFav, onOpen }: Props) {
   const keys = VIEW_COLUMNS[layout];

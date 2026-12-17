@@ -136,6 +136,7 @@ table.full th.stock-cell,table.full th.code-cell,table.full th.fav-cell{backgrou
 /* 列の幅(PC)。かんたんは、銘柄の列が、残りの幅を使う */
 .col-fav{width:44px}.col-code{width:64px}.col-sector{width:132px}.col-size{width:80px}.col-style{width:124px}
 .col-price,.col-yield{width:116px}.col-avg{width:92px}.col-yieldDev{width:100px}.col-inc,.col-nocut{width:84px}.col-buy{width:112px}.col-valueScore,.col-stability,.col-growth{width:80px}.col-pass{width:80px}.col-final{width:72px}
+table.simple .col-pass{width:60px}table.simple .col-final{width:52px}   /* かんたん: 銘柄名の幅を残すため、狭く */
 .col-market{width:116px}.col-reach{width:84px}.col-payout{width:84px}.col-per,.col-pbr{width:72px}.col-lastBuy{width:112px}   /* くわしく表示の、追加の列 */
 table.full .col-stock{width:340px}
 @media(min-width:701px){table.full .col-sector{width:148px}table.full .col-market{width:124px}table.full .col-style{width:132px}}   /* PCのくわしくは、文字の列(銘柄・業種・市場・景気区分)だけ、少し広げる。数値の列は、間隔をそろえたので、変えない */
@@ -180,8 +181,9 @@ table.full{min-width:2510px}   /* くわしく表示は、この幅より狭い�
 }
 table.simple{white-space:normal}
 table.simple th,table.full th{word-break:keep-all;overflow-wrap:anywhere}   /* 見出しは、決めた位置(label の「|」=wbr)で折り返す。「利回り偏差/値」のように、単語の途中で切れないように(それでも入らない見出しだけ、文字の途中で折り返す) */
-.wide-only{display:none}
-col.wide-only{display:none}
+.wide-only,.mid-only{display:none}
+col.wide-only,col.mid-only{display:none}
+@media(min-width:600px){.mid-only{display:table-cell}col.mid-only{display:table-column}}   /* チェック・最終スコア(かんたん)。スマホ(縦)では隠す */
 .empty{margin:0;padding:24px 12px;text-align:center;color:var(--mut)}
 @media(min-width:1200px){
   .wide-only{display:table-cell}
