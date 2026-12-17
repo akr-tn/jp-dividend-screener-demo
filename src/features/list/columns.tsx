@@ -210,10 +210,11 @@ export const WIDE_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["size", "style"
  * simple: 銘柄・株価・利回り・買い時。スマホでも横にスクロールせず、買い時かどうかが一目で分かる。
  *         広い画面(1200px以上)では、規模・景気区分・連続増配・非減配・チェックの列も出す(WIDE_ONLY)
  * full: すべての列(横に長いので、コードと銘柄は左に固定する)
+ *       点数の並びは、割安度・安定性・成長性 → 判定(その3つから出す) → チェック → 最終スコア(判定点とチェックを合わせる)。計算の流れの順に、左から右へ
  */
 export const VIEW_COLUMNS: Record<Layout, SortKey[]> = {
   simple: ["fav", "code", "stock", "size", "style", "price", "yield", "inc", "nocut", "pass", "buy"],
-  full: ["fav", "code", "stock", "sector", "market", "size", "style", "price", "yield", "reach", "avg", "yieldDev", "inc", "nocut", "payout", "per", "pbr", "valueScore", "stability", "growth", "pass", "final", "buy", "lastBuy"],     // 配当性向・PER・PBRは、くわしくだけ(かんたんは、詳細画面で見る
+  full: ["fav", "code", "stock", "sector", "market", "size", "style", "price", "yield", "reach", "avg", "yieldDev", "inc", "nocut", "payout", "per", "pbr", "valueScore", "stability", "growth", "buy", "pass", "final", "lastBuy"],     // 配当性向・PER・PBRは、くわしくだけ(かんたんは、詳細画面で見る
 };
 
 /** 切り替えたときの初期の並び順(どちらのタブも、買い時スコア) */
