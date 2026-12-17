@@ -472,3 +472,9 @@ def test_build_puts_forward_dividend_in_list_metrics_too():
     raw["fundamentals"] = {"per": 10}   # 予想が取れない銘柄
     s2 = build(raw, today=TODAY)
     assert s2["metrics"]["fwd_dps"] is None and s2["metrics"]["fwd_yield"] is None and s2["metrics"]["fwd_warn"] is False
+
+
+def test_latest_period_end_picks_the_newest_and_tolerates_missing_rows():
+    from pipeline.metrics import latest_period_end
+    assert latest_period_end([{"period_end": "2024-03-31"}, {"period_end": None}, {"period_end": "2025-03-31"}, {}]) == "2025-03-31"
+    assert latest_period_end(None) is None and latest_period_end([]) is None

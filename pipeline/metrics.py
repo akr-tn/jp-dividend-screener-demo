@@ -459,15 +459,25 @@ def quarter_yoy(quarters, price_date):
     return {"period_end": last["period_end"], "prev_end": prev["period_end"], "stale": stale, "items": items}
 
 
+def latest_period_end(rows):
+    """決算・四半期などの行のうち、いちばん新しい period_end(YYYY-MM-DD)。1つもなければ None"""
+    return max((r["period_end"] for r in rows or [] if r.get("period_end")), default=None)
+
+
 def _valuation_vs_self(m, raw, prices, fin_eps):
-    """PER・PBR を、その銘柄自身の過去(決算期末)と比べる。取れる決算が4〜5期のため概算"""
+    """PER・PBR を、その銘柄自身の過去(決算期末)と比べる。取れる決算が4〜5期のため概算
+
+    読む: m["per"], m["pbr"](build の基本の指標)。作る: per_vs_self / per_median / per_hist_n と、pbr の同じ3つ。"""
     ph, bh = per_history(prices, fin_eps), pbr_history(prices, raw.get("balance", []))
     m["per_vs_self"], m["per_median"], m["per_hist_n"] = vs_history(m["per"], ph)
     m["pbr_vs_self"], m["pbr_median"], m["pbr_hist_n"] = vs_history(m["pbr"], bh)
 
 
 def _price_stats(m, raw, prices, px, today):
-    """株価から計算する指標(位置・下落率・RSI・200日線乖離・52週の高安・1年の変化)を、m に入れる"""
+    """株価から計算する指標(位置・下落率・RSI・200日線乖離・52週の高安・1年の変化)を、m に入れる
+
+    作る: price_pos / drawdown_3y / rsi14 / ma200_dev / high52 / low52 / pos52 / w52_* / beta / price_chg_1y。
+    後ろの _dividend_context が、drawdown_3y と price_chg_1y を使うので、この関数を先に呼ぶこと。"""
     fu = raw["fundamentals"]
     m["price_pos"] = price_position(prices)
     m["drawdown_3y"] = drawdown_from_high(prices)
@@ -489,7 +499,11 @@ def _price_stats(m, raw, prices, px, today):
 
 
 def _financial_stats(m, raw, ttm, fin_eps, divs):
-    """決算・貸借対照表・キャッシュフローから計算する指標と、データの基準日を、m に入れる"""
+    """決算・貸借対照表・キャッシュフローから計算する指標と、データの基準日を、m に入れる
+
+    読む: m["fcf"], m["price_date"](build の基本の指標)。
+    作る: fcf_coverage / fcf_cover_multi / quarter_yoy / earnings_stable / latest_loss / equity_ratio / is_financial /
+    financial_end / quarter_end / dividend_last / eps_cagr / eps_years。"""
     m["fcf_coverage"] = fcf_coverage(m["fcf"], ttm, raw["fundamentals"].get("shares"))
     m["fcf_cover_multi"] = fcf_coverage_multi(raw.get("cashflow"))
     m["quarter_yoy"] = quarter_yoy(raw.get("quarterly"), m["price_date"])
@@ -497,14 +511,16 @@ def _financial_stats(m, raw, ttm, fin_eps, divs):
     m["equity_ratio"] = equity_ratio(raw.get("balance"), raw.get("sector"))
     m["is_financial"] = raw.get("sector") in FINANCIAL_SECTORS    # 金融業は、財務の指標(自己資本比率など)が、対象外
     # データの基準日: 財務(最新の決算期末)・四半期(最新の四半期末)・配当(最後の権利落ち日)。株価の基準日は price_date
-    m["financial_end"] = max((f["period_end"] for f in raw.get("financials") or [] if f.get("period_end")), default=None)
-    m["quarter_end"] = max((q["period_end"] for q in raw.get("quarterly") or [] if q.get("period_end")), default=None)
-    m["dividend_last"] = max((d[0] for d in divs), default=None)
+    m["financial_end"] = latest_period_end(raw.get("financials"))
+    m["quarter_end"] = latest_period_end(raw.get("quarterly"))
+    m["dividend_last"] = max((d[0] for d in divs), default=None)    # divs は (権利落ち日, 1株配当) の並び
     m["eps_cagr"], m["eps_years"] = eps_growth(fin_eps)
 
 
 def _dividend_context(m, annual):
-    """配当の変化と、利回りが高く見える理由(増配・急落)を、m に入れる"""
+    """配当の変化と、利回りが高く見える理由(増配・急落)を、m に入れる
+
+    読む: m["price_chg_1y"], m["drawdown_3y"](_price_stats が作る)。作る: div_chg_fy / yield_cause / drop_weak。"""
     m["div_chg_fy"] = dividend_change_fy(annual)
     m["yield_cause"] = yield_cause(m["div_chg_fy"], m["price_chg_1y"], m["drawdown_3y"])
     m["drop_weak"] = drop_has_weakness(m) if m["yield_cause"] in ("drop", "both") else None
@@ -512,7 +528,8 @@ def _dividend_context(m, annual):
 
 def build(raw, today=None, quality=None):
     """raw -> 画面用データ。quality は優良銘柄の基準(screening.json の quality 節)。
-    指標(metrics)は、利回り・配当の基本 → 株価・決算・配当の各まとまり(_price_stats など)の順に作り、最後に判定(buy_signal)を付ける。"""
+    指標(metrics)は、利回り・配当の基本 → _valuation_vs_self → _price_stats → _financial_stats → _dividend_context の順に作り、最後に判定(buy_signal)を付ける。
+    順序には依存がある(_dividend_context は _price_stats の結果を使う)。各関数の docstring に、読むキーと作るキーを書いてある。"""
     today = today or date.today()
     prices, divs = raw["prices"], raw["dividends"]
     px = prices[-1][1] if prices else None
