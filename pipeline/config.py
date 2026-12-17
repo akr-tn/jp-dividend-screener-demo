@@ -9,6 +9,8 @@ TICKERS_PATH = ROOT / "tickers.json"
 SCREENING_PATH = ROOT / "screening.json"
 ETFS_PATH = ROOT / "etfs.json"                       # 米国ETFの一覧(コード・名前・グループ)
 CHANGES_PATH = ROOT / "public" / "data" / "changes.json"
+LIVE_LOG_PATH = ROOT / "public" / "data" / "live_log.json"
+LIVE_CHECK_PATH = ROOT / "public" / "data" / "live_check.json"
 ETF_DATA_PATH = ROOT / "public" / "data" / "etfs.json"
 REITS_PATH = ROOT / "reits.json"                     # J-REITの設定(グループの説明・JPXの一覧に載らない銘柄)
 REIT_DATA_PATH = ROOT / "public" / "data" / "reits.json"
@@ -85,6 +87,13 @@ def write_dataset(stocks: list[dict], generated, sample: bool, failed: list[str]
     ch = build_changes(read_json(DATA_PATH), read_json(CHANGES_PATH), lite, generated_at, generated.isoformat(), sample or mock) if track_changes else None
     if ch is not None:
         CHANGES_PATH.write_text(json.dumps(ch, ensure_ascii=False, separators=(",", ":")))
+    if track_changes and not (sample or mock):
+        # ライブ検証: 週に1回、全銘柄の判定と株価を記録し、30・90・180日後の値動きを、判定ごとに集計する
+        from . import livecheck
+        today = generated.isoformat()
+        log = livecheck.update_log(read_json(LIVE_LOG_PATH), today, lite)
+        LIVE_LOG_PATH.write_text(json.dumps(log, ensure_ascii=False, separators=(",", ":")))
+        LIVE_CHECK_PATH.write_text(json.dumps(livecheck.evaluate(log, lite, today), ensure_ascii=False, separators=(",", ":")))
     d = detail_dir()
     d.mkdir(parents=True, exist_ok=True)
     for old in d.glob("*.json"):

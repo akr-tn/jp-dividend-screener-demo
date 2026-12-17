@@ -8,6 +8,7 @@ import { useHashRoute } from "./hooks/useHashRoute";
 import { useListPrefs } from "./hooks/useListPrefs";
 import { useMyHoldings } from "./hooks/useMyHoldings";
 import { useChanges } from "./hooks/useChanges";
+import { useLiveCheck } from "./hooks/useLiveCheck";
 import { REIT_PREFS_KEY } from "./lib/etf";
 import { updatedAt } from "./lib/format";
 import { latestPriceDate } from "./lib/stocks";
@@ -41,6 +42,7 @@ export default function App() {
   const held = useMemo(() => heldCodes(holdings?.holdings), [holdings]);
   const { changes, changesLoaded } = useChanges(true);   // 前回の更新からの変化(小さいファイル。「通知」タブの件数にも使う)
   const [prefs, setPrefs] = useListPrefs();   // 一覧の絞り込み・並び順。詳細から戻っても残す
+  const live = useLiveCheck(prefs.view === "notice");   // ライブ検証の集計。通知のタブを開くまで読み込まない
   const [etfPrefs, setEtfPrefs] = useEtfPrefs();
   const [reitPrefs, setReitPrefs] = useEtfPrefs(REIT_PREFS_KEY);   // J-REITの一覧の絞り込み・並び順(ETFと同じ形で、別に保存)
   const etfSymbol = code.startsWith(ETF_ROUTE) ? code.slice(ETF_ROUTE.length) : null;   // #etf:VYM はETFの詳細
@@ -76,7 +78,7 @@ export default function App() {
           : !data ? <Loading error={error} />
           : (stock
             ? <StockDetail stock={stock} onBack={() => go("")} />
-            : <StockList stocks={data.stocks} criteria={data.quality_criteria} priceDate={priceDate} prefs={prefs} onPrefs={setPrefs} favs={favs} onToggleFav={toggleFav} held={held} changes={changes} changesLoaded={changesLoaded} holdings={holdings} onHoldings={setHoldings} onOpen={go}
+            : <StockList stocks={data.stocks} criteria={data.quality_criteria} priceDate={priceDate} prefs={prefs} onPrefs={setPrefs} favs={favs} onToggleFav={toggleFav} held={held} changes={changes} changesLoaded={changesLoaded} live={live} holdings={holdings} onHoldings={setHoldings} onOpen={go}
                 etfs={etfs} etfError={etfError} etfPrefs={etfPrefs} onEtfPrefs={setEtfPrefs} onOpenEtf={(sym) => go(ETF_ROUTE + sym)}
                 reits={reits} reitError={reitError} reitPrefs={reitPrefs} onReitPrefs={setReitPrefs} onOpenReit={(c) => go(REIT_ROUTE + c)} />)}
       </main>
