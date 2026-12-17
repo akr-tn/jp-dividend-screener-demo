@@ -224,11 +224,19 @@ def _equity_ratio(m) -> Optional[Rule]:
 
 # --- 配当のキャッシュ裏付け ---
 def _fcf_coverage(m) -> Optional[Rule]:
+    """直近3〜4期のフリーCF合計 ÷ 配当合計(複数年)を優先して見る。単年だけがマイナスでも、合計で賄えていれば、大きくは減点しない。
+    複数年が取れない銘柄だけ、直近1年の値で見る"""
+    mu = m.get("fcf_cover_multi")
+    if mu:
+        v = mu["ratio"]
+        pts = 8 if v >= 2 else 6 if v >= 1.2 else 3 if v >= 1 else 0
+        neg = f"、うちFCFがマイナスの年が{mu['negative_years']}期" if mu["negative_years"] else ""
+        return Rule(STABILITY, 8, pts, v >= 1, f"フリーCFによる配当カバー {v:.1f}倍(直近{mu['years']}期の合計{neg}。1倍以上で配当を賄えている)")
     v = m.get("fcf_coverage")
     if v is None:
         return None
     pts = 8 if v >= 2 else 6 if v >= 1.2 else 3 if v >= 1 else 0
-    return Rule(STABILITY, 8, pts, v >= 1, f"フリーCFによる配当カバー {v:.1f}倍(1倍以上で配当を賄えている)")
+    return Rule(STABILITY, 8, pts, v >= 1, f"フリーCFによる配当カバー {v:.1f}倍(直近1年。1倍以上で配当を賄えている)")
 
 
 # --- 成長性(8) ---

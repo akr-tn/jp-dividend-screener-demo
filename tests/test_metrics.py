@@ -122,6 +122,24 @@ def test_volatility():
     assert volatility(flat[:30]) is None  # データ不足
 
 
+def test_fcf_coverage_multi_sums_over_years_and_survives_one_bad_year():
+    from pipeline.metrics import fcf_coverage_multi
+    cf = [{"period_end": f"{y}-03-31", "fcf": f, "div_paid": 100.0}
+          for y, f in ((2022, 300.0), (2023, -50.0), (2024, 250.0), (2025, 200.0))]
+    r = fcf_coverage_multi(cf)
+    assert r["ratio"] == 1.75 and r["years"] == 4 and r["negative_years"] == 1     # (300-50+250+200)÷400
+    assert (r["from"], r["to"]) == ("2022-03-31", "2025-03-31")
+
+
+def test_fcf_coverage_multi_falls_back_to_opcf_plus_capex_and_needs_three_years():
+    from pipeline.metrics import fcf_coverage_multi
+    cf = [{"period_end": f"{y}-03-31", "fcf": None, "op_cf": 200.0, "capex": -50.0, "div_paid": 100.0} for y in (2023, 2024, 2025)]
+    assert fcf_coverage_multi(cf)["ratio"] == 1.5                # フリーCFがなければ、営業CF + 設備投資(負)
+    assert fcf_coverage_multi(cf[:2]) is None                    # 2期しかなければ、複数年では見ない
+    assert fcf_coverage_multi([{**r, "div_paid": None} for r in cf]) is None   # 配当を払っていない(または不明)なら見ない
+    assert fcf_coverage_multi(None) is None
+
+
 def test_fcf_coverage():
     from pipeline.metrics import fcf_coverage
     assert fcf_coverage(2e9, 20, 1e8) == 1.0   # 配当総額 20円 × 1億株 = 20億円
