@@ -11,7 +11,7 @@ import sys
 import time
 from datetime import date, timedelta
 
-from . import config, etf, parallel, rawcache
+from . import config, etf, parallel, rawcache, reitfin
 
 # Yahooの info から残す項目。longBusinessSummary は、運用の概要(英語)
 INFO_KEYS = ("longName", "shortName", "industry", "currency", "marketCap", "priceToBook", "trailingPE", "navPrice", "totalAssets",
@@ -34,7 +34,7 @@ def yahoo_symbol(code):
 
 def fetch(code, meta):
     """1銘柄分の生データ(ネットワーク)。株価が取れなければ例外。ETFと同じ取り方で、ファンドの情報(組入など)は取らない。"""
-    raw = etf.fetch(yahoo_symbol(code), meta, info_keys=INFO_KEYS, with_fund=False)
+    raw = etf.fetch(yahoo_symbol(code), meta, info_keys=INFO_KEYS, with_fund=False, fin=reitfin.fetch_fin)
     raw["fund"]["description"] = (raw["info"].get("longBusinessSummary") or None)
     return raw
 
@@ -56,6 +56,10 @@ def build(raw, today=None):
     m["aum"] = None
     m["pbr"] = None if etf._num(info.get("priceToBook")) is None else round(etf._num(info["priceToBook"]), 2)
     m["per"] = None if etf._num(info.get("trailingPE")) is None else round(etf._num(info["trailingPE"]), 1)
+    # 決算の数字から、財務の指標(近似)。保存済みの古い生データには fin がないので、その場合は、すべて None
+    history = reitfin.build_history(raw.get("fin"))
+    m.update(reitfin.latest(history))
+    out["fin"] = history
     return out
 
 
@@ -152,8 +156,24 @@ def gen(code, meta, today):
                    "navPrice": None, "totalAssets": None, "longBusinessSummary": "This is a synthetic sample REIT used only to check the screen. It does not describe a real investment corporation.",
                    "beta": round(rnd.uniform(0.3, 0.9), 2)}
     raw["fund"] = {"top": [], "sectors": {}, "stock_pct": None, "turnover_ratio": None, "description": raw["info"]["longBusinessSummary"]}
+    raw["fin"] = gen_fin(rnd, today)
     raw["symbol"] = yahoo_symbol(code)
     return raw
+
+
+def gen_fin(rnd, today):
+    """合成の決算の数字(新しい順の4期。年2回の決算を、半年ずつ)。画面の確認用。"""
+    assets = rnd.uniform(1e11, 6e11)
+    debt_ratio, equity_ratio = rnd.uniform(0.40, 0.56), rnd.uniform(0.42, 0.55)
+    ni = assets * rnd.uniform(0.012, 0.022)
+    dep = assets * rnd.uniform(0.004, 0.008)
+    ddates = [(today.replace(day=1) - timedelta(days=183 * k)).isoformat() for k in range(4)]
+    def series(v, jitter=0.03):
+        return [[d, round(v * (1 + rnd.uniform(-jitter, jitter)))] for d in ddates]
+    return {"bs": {"Total Assets": series(assets, 0.02), "Total Debt": series(assets * debt_ratio, 0.03), "Stockholders Equity": series(assets * equity_ratio, 0.02)},
+            "is": {"Net Income": series(ni), "Reconciled Depreciation": series(dep, 0.02)},
+            "cf": {"Operating Cash Flow": series((ni + dep) * rnd.uniform(0.9, 1.6), 0.08), "Free Cash Flow": series(ni * rnd.uniform(-0.5, 1.2), 0.2),
+                   "Depreciation And Amortization": series(dep, 0.02), "Cash Dividends Paid": series(-(ni + dep) * rnd.uniform(0.6, 0.95), 0.03)}}
 
 
 def main(mock=False):

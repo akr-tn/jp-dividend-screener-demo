@@ -349,6 +349,22 @@ export interface EtfMetrics {
   stock_pct: number | null; turnover_ratio: number | null;
   /** J-REITだけ: 時価総額(円。ETFは純資産)・PBR(倍)・PER(倍)。取れなければ null */
   market_cap?: number | null; pbr?: number | null; per?: number | null;
+  /** J-REITだけ: 決算の数字から出した、財務の近似の指標(最新の決算期)。取れなければ null。古いデータには、ない */
+  fin_period?: string | null;
+  /** 有利子負債 ÷ 総資産(%)。簿価ベースの近似で、REITが公表するLTVとは別 */
+  ltv?: number | null;
+  equity_ratio?: number | null;
+  /** FFOの近似(円)= 純利益 + 減価償却費 */
+  ffo?: number | null;
+  /** 分配金の支払い ÷ FFOの近似(%) */
+  payout_ffo?: number | null;
+  /** 営業キャッシュフロー ÷ 分配金の支払い(倍) */
+  ocf_cover?: number | null;
+}
+/** J-REITの、決算の期ごとの財務の近似(新しい順)。ETFにはない */
+export interface ReitFinPeriod {
+  period: string; ltv: number | null; equity_ratio: number | null; ffo: number | null; payout_ffo: number | null;
+  ocf: number | null; fcf: number | null; ocf_cover: number | null;
 }
 export interface EtfHolding { symbol: string; name: string; pct: number | null }
 export interface EtfSector { label: string; pct: number }
@@ -361,6 +377,8 @@ export interface Etf {
   /** 円建て(その日の為替で換算した実績)。為替が取れなかった回は null */
   jpy: EtfJpy | null;
   top_holdings: EtfHolding[]; sectors: EtfSector[];
+  /** J-REITだけ: 決算の期ごとの財務の近似。古いデータには、ない */
+  fin?: ReitFinPeriod[];
 }
 export interface EtfGroup { name: string; note: string }
 /** 円建ての実績。株価・分配金は、その日(払った日)の円/ドルで換算している */

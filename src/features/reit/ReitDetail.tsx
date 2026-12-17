@@ -5,6 +5,8 @@ import { etfBuy, etfInZone, noDividends } from "../../lib/etf";
 import BarChart from "../../components/charts/BarChart";
 import PriceChart from "../../components/charts/PriceChart";
 import YieldChart from "../../components/charts/YieldChart";
+import ReitFinCard from "./ReitFinCard";
+import { ltvHigh, payoutHigh } from "../../lib/reitFin";
 
 function Kpi({ label, children }: { label: string; children: ReactNode }) {
   return <div className="kpi"><div className="l">{label}</div><div className="v">{children}</div></div>;
@@ -82,6 +84,10 @@ function Body({ e, data }: { e: Etf; data: ReitDataset }) {
         <Kpi label={isEtf ? "純資産" : "時価総額"}>{bigJpy(m.market_cap)}</Kpi>
         <Kpi label="PBR(帳簿価額ベース)">{m.pbr == null ? "-" : `${m.pbr.toFixed(2)}倍`}</Kpi>
         <Kpi label="PER(参考)">{m.per == null ? "-" : `${m.per.toFixed(1)}倍`}</Kpi>
+        {!isEtf && <Kpi label="LTV近似(有利子負債÷総資産)"><span className={ltvHigh(e) ? "warn-num" : undefined}>{fmt(m.ltv, 1, "%")}</span></Kpi>}
+        {!isEtf && <Kpi label="自己資本比率">{fmt(m.equity_ratio, 1, "%")}</Kpi>}
+        {!isEtf && <Kpi label="分配金÷FFO近似"><span className={payoutHigh(e) ? "warn-num" : undefined}>{fmt(m.payout_ffo, 0, "%")}</span></Kpi>}
+        {!isEtf && <Kpi label="営業CF÷分配金">{m.ocf_cover == null ? "-" : `${m.ocf_cover.toFixed(2)}倍`}</Kpi>}
         <Kpi label="リターン(1年)">{signed(m.ret_1y)}</Kpi>
         <Kpi label="リターン(3年・年率)">{signed(m.ret_3y)}</Kpi>
         <Kpi label="リターン(5年・年率)">{signed(m.ret_5y)}</Kpi>
@@ -94,6 +100,8 @@ function Body({ e, data }: { e: Etf; data: ReitDataset }) {
         <Kpi label="1日平均売買代金">{bigJpy(m.avg_turnover)}</Kpi>
         <Kpi label={`株価の履歴(${ymd(e.history_start)}〜)`}>{`${e.history_years}年`}</Kpi>
       </div>
+
+      {!isEtf && <Card title="決算の数字(近似・Yahoo)"><ReitFinCard rows={e.fin} /></Card>}
 
       {group && <Card title={`グループ: ${group.name}`}><p style={{ margin: 0 }}>{group.note}</p></Card>}
       {e.description && (
