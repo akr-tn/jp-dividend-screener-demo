@@ -3,7 +3,8 @@
 見方:
   - 行 = 記録した月(その月に記録した、すべての日の平均)。列 = 30日後・60日後・…・360日後(30日ごと)。
   - 各日について、30×k日あとの記録(その日以降で、最も近い記録。取引のない日は、数日ずれる)と比べ、判定の区分(厳選・候補・…)ごとの平均を出す。
-  - 値は4つ: 株価の変化 / 配当込みの変化(株価の変化 + 記録時点の年間配当÷株価 × 経過日数/365 の近似) / 全体の平均との差(ポイント) / 減配の割合(非減配の年数が、減った銘柄の割合)。
+  - 値は5つ: 株価の変化 / 配当込みの変化(株価の変化 + 記録時点の年間配当÷株価 × 経過日数/365 の近似) / 全体の平均との差(ポイント) /
+    減配の割合・増配の割合(直近12か月の配当額が、記録の日より、3%以上、減った・増えた銘柄の割合。特別配当や、支払い月のずれの影響を受ける)。
   - 毎日の記録は、ほぼ同じ銘柄が重なる。そのため、月の中の「日ごとの平均」を、さらに平均する(件数を、そのまま積み上げて、差が確かに見えるようにはしない)。
 """
 from bisect import bisect_left
@@ -15,6 +16,7 @@ from . import livelog
 STEP = 30                   # 30日ごと
 STEPS = 12                  # 30日後 〜 360日後
 WINDOW = 5                  # 30日後の日に記録がなければ、その日から5日以内の、最も近い(後の)記録を使う
+DIV_CHANGE = 3.0            # 直近12か月の配当額が、これ(%)以上、減った・増えた銘柄を、減配・増配と数える(支払い月のずれや、端数の誤差を、数えないため)
 MAX_ABS_RETURN = 300.0      # 分割などで、株価の基準がずれた疑いのある値(±300%超)は、集計から外す
 TIERS = ("q", "b", "c", "w", "x")      # 厳選 / 候補 / 注目 / 様子見 / 見送り
 GROUPS = [("q", "厳選"), ("b", "候補"), ("qb", "候補以上"), ("c", "注目"), ("w", "様子見"), ("x", "見送り"), ("all", "全体")]
@@ -22,9 +24,9 @@ MEMBERS = {"q": ("q",), "b": ("b",), "qb": ("q", "b"), "c": ("c",), "w": ("w",),
 
 
 def _day_cells(old: dict, new: dict, days: int) -> dict[str, tuple]:
-    """1日分の記録 old と、days日あとの記録 new を比べ、区分ごとに (件数, 株価の変化の合計, 配当込みの合計, 減配の件数, 減配を判定できた件数) を返す(平均は、あとで出す)"""
-    acc = {t: [0, 0.0, 0.0, 0, 0] for t in TIERS}
-    for code, (tier, p0, ttm0, nocut0) in old.items():
+    """1日分の記録 old と、days日あとの記録 new を比べ、区分ごとに (件数, 株価の変化の合計, 配当込みの合計, 減配の件数, 配当額を比べられた件数, 増配の件数) を返す(平均は、あとで出す)"""
+    acc = {t: [0, 0.0, 0.0, 0, 0, 0] for t in TIERS}
+    for code, (tier, p0, ttm0) in old.items():
         v = new.get(code)
         if not v or not v[1]:
             continue
@@ -35,9 +37,11 @@ def _day_cells(old: dict, new: dict, days: int) -> dict[str, tuple]:
         a[0] += 1
         a[1] += r
         a[2] += r + ((ttm0 / p0 * 100 * days / 365) if ttm0 else 0)
-        if nocut0 is not None and v[3] is not None:
+        if ttm0 and ttm0 > 0 and v[2] is not None:
+            chg = (v[2] / ttm0 - 1) * 100
             a[4] += 1
-            a[3] += 1 if v[3] < nocut0 else 0
+            a[3] += 1 if chg <= -DIV_CHANGE else 0
+            a[5] += 1 if chg >= DIV_CHANGE else 0
     return {t: tuple(a) for t, a in acc.items() if a[0]}
 
 
@@ -49,7 +53,8 @@ def _merge(cells: dict[str, tuple], members: tuple) -> tuple | None:
     tot = sum(cells[t][2] for t in members if t in cells) / n
     nc = sum(cells[t][4] for t in members if t in cells)
     cut = sum(cells[t][3] for t in members if t in cells) / nc * 100 if nc else None
-    return n, ret, tot, cut
+    inc = sum(cells[t][5] for t in members if t in cells) / nc * 100 if nc else None
+    return n, ret, tot, cut, inc
 
 
 def evaluate(live_dir: Path, today: str) -> dict:
@@ -78,7 +83,7 @@ def evaluate(live_dir: Path, today: str) -> dict:
             for key, _ in GROUPS:
                 v = _merge(cells, MEMBERS[key])
                 if v:
-                    acc.setdefault((d[:7], key, k), []).append((v[0], v[1], v[2], v[1] - allv[1], v[3]))
+                    acc.setdefault((d[:7], key, k), []).append((v[0], v[1], v[2], v[1] - allv[1], v[3], v[4]))
     months = []
     for m in sorted(month_days):
         row = {}
@@ -90,14 +95,16 @@ def evaluate(live_dir: Path, today: str) -> dict:
                     ks.append(None)
                     continue
                 cut = [x[4] for x in xs if x[4] is not None]
+                inc = [x[5] for x in xs if x[5] is not None]
                 ks.append([len(xs), sum(x[0] for x in xs),
                            round(sum(x[1] for x in xs) / len(xs), 2), round(sum(x[2] for x in xs) / len(xs), 2),
-                           round(sum(x[3] for x in xs) / len(xs), 2), round(sum(cut) / len(cut), 2) if cut else None])
+                           round(sum(x[3] for x in xs) / len(xs), 2),
+                           round(sum(cut) / len(cut), 2) if cut else None, round(sum(inc) / len(inc), 2) if inc else None])
             row[key] = ks
         months.append({"m": m, "days": month_days[m], "cells": row})
     return {"as_of": today, "days": len(dates), "first": dates[0] if dates else None, "last": dates[-1] if dates else None,
             "step": STEP, "steps": STEPS, "groups": [{"key": k, "name": n} for k, n in GROUPS],
-            "cell": "[日数, 件数, 株価の変化%, 配当込み%, 全体との差pt, 減配の割合%]", "months": months}
+            "cell": "[日数, 件数, 株価の変化%, 配当込み%, 全体との差pt, 減配の割合%, 増配の割合%]", "months": months}
 
 
 def record_today(live_dir: Path, stocks: list[dict], details: dict[str, dict], today: str) -> bool:

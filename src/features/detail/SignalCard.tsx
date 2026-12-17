@@ -34,7 +34,7 @@ export default function SignalCard({ signal: g, reasons, metrics }: { signal: Si
   };
   return (
     <div className="card">
-      <h3>総合スコアの根拠</h3>
+      <h3>判定点の根拠</h3>
       {g.groups && (
         <div className="groups">
           {g.groups.map((x) => (

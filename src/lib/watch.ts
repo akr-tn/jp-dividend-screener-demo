@@ -1,10 +1,11 @@
 import type { Stock } from "../types";
 import { yieldFor, type DivBasis } from "./dividend";
+import { finalScore } from "./finalScore";
 
 /** ウォッチ銘柄のチェックリストで、○(満たす)の数 */
 export const passCount = (s: Stock): number => (s.checklist ?? []).filter((c) => c.ok === true).length;
 
-export const WATCH_SORT_KEYS = ["code", "name", "pass", "yield", "total"] as const;
+export const WATCH_SORT_KEYS = ["code", "name", "pass", "yield", "total", "final"] as const;
 export type WatchSortKey = (typeof WATCH_SORT_KEYS)[number];
 export type WatchSortDir = 1 | -1;   // 1=昇順、-1=降順
 export interface WatchSort { key: WatchSortKey; dir: WatchSortDir }
@@ -31,6 +32,7 @@ export function sortWatch(rows: Stock[], key: WatchSortKey, dir: WatchSortDir, b
     key === "code" ? byCode.compare(a.code, b.code)
     : key === "name" ? ja.compare(a.name, b.name)
     : key === "total" ? a.signal.score - b.signal.score
+    : key === "final" ? (finalScore(a) ?? -1) - (finalScore(b) ?? -1)
     : passCount(a) - passCount(b);
   return [...rows].sort((a, b) => cmp(a, b) * dir || tie(a, b));
 }

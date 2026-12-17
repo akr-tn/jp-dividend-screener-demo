@@ -26,6 +26,18 @@ METRIC_KEYS = [
     "price_pos", "drawdown_3y", "rsi14", "ma200_dev", "pos52", "volatility", "beta", "avg_turnover",
     "price_chg_1y", "div_chg_fy", "fwd_yield", "fwd_dps", "buy_yield", "buy_price", "to_buy_pct", "high52", "low52",
 ]
+# 区分けに使う(業種・市場・規模・景気区分・決算月・金融かどうか)。「景気敏感株には効くか」など、区分ごとに結果を比べるため
+CTX_KEYS = ["sector", "market", "size", "style", "fy_month", "is_financial"]
+# 判定の材料のうち、METRIC_KEYS に入っていないもの。配当の質(配当カバー・支払額・自社株買い・営業CF・総還元率)・会社の予想・業績の向き・
+# FCFの内訳・市場の見方(アナリスト・機関投資家)・日付。詳細ファイルの extras と、metrics の辞書から取り出す(取得は、すでにしているので、追加のリクエストはない)
+EXTRA_KEYS = [
+    "cash_div_cover", "div_paid", "buyback", "op_cf", "total_return",
+    "fwd_per", "fwd_eps", "fwd_diff",
+    "fcf_cover_ratio", "fcf_cover_years", "fcf_negative_years",
+    "rev_yoy", "op_yoy", "ni_yoy", "earnings_stable", "latest_loss",
+    "target_mean", "target_gap", "target_n", "rec_key", "inst_pct",
+    "ex_div_date", "next_earnings",
+]
 GROUP_KEYS = ["value", "stability", "growth"]
 CHECK_LEN = 10
 
@@ -39,8 +51,8 @@ def tier_of(s: dict) -> str:
 
 
 # 大きい値は整数に、株価・1株の値は小数2桁、そのほか(率・倍率)は小数1桁に丸める(1日分のファイルを小さくするため。3年分で、約100MBを超えないように)
-_INT_KEYS = {"market_cap", "avg_turnover", "fcf"}
-_2DP_KEYS = {"price", "eps", "ttm_dividend", "fwd_dps", "buy_price", "high52", "low52"}
+_INT_KEYS = {"market_cap", "avg_turnover", "fcf", "op_cf", "div_paid", "buyback"}
+_2DP_KEYS = {"price", "eps", "ttm_dividend", "fwd_dps", "buy_price", "high52", "low52", "fwd_eps", "target_mean"}
 
 
 def _num(v, key: str = "") -> Optional[float]:
@@ -51,6 +63,38 @@ def _num(v, key: str = "") -> Optional[float]:
     return round(v, 2 if key in _2DP_KEYS else 1) if isinstance(v, float) else v
 
 
+def _quarter_pct(m: dict, key: str) -> Optional[float]:
+    """四半期の前年比(%)。赤字転落などで、率を出せない(pct が None)ときは None"""
+    item = (((m.get("quarter_yoy") or {}).get("items") or {}).get(key) or {})
+    return _num(item.get("pct"), "")
+
+
+def extras_values(s: dict, extras: dict) -> list:
+    """EXTRA_KEYS の並びで、値を返す。数値以外(推奨・日付)は、そのまま。真偽は 1/0"""
+    m = s.get("metrics") or {}
+    multi = m.get("fcf_cover_multi") or {}
+    src = {
+        "fcf_cover_ratio": multi.get("ratio"), "fcf_cover_years": multi.get("years"), "fcf_negative_years": multi.get("negative_years"),
+        "rev_yoy": _quarter_pct(m, "revenue"), "op_yoy": _quarter_pct(m, "op_income"), "ni_yoy": _quarter_pct(m, "net_income"),
+        "earnings_stable": m.get("earnings_stable"), "latest_loss": m.get("latest_loss"),
+    }
+    out = []
+    for k in EXTRA_KEYS:
+        v = src[k] if k in src else extras.get(k)
+        if isinstance(v, bool):
+            out.append(1 if v else 0)
+        elif isinstance(v, str):
+            out.append(v)
+        else:
+            out.append(_num(v, k))
+    return out
+
+
+def ctx_values(s: dict) -> list:
+    m = s.get("metrics") or {}
+    return [s.get("sector"), s.get("market"), s.get("size"), s.get("style"), m.get("fy_month"), 1 if m.get("is_financial") else 0]
+
+
 def latest_price_date(stocks: list[dict]) -> Optional[str]:
     ds = [(s.get("metrics") or {}).get("price_date") for s in stocks]
     ds = [d for d in ds if isinstance(d, str) and len(d) == 10]
@@ -59,7 +103,8 @@ def latest_price_date(stocks: list[dict]) -> Optional[str]:
 
 def build_record(day: str, stocks: list[dict], details: dict[str, dict], rule_ids: list[str], category_keys: list[str]) -> dict:
     """その日の記録。rows は {コード: [...]}。各項目の並びは、先頭の見出し(h・g・c・r・m)に書いてある。
-    row = [区分, 総合点, 元の点, 優良, 信頼度(0〜1), 3つの点(g), 8観点の点(c), 警告(文), ルールごとの点(r), ルールごとのOK/NG(1/0/-), チェックの○×(10文字), チェックの数, 指標(m)]"""
+    row = [区分, 総合点, 元の点, 優良, 信頼度(0〜1), 3つの点(g), 8観点の点(c), 警告(文), ルールごとの点(r), ルールごとのOK/NG(1/0/-), チェックの○×(10文字), チェックの数, 指標(m), 区分け(ctx), 判定の材料(x)]
+    チェックの達成率や、最終スコア(判定点×70% + チェック×30%)は、記録せず、あとから計算する(割合を変えて、計算し直せるように)。"""
     rows = {}
     for s in stocks:
         m = s.get("metrics") or {}
@@ -83,10 +128,11 @@ def build_record(day: str, stocks: list[dict], details: dict[str, dict], rule_id
             "".join("-" if i not in reasons else ("1" if reasons[i].get("ok") else "0") for i in rule_ids),
             marks, marks.count("1") if marks else None,
             [_num(m.get(k), k) for k in METRIC_KEYS],
+            ctx_values(s), extras_values(s, (details.get(s["code"]) or {}).get("extras") or {}),
         ]
     return {"v": VERSION, "d": day,
-            "h": "区分,総合点,元の点,優良,信頼度,3つの点(g),8観点の点(c),警告,ルールごとの点(r),ルールごとのOK(r),チェックの○×,チェックの数,指標(m)",
-            "g": GROUP_KEYS, "c": category_keys, "r": rule_ids, "m": METRIC_KEYS, "rows": rows}
+            "h": "区分,総合点,元の点,優良,信頼度,3つの点(g),8観点の点(c),警告,ルールごとの点(r),ルールごとのOK(r),チェックの○×,チェックの数,指標(m),区分け(ctx),判定の材料(x)",
+            "g": GROUP_KEYS, "c": category_keys, "r": rule_ids, "m": METRIC_KEYS, "ctx": CTX_KEYS, "x": EXTRA_KEYS, "rows": rows}
 
 
 def day_path(live_dir: Path, day: str) -> Path:
@@ -128,13 +174,13 @@ def read_day(live_dir: Path, day: str) -> Optional[dict]:
 
 
 def summary(record: dict) -> dict[str, tuple]:
-    """集計に使う項目だけ: {コード: (区分, 株価, 年間配当, 非減配の年数)}。ファイルごとの見出しで探すので、指標の一覧が変わっても読める"""
+    """集計に使う項目だけ: {コード: (区分, 株価, 年間配当)}。ファイルごとの見出しで探すので、指標の一覧が変わっても読める"""
     keys = record.get("m") or []
-    ix = {k: keys.index(k) if k in keys else None for k in ("price", "ttm_dividend", "nocut_years")}
+    ix = {k: keys.index(k) if k in keys else None for k in ("price", "ttm_dividend")}
     out = {}
     for code, row in (record.get("rows") or {}).items():
         mv = row[12] if len(row) > 12 else []
         g = lambda k: (mv[ix[k]] if ix[k] is not None and ix[k] < len(mv) else None)    # noqa: E731
         if g("price"):
-            out[code] = (row[0], g("price"), g("ttm_dividend"), g("nocut_years"))
+            out[code] = (row[0], g("price"), g("ttm_dividend"))
     return out

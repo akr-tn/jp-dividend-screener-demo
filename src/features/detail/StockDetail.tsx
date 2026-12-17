@@ -3,6 +3,7 @@ import type { Extras as ExtrasData, Stock } from "../../types";
 import { useStockDetail } from "../../hooks/useStockDetail";
 import { fmt, md, oku, price, yen, ymd } from "../../lib/format";
 import { causeBadges, tierOf } from "../../lib/wording";
+import { finalScore } from "../../lib/finalScore";
 import BarChart from "../../components/charts/BarChart";
 import DividendCheckNote from "./DividendCheckNote";
 import TrendCharts from "./TrendCharts";
@@ -77,7 +78,10 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
           {s.style && <span className={`tag style-${s.style}`}>{s.style}</span>}
           {causeBadges(m).map((b) => <span key={b.key} className={`c-badge c-${b.key}${b.weak ? " weak" : ""}`} title={b.title}>{b.text}</span>)}
         </div>
-        <div><span className="score">{g.score}</span> <span className={`badge t-${tierOf(s)}`}>{tierOf(s)}</span></div>
+        <div>
+          <span className="score" title="判定点(割安度・安定性・成長性から出した、0〜100の点)">{g.score}</span> <span className={`badge t-${tierOf(s)}`}>{tierOf(s)}</span>
+          {finalScore(s) != null && <div className="sub" title="最終スコア = 判定点 × 70% + チェックの達成率 × 30%。表示用で、判定には使いません。70:30は仮の初期値です">最終スコア {finalScore(s)}(判定点70%+チェック30%)</div>}
+        </div>
       </div>
 
       {/* 3つのグラフは、詳細の先頭に(広い画面では、横に3つ。スマホでは、縦に並ぶ) */}

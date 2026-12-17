@@ -7,9 +7,10 @@ import { fmt } from "../../lib/format";
 import { yieldFor, type DivBasis } from "../../lib/dividend";
 import { groupScore, yieldInZone } from "../../lib/stocks";
 import { tierOf } from "../../lib/wording";
+import { finalScore } from "../../lib/finalScore";
 import { defaultWatchDir, passCount, sortWatch, type WatchSort, type WatchSortKey } from "../../lib/watch";
 
-/** ウォッチ銘柄の分析用チェックリスト(10項目)。総合スコアとは別で、採点には使わない。 */
+/** ウォッチ銘柄の分析用チェックリスト(10項目)。判定点とは別の基準で、判定の採点には使わない(最終スコアの表示にだけ、30%で入れる)。 */
 const GROUPS: { title: string; span: number }[] = [
   { title: "株価・配当(4)", span: 4 },
   { title: "収益性・成長性(3)", span: 3 },
@@ -58,7 +59,7 @@ export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort, fa
       <table className="chk">
         <thead>
           <tr className="grp">
-            <th colSpan={5}></th>
+            <th colSpan={6}></th>
             {GROUPS.map((g) => <th key={g.title} colSpan={g.span} className="g">{g.title}</th>)}
             <th colSpan={4} className="g" title="「すべて」タブと同じ指標です。10項目のチェックとは別の、参考の数字です">参考(すべてタブと同じ)</th>
           </tr>
@@ -69,10 +70,13 @@ export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort, fa
             <th className="pass" onClick={() => onSort("pass")} title="○の数(判定できない項目は、数えません)。押すと、並びが逆になります">
               ○の数{arrow("pass")}
             </th>
+            <th className="n final" onClick={() => onSort("final")} title="最終スコア = 判定点 × 70% + チェックの達成率 × 30%(0〜100)。表示用で、判定には使いません。70:30は仮の初期値です。押すと、高い順に並びます(もう一度押すと、逆順)">
+              最終スコア{arrow("final")}
+            </th>
             <th className="n guide" onClick={() => onSort("yield")} title="押すと、現在の利回りの高い順に並びます(もう一度押すと、逆順)。下段の「目安」は、過去10年の月末利回りの上位20%ラインで、「すべて」タブの目安利回りと同じです。現在の利回りが目安以上なら、緑で表示します">利回り{arrow("yield")}</th>
             {HEADS.map((h, i) => <th key={i} className="h">{h}</th>)}
             {REF.map((r, i) => <th key={r.key} className={`n ref${i === 0 ? " first" : ""}`} title={r.title}>{r.label}</th>)}
-            <th className="n ref" onClick={() => onSort("total")} title="総合スコアと判定(割安度・安定性・成長性を合わせた点数)。⚠は、スコアに上限がかかる警告があること。押すと、スコアの高い順に並びます(もう一度押すと、逆順)">総合{arrow("total")}</th>
+            <th className="n ref" onClick={() => onSort("total")} title="判定(候補・注目など)と、判定点(割安度・安定性・成長性から出した点。チェックは入っていません)。⚠は、スコアに上限がかかる警告があること。押すと、スコアの高い順に並びます(もう一度押すと、逆順)">判定{arrow("total")}</th>
           </tr>
         </thead>
         <tbody>
@@ -90,6 +94,7 @@ export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort, fa
                 <td className="pass" title={s.checklist ? `判定できた項目 ${known}件のうち ${n}件を満たす` : undefined}>
                   {s.checklist ? <><b>{n}</b><span className="sub"> / 10</span></> : "-"}
                 </td>
+                <td className={`n final ${scCls(finalScore(s))}`}>{finalScore(s) ?? "-"}</td>
                 {divBasis === "forecast" ? (
                   <td className={`n guide${yieldInZone(s, divBasis) ? " in-zone" : ""}`}>
                     <b title="会社の予想の年間配当 ÷ 株価">{fmt(yieldFor(s, "forecast"), 2, "%")}</b>

@@ -10,11 +10,14 @@ CAT_KEYS = list(CATEGORY_LABELS)
 
 
 def st(code, label="様子見", quality=False, price=100.0, ttm=3.0, nocut=5, checklist=None, **extra):
-    return {"code": code, "quality": quality, "checklist": checklist,
+    return {"code": code, "quality": quality, "checklist": checklist, "sector": extra.get("sector", "銀行業"), "market": "プライム", "size": "大型", "style": "中間",
             "signal": {"label": label, "score": 60, "raw_score": 62, "warnings": ["w1"] if extra.get("warn") else [],
                        "groups": [{"key": "value", "score": 10}, {"key": "stability", "score": 20}, {"key": "growth", "score": 30}],
                        "categories": [{"key": "yield", "score": 7}], "reliability": {"rate": 0.95}},
-            "metrics": {"price": price, "price_date": "2026-12-01", "ttm_dividend": ttm, "nocut_years": nocut, "yield": 3.0, "per": 12.34567}}
+            "metrics": {"price": price, "price_date": "2026-12-01", "ttm_dividend": ttm, "nocut_years": nocut, "yield": 3.0, "per": 12.34567, "fy_month": 3, "is_financial": False,
+                        "earnings_stable": True, "latest_loss": False,
+                        "fcf_cover_multi": {"ratio": 1.234, "years": 4, "negative_years": 1},
+                        "quarter_yoy": {"items": {"revenue": {"pct": 5.123}, "op_income": {"pct": None, "kind": "赤字転落"}}}}}
 
 
 def rec(day, stocks, details=None):
@@ -46,6 +49,21 @@ def test_record_keeps_scores_rules_checks_and_metrics():
     assert row[12][r["m"].index("per")] == 12.3 and row[12][r["m"].index("price")] == 100.0
 
 
+def test_record_keeps_context_and_extras():
+    details = {"1": {"extras": {"cash_div_cover": 2.5, "buyback": 1234567.8, "fwd_per": 11.3071, "rec_key": "hold", "ex_div_date": "2027-03-30", "next_earnings": None}}}
+    r = rec("2026-12-01", [st("1")], details)
+    row = r["rows"]["1"]
+    ctx = dict(zip(r["ctx"], row[13]))
+    assert ctx == {"sector": "銀行業", "market": "プライム", "size": "大型", "style": "中間", "fy_month": 3, "is_financial": 0}
+    x = dict(zip(r["x"], row[14]))
+    assert x["cash_div_cover"] == 2.5 and x["buyback"] == 1234568 and x["fwd_per"] == 11.3 and x["rec_key"] == "hold" and x["ex_div_date"] == "2027-03-30"
+    assert x["next_earnings"] is None and x["op_cf"] is None                       # 無いものは None
+    assert (x["fcf_cover_ratio"], x["fcf_cover_years"], x["fcf_negative_years"]) == (1.2, 4, 1)     # FCFの辞書を、平らにする
+    assert x["rev_yoy"] == 5.1 and x["op_yoy"] is None                              # 赤字転落などで、率が出ない四半期は None
+    assert x["earnings_stable"] == 1 and x["latest_loss"] == 0                      # 真偽は 1/0
+    assert len(row) == 15 and len(row[14]) == len(livelog.EXTRA_KEYS)
+
+
 def test_write_day_is_append_only_prune_keeps_three_years(tmp_path):
     live = tmp_path / "live"
     assert livelog.write_day(live, rec("2026-12-01", [st("1")])) is True
@@ -69,7 +87,9 @@ def _history(tmp_path, base="2026-01-05", days=70):
     d0 = date.fromisoformat(base)
     for i in range(days):
         d = (d0 + timedelta(days=i)).isoformat()
-        stocks = [st("1", "買い時", True, price=100 + i, ttm=4), st("2", price=100.0), st("3", "見送り", price=100 - i * 0.5, nocut=(5 if i < 40 else 0))]
+        stocks = [st("1", "買い時", True, price=100 + i, ttm=4 if i < 40 else 5),          # 増配(4→5)
+                  st("2", price=100.0, ttm=3),                                       # 据置
+                  st("3", "見送り", price=100 - i * 0.5, ttm=3 if i < 40 else 2)]    # 減配(3→2)
         put(live, d, stocks)
     return live
 
@@ -80,15 +100,17 @@ def test_evaluate_monthly_cohorts_every_30_days(tmp_path):
     assert r["days"] == 70 and r["first"] == "2026-01-05" and r["step"] == 30 and r["steps"] == 12
     jan = next(m for m in r["months"] if m["m"] == "2026-01")
     q30 = jan["cells"]["q"][0]                        # 厳選の、30日後
-    nd, n, ret, tot, exc, cut = q30
+    nd, n, ret, tot, exc, cut, inc = q30
     assert nd >= 20 and n == nd and 20 < ret < 31                    # 30日後の株価の変化(+25%前後)
     assert tot > ret                                  # 配当込みは、配当の分だけ上
     assert exc > 0                                    # 全体の平均より上
     assert jan["cells"]["x"][0][2] < 0 and jan["cells"]["w"][0][2] == 0.0
     assert jan["cells"]["qb"][0][2] == jan["cells"]["q"][0][2]          # 候補以上 = 厳選 + 候補(候補はなし)
     assert jan["cells"]["q"][2] is None                                 # 90日後の記録は、まだない(履歴が70日分)
-    assert jan["cells"]["x"][0][5] is not None and jan["cells"]["x"][0][5] > 0     # 見送りは、非減配の年数が減った銘柄がある
-    assert jan["cells"]["q"][0][5] == 0.0
+    x30, q30 = jan["cells"]["x"][0], jan["cells"]["q"][0]
+    assert 0 < x30[5] < 100 and x30[6] == 0.0             # 見送り: 配当が3%以上減った日がある(減配)。増配はない
+    assert q30[5] == 0.0 and 0 < q30[6] < 100              # 厳選: 減配はなく、配当が3%以上増えた日がある(増配)
+    assert jan["cells"]["w"][0][5] == 0.0 and jan["cells"]["w"][0][6] == 0.0      # 様子見: 据置
 
 
 def test_evaluate_uses_nearest_later_record_within_window_and_skips_gaps(tmp_path):
@@ -113,9 +135,9 @@ def test_evaluate_ignores_split_like_jumps(tmp_path):
 def test_summary_reads_by_the_files_own_header(tmp_path):
     r = rec("2026-12-01", [st("1", nocut=7)])
     s = livelog.summary(r)
-    assert s["1"] == ("w", 100.0, 3.0, 7)
-    old = {**r, "m": ["price", "nocut_years"], "rows": {"1": ["q", 1, 1, 1, 1, [], [], [], [], "", None, None, [50.0, 3]]}}       # 指標の一覧が、いまと違う古いファイル
-    assert livelog.summary(old)["1"] == ("q", 50.0, None, 3)
+    assert s["1"] == ("w", 100.0, 3.0)
+    old = {**r, "m": ["price", "nocut_years"], "rows": {"1": ["q", 1, 1, 1, 1, [], [], [], [], "", None, None, [50.0, 3]]}}       # 指標の一覧が、いまと違う古いファイル(区分け・判定の材料の列も、まだない)
+    assert livelog.summary(old)["1"] == ("q", 50.0, None)
 
 
 def test_write_dataset_records_a_day_and_writes_the_summary(tmp_path, monkeypatch):
