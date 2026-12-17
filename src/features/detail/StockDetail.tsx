@@ -4,6 +4,7 @@ import { useStockDetail } from "../../hooks/useStockDetail";
 import { fmt, md, oku, price, yen, ymd } from "../../lib/format";
 import { causeBadges, tierOf } from "../../lib/wording";
 import BarChart from "../../components/charts/BarChart";
+import DividendCheckNote from "./DividendCheckNote";
 import TrendCharts from "./TrendCharts";
 import { dividendDates, daysUntil, shortWithWeekday, todayIso, weekdayChar } from "../../lib/exDividend";
 import PriceChart from "../../components/charts/PriceChart";
@@ -81,7 +82,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
       {/* 3つのグラフは、詳細の先頭に(広い画面では、横に3つ。スマホでは、縦に並ぶ) */}
       <div className="two charts">
         <Card title={`配当利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}>{d ? <YieldChart points={d.yield_history} avg={m.yield_avg} buyYield={m.buy_yield} /> : <Pending error={error} retry={retry} label="グラフ" />}</Card>
-        <Card title={`1株当たり年間配当(${m.fy_month === 12 ? "暦年" : `${m.fy_month}月期`})`}>{d ? <BarChart rows={d.annual_dividends} /> : <Pending error={error} retry={retry} label="グラフ" />}</Card>
+        <Card title={`1株当たり年間配当(${m.fy_month === 12 ? "暦年" : `${m.fy_month}月期`})`}>{d ? <><BarChart rows={d.annual_dividends} /><DividendCheckNote check={d.dividend_check} increase={m.increase_years} nocut={m.nocut_years} /></> : <Pending error={error} retry={retry} label="グラフ" />}</Card>
         <Card title="株価推移">{d ? <PriceChart points={d.price_history} /> : <Pending error={error} retry={retry} label="グラフ" />}</Card>
       </div>
 

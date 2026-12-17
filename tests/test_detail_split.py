@@ -19,7 +19,8 @@ def stock(code, **over):
          "metrics": {"price": 1000.0, "yield": 3.5},
          "signal": {"score": 61, "label": "候補", "raw_score": 61, "reasons": [{"text": "利回り", "ok": True, "category": "yield"}],
                     "categories": [{"key": "yield", "score": 3, "max": 15}], "warnings": [], "gate": {"passed": True}},
-         "annual_dividends": [{"year": 2025, "dps": 35.0}], "yield_history": [["2026-01-31", 3.4]], "price_history": [["2026-01-31", 990.0]],
+         "annual_dividends": [{"year": 2025, "dps": 35.0}], "dividend_check": {"from": 2020, "to": 2025, "periods": 6, "skipped": [], "dropped": None, "note": None},
+         "yield_history": [["2026-01-31", 3.4]], "price_history": [["2026-01-31", 990.0]],
          "financials": [{"year": 2025, "revenue": 1}], "quarters": [{"q": "2026Q3"}], "business": "Trading", "industry_en": "Conglomerates",
          "website": "https://example.com", "employees": 1234, "extras": {"fwd_per": 10.0}, "trends": [{"year": 2024, "revenue": 1.0}]}
     s.update(over)
@@ -44,7 +45,7 @@ def test_split_detail_tolerates_missing_optional_fields():
     for k in ("quarters", "business", "extras", "trends", "website", "industry_en", "employees"):
         del s[k]
     lite, detail = config.split_detail(s)
-    assert set(detail) == {"annual_dividends", "yield_history", "price_history", "financials", "reasons"}
+    assert set(detail) == {"annual_dividends", "dividend_check", "yield_history", "price_history", "financials", "reasons"}
     s["signal"].pop("reasons")
     assert config.split_detail(s)[1]["reasons"] == []
 

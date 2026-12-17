@@ -489,3 +489,6 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 }
 .pf-ybar .sub{font-size:11px}   /* 利回りの帯の行: 銘柄数は小さく */
 .pf-ybar{grid-template-columns:150px 1fr 44px}.pf-ybar .pf-bar-l{overflow:visible}@media(max-width:640px){.pf-ybar{grid-template-columns:140px 1fr 44px}}   /* 「データなし 1銘柄」が切れないように、左の列を広めに */
+
+.dv-note{margin-top:8px;line-height:1.6}
+.dv-skip{margin-top:4px}

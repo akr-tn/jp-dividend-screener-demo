@@ -1,0 +1,148 @@
+"""連続増配・非減配の数え方。
+
+Yahooの配当は、権利落ち日ごとの1株配当(株式分割は調整済み)。これを決算期ごとに合計して、前の期と比べる。
+そのまま比べると、次の場合に、実際と違う年数が出る。それぞれ、次のように扱う:
+
+1. 決算期の変更(花王: 2012年に3月決算から12月決算へ。2012年は権利落ちが3回あり、合計が前後より大きい)
+   特別配当・記念配当(1期だけ増えて、翌期に元へ戻る)
+   → 前後の期より25%以上多く、翌期に元へ戻る期を「飛ばして」数える(前の期と、翌期を、直接くらべる)。
+      見つけた期は、画面に出す(自動の補正は、疑いなので)。
+2. 履歴の最初の期が、途中までの配当しか入っていない(履歴が切られている・Yahooの履歴の始まりが期の途中)
+   → 最初の期は、増配・非減配の基準にしない(次の期が、増配に見えて、年数が1つ増えるのを避ける)。
+3. 自動では直せない決算期の変更 → dividend_overrides.json に、銘柄ごとに書く(決算期の変更の日付と、変更前の決算月)。
+   変更前は、その決算月の年度(2011年度 = 2011年4月〜2012年3月)で数える。変更後の最初の期(例: 9か月)は、1期として数える。
+
+画面には、数えた範囲と、飛ばした期・補正を出す(dividend_check)。
+"""
+import calendar
+import json
+from datetime import date
+from pathlib import Path
+from statistics import median
+from typing import Optional
+
+OVERRIDES_PATH = Path(__file__).resolve().parent.parent / "dividend_overrides.json"
+SPIKE_RATIO = 1.25     # 前後の期より、これ以上多い期を、特別配当・決算期変更の疑いとする
+NEIGHBOR_YEARS = 3     # 「ふつうの配当の回数」を見る、前後の期の数
+
+KIND_COUNT = "回数が多い"   # 配当の回数が、前後の期より多い(決算期の変更・臨時の配当の疑い)
+KIND_SPECIAL = "特別配当"   # 回数は同じで、金額だけ大きい(特別配当・記念配当の疑い)
+
+
+def _d(s: str) -> date:
+    return date.fromisoformat(s[:10])
+
+
+def load_overrides(path: Path = OVERRIDES_PATH) -> dict:
+    """銘柄ごとの補正。{コード: {"note": ..., "fy_change": {...}}}。ファイルがなければ空。"_" で始まるキーは説明用なので読み飛ばす"""
+    try:
+        with open(path, encoding="utf-8") as f:
+            raw = json.load(f)
+    except FileNotFoundError:
+        return {}
+    return {k: v for k, v in raw.items() if not k.startswith("_")}
+
+
+def _period(d: date, fy_month: int, change: Optional[dict]):
+    """配当の権利落ち日 → (期のラベル, 期の末日)。ラベルは、期の末日がある年(決算期の変更前は、年度の開始年)"""
+    if change:
+        last_old, first_new = _d(change["last_old_fy_end"]), _d(change["first_new_fy_end"])
+        old_m = int(change["old_fy_month"])
+        if d <= last_old:    # 変更前: 旧決算月の年度(例: 2012年3月期 = 2011年度)
+            y = d.year if d.month <= old_m else d.year + 1
+            return y - 1, date(y, old_m, calendar.monthrange(y, old_m)[1])
+        if d <= first_new:   # 変更後の最初の期(例: 2012年4〜12月の9か月)
+            return first_new.year, first_new
+    y = d.year if d.month <= fy_month else d.year + 1
+    return y, date(y, fy_month, calendar.monthrange(y, fy_month)[1])
+
+
+def periods(divs, today: date, fy_month: int = 12, change: Optional[dict] = None):
+    """決算期ごとの配当の合計と回数。終わっていない期は除く。({ラベル: 合計}, {ラベル: 回数})"""
+    total, count = {}, {}
+    for ds, amt in divs:
+        label, end = _period(_d(ds), fy_month, change)
+        if end < today:
+            total[label] = total.get(label, 0) + amt
+            count[label] = count.get(label, 0) + 1
+    ordered = sorted(total)
+    return {y: round(total[y], 4) for y in ordered}, {y: count[y] for y in ordered}
+
+
+def _typical_count(counts: dict, year: int) -> Optional[float]:
+    near = [counts[y] for y in counts if y != year and abs(y - year) <= NEIGHBOR_YEARS]
+    return median(near) if near else None
+
+
+def find_skips(annual: dict, counts: dict) -> dict:
+    """前後の期より25%以上多く、翌期に元へ戻る期。{ラベル: 種類}。年が飛んでいる所・最初と最後の期は、判断しない"""
+    ys = sorted(annual)
+    out = {}
+    for i in range(1, len(ys) - 1):
+        y, prev, nxt = ys[i], ys[i - 1], ys[i + 1]
+        if y - prev != 1 or nxt - y != 1:
+            continue
+        p, c, n = annual[prev], annual[y], annual[nxt]
+        if p > 0 and n > 0 and c >= p * SPIKE_RATIO and c >= n * SPIKE_RATIO:
+            typical = _typical_count(counts, y)
+            out[y] = KIND_COUNT if typical is not None and counts[y] > typical else KIND_SPECIAL
+    return out
+
+
+def drop_partial_oldest(annual: dict, counts: dict, truncated: bool) -> tuple:
+    """いちばん古い期が、途中までの配当なら、除く。(残した期の配当, 除いた期のラベル or None)
+
+    途中までとみなすのは、履歴が株価の取得期間で切られているとき、または、配当の回数が次の期たちより少ないとき。
+    """
+    ys = sorted(annual)
+    if len(ys) < 2:
+        return annual, None
+    first = ys[0]
+    typical = median(counts[y] for y in ys[1:1 + NEIGHBOR_YEARS])
+    if truncated or counts[first] < typical:
+        return {y: annual[y] for y in ys[1:]}, first
+    return annual, None
+
+
+def streaks(annual: dict, skip=frozenset()) -> tuple:
+    """(連続増配年数, 非減配年数)。直近の確定期から遡る。skip の期は、ないものとして、前後の期を直接くらべる。"""
+    ys = [y for y in sorted(annual) if y not in skip]
+
+    def contiguous(a: int, b: int) -> bool:     # 年が連続しているか(間が、飛ばした期だけなら、連続とみなす)
+        return all(y in skip for y in range(a + 1, b))
+
+    inc = nocut = 0
+    for i in range(len(ys) - 1, 0, -1):
+        if not contiguous(ys[i - 1], ys[i]) or annual[ys[i]] <= annual[ys[i - 1]] * 1.0001:
+            break
+        inc += 1
+    for i in range(len(ys) - 1, 0, -1):
+        if not contiguous(ys[i - 1], ys[i]) or annual[ys[i]] < annual[ys[i - 1]] * 0.9999:
+            break
+        nocut += 1
+    return inc, nocut
+
+
+def analyze(divs, today: date, fy_month: int = 12, truncated: bool = False, override: Optional[dict] = None) -> dict:
+    """配当の履歴 → 決算期ごとの配当・連続増配・非減配・数えた範囲と、補正の内容。"""
+    override = override or {}
+    annual, counts = periods(divs, today, fy_month, override.get("fy_change"))
+    counted, dropped = drop_partial_oldest(annual, counts, truncated)
+    skips = find_skips(counted, counts) if len(counted) >= 3 else {}
+    inc, nocut = streaks(counted, skips)
+    if skips and (inc, nocut) == streaks(counted):
+        skips = {}      # 飛ばしても、年数が変わらないなら、補正していないのと同じ。画面には出さない
+    elif skips:
+        ys = sorted(y for y in counted if y not in skips)
+        start = ys[max(0, len(ys) - 1 - max(inc, nocut))]       # 連続の始まり。これより前の疑いは、年数に関係しない
+        skips = {y: k for y, k in skips.items() if y >= start}
+    used = [y for y in sorted(counted) if y not in skips]
+    return {
+        "annual": annual, "inc": inc, "nocut": nocut,
+        "check": {
+            "from": used[0] if used else None, "to": used[-1] if used else None, "periods": len(used),
+            "skipped": [{"year": y, "kind": k} for y, k in sorted(skips.items())],
+            "dropped": dropped,
+            "note": override.get("note"),
+        },
+    }

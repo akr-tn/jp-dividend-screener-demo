@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from bisect import bisect_right
 
 from .classify import resolve_size, style_for
+from . import dividends as dividend_calc
 from .config import quality_criteria
 from .checklist import build_checklist
 from .extras import build_extras
@@ -88,14 +89,8 @@ def history_truncated(divs, prices):
     return min(d[0] for d in divs) >= (_d(prices[0][0]) - timedelta(days=TRUNCATION_MARGIN_DAYS)).isoformat()
 
 
+OVERRIDES = dividend_calc.load_overrides()   # 銘柄ごとの配当の数え方の補正(dividend_overrides.json)
 TRUNCATION_MARGIN_DAYS = 400   # 株価の始まりより、これ以上前の配当があれば、配当は、全期間を取れている
-
-
-def counted_years(annual, truncated):
-    """連続増配・非減配に使う決算期の配当。履歴が切られているときは、途中までの可能性がある、いちばん古い期を除く。"""
-    if truncated and len(annual) > 1:
-        return {y: v for y, v in annual.items() if y != min(annual)}
-    return annual
 
 
 def best_streaks(divs, today):
@@ -444,8 +439,8 @@ def build(raw, today=None, quality=None):
     px = prices[-1][1] if prices else None
     ttm = ttm_at(divs, today)
     fy = fiscal_month(raw.get("financials"))
-    annual = annual_dividends(divs, today, fy)
-    inc, nocut = streaks(counted_years(annual, history_truncated(divs, prices)))
+    dv = dividend_calc.analyze(divs, today, fy, history_truncated(divs, prices), OVERRIDES.get(raw.get("code")))
+    annual, inc, nocut = dv["annual"], dv["inc"], dv["nocut"]
     yh = yield_history(prices, divs)
     yv = [v for _, v in yh]
     cur_yield = round(ttm / px * 100, 3) if px and ttm else None
@@ -532,6 +527,7 @@ def build(raw, today=None, quality=None):
         "checklist": build_checklist(raw, m),
         "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],
+        "dividend_check": dv["check"],
         "yield_history": yh, "price_history": weekly(recent),
         "trends": build_trends(raw, prices, annual),   # 決算期ごとの推移(詳細の「財務の推移」のグラフ用)
         "financials": [{k: v for k, v in f.items() if k != "period_end"} for f in raw.get("financials", [])],

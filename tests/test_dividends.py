@@ -1,0 +1,91 @@
+import json
+from datetime import date
+
+from pipeline import dividends as dv
+
+TODAY = date(2026, 12, 17)
+
+# 花王(4452)のYahooの配当記録(全部。株式分割は調整済み)。2012年に決算期を3月から12月に変えた
+_KAO = ("2000-03-28:5.0 2000-09-26:6.0 2001-03-27:6.0 2001-09-25:6.5 2002-03-26:6.5 2002-09-25:7.5 2003-03-26:7.5 2003-09-25:8.0 "
+        "2004-03-26:8.0 2004-09-27:9.5 2005-03-28:9.5 2005-09-27:12.5 2006-03-28:12.5 2006-09-26:13.0 2007-03-27:13.0 2007-09-25:13.5 "
+        "2008-03-26:13.5 2008-09-25:14.0 2009-03-26:14.0 2009-09-25:14.0 2010-03-29:14.5 2010-09-28:14.5 2011-03-29:14.5 2011-09-28:14.5 "
+        "2012-03-28:15.5 2012-09-26:15.5 2012-12-26:15.5 2013-06-26:16.0 2013-12-26:16.0 2014-06-26:17.0 2014-12-26:18.0 2015-06-26:19.0 "
+        "2015-12-28:21.0 2016-06-28:23.0 2016-12-28:24.0 2017-06-28:27.0 2017-12-27:28.0 2018-06-27:30.0 2018-12-26:30.0 2019-06-26:32.5 "
+        "2019-12-27:32.5 2020-06-29:35.0 2020-12-30:35.0 2021-06-29:36.0 2021-12-29:36.0 2022-06-29:37.0 2022-12-29:37.0 2023-06-29:37.5 "
+        "2023-12-28:37.5 2024-06-27:38.0 2024-12-27:38.0 2025-06-27:38.5 2025-12-29:38.5 2026-06-29:39.0")
+KAO = [(a.split(":")[0], float(a.split(":")[1])) for a in _KAO.split()]
+KAO_CHANGE = {"old_fy_month": 3, "last_old_fy_end": "2012-03-31", "first_new_fy_end": "2012-12-31"}
+
+
+def test_periods_group_by_fiscal_year_and_skip_unfinished():
+    # 3月決算: 中間(9月)と期末(3月)で1期。2024年3月期 = 2023-09 と 2024-03
+    d = [("2023-09-26", 10.0), ("2024-03-27", 10.0), ("2024-09-26", 11.0), ("2025-03-27", 11.0), ("2025-09-25", 12.0)]
+    total, count = dv.periods(d, date(2026, 1, 10), 3)
+    assert total == {2024: 20.0, 2025: 22.0} and count == {2024: 2, 2025: 2}    # 2026年3月期(2025-09〜)は、終わっていない
+
+
+def test_periods_with_fiscal_year_change():
+    total, count = dv.periods(KAO, TODAY, 12, KAO_CHANGE)
+    assert total[2011] == 30.0 and count[2011] == 2        # 2012年3月期 = 2011年度(2011-09-28 と 2012-03-28)
+    assert total[2012] == 31.0 and count[2012] == 2        # 2012年4〜12月の9か月の期(2012-09-26 と 2012-12-26)
+    assert total[2013] == 32.0 and 2026 not in total       # 変更後は暦年。2026年は終わっていない
+
+
+def test_find_skips_special_dividend_and_extra_payments():
+    annual = {2020: 20, 2021: 21, 2022: 40, 2023: 22, 2024: 23}
+    assert dv.find_skips(annual, {y: 2 for y in annual}) == {2022: dv.KIND_SPECIAL}         # 回数は同じで、金額だけ大きい
+    assert dv.find_skips(annual, {2020: 2, 2021: 2, 2022: 3, 2023: 2, 2024: 2}) == {2022: dv.KIND_COUNT}   # 回数が多い
+    assert dv.find_skips({2020: 20, 2021: 21, 2022: 40, 2023: 41}, {y: 2 for y in range(2020, 2024)}) == {}   # 戻らない(本当の増配)
+    assert dv.find_skips({2020: 20, 2021: 40, 2023: 22}, {2020: 2, 2021: 2, 2023: 2}) == {}   # 年が飛んでいる所は判断しない
+
+
+def test_streaks_skip_bridges_the_skipped_year():
+    annual = {2020: 20, 2021: 21, 2022: 40, 2023: 22, 2024: 23}
+    assert dv.streaks(annual) == (1, 1)                                    # 飛ばさないと、2023が「減配」に見えて途切れる
+    assert dv.streaks(annual, {2022}) == (3, 3)                            # 2022を飛ばして、2020→2021→2023→2024と、直接くらべる
+
+
+def test_skips_that_do_not_change_the_streak_are_not_reported():
+    d = [(f"{y}-06-25", a) for y, a in ((2010, 10.0), (2011, 20.0), (2012, 10.0), (2013, 9.0), (2014, 9.5), (2015, 10.0), (2016, 11.0))]
+    r = dv.analyze(d, date(2026, 12, 17), 12)
+    assert r["check"]["skipped"] == []              # 2011年の山は、2013年の減配より前。連続増配の年数には関係しない
+    assert (r["inc"], r["nocut"]) == (3, 3)
+
+
+def test_drop_partial_oldest():
+    annual, counts = {2015: 5, 2016: 12, 2017: 13, 2018: 14}, {2015: 1, 2016: 2, 2017: 2, 2018: 2}
+    assert dv.drop_partial_oldest(annual, counts, False) == ({2016: 12, 2017: 13, 2018: 14}, 2015)   # 回数が少ない=途中まで
+    full = {2015: 2, 2016: 2, 2017: 2, 2018: 2}
+    assert dv.drop_partial_oldest(annual, full, False) == (annual, None)                              # 回数が同じなら残す
+    assert dv.drop_partial_oldest(annual, full, True)[1] == 2015                                       # 切られた履歴は、回数に関係なく除く
+
+
+def test_kao_without_override_is_bridged_but_not_exact():
+    r = dv.analyze(KAO, TODAY, 12)
+    assert [s["year"] for s in r["check"]["skipped"]] == [2012]            # 2012年(3回払い)を見つけて、飛ばす
+    assert r["check"]["skipped"][0]["kind"] == dv.KIND_COUNT
+    assert (r["inc"], r["nocut"]) == (13, 24)                              # 飛ばさなければ (12, 12)。暦年の合計の2010・2011が同額で、連続増配は13止まり
+
+
+def test_kao_with_fiscal_year_change_override():
+    r = dv.analyze(KAO, TODAY, 12, False, {"fy_change": KAO_CHANGE, "note": "決算期を変更"})
+    assert r["check"]["skipped"] == [] and r["check"]["note"] == "決算期を変更"
+    assert (r["inc"], r["nocut"]) == (25, 25)                              # 取得できる履歴(2000年〜)の範囲で、毎期、増配
+    assert r["check"]["dropped"] == 1999                                   # 最初の期(1999年度)は、2000-03-28の期末配当だけ=途中まで
+    assert r["check"]["from"] == 2000 and r["check"]["to"] == 2025 and r["check"]["periods"] == 26
+
+
+def test_overrides_file_is_valid():
+    data = dv.load_overrides()
+    assert "4452" in data
+    for code, o in data.items():
+        assert code.isdigit() or code[:-1].isdigit(), code
+        ch = o.get("fy_change")
+        if ch:
+            assert 1 <= int(ch["old_fy_month"]) <= 12
+            assert date.fromisoformat(ch["last_old_fy_end"]) < date.fromisoformat(ch["first_new_fy_end"])
+    json.dumps(data, ensure_ascii=False)
+
+
+def test_load_overrides_missing_file_is_empty(tmp_path):
+    assert dv.load_overrides(tmp_path / "none.json") == {}
