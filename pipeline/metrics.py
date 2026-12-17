@@ -237,6 +237,32 @@ def volatility(prices, days=250):
     return round(sd * math.sqrt(245) * 100, 1)  # 東証の年間営業日 ≒ 245
 
 
+FCF_COVER_YEARS = 4   # 配当を、複数年のフリーCFで賄えているかを見る期間(取れる決算の上限は4〜5期)
+FCF_COVER_MIN_YEARS = 3
+
+
+def fcf_coverage_multi(cashflow, years=FCF_COVER_YEARS):
+    """直近の決算数期の、フリーCFの合計 ÷ 配当に払った金額の合計。単年の波(設備投資の多い年など)に引きずられない。
+
+    フリーCFは、Yahooの値を優先し、なければ 営業CF + 設備投資(負の値)。配当は、キャッシュフロー計算書の「支払った配当」。
+    両方がそろった決算期が3期未満なら None(単年の値に頼る)。
+    返すのは {ratio, years, negative_years(フリーCFがマイナスだった期の数), from, to}。"""
+    rows = []
+    for r in sorted(cashflow or [], key=lambda r: r.get("period_end") or ""):
+        fcf = r.get("fcf")
+        if fcf is None and r.get("op_cf") is not None and r.get("capex") is not None:
+            fcf = r["op_cf"] + r["capex"]
+        div = r.get("div_paid")
+        if fcf is not None and div and div > 0:
+            rows.append((r["period_end"], fcf, div))
+    rows = rows[-years:]
+    if len(rows) < FCF_COVER_MIN_YEARS:
+        return None
+    tot_div = sum(d for _, _, d in rows)
+    return {"ratio": round(sum(f for _, f, _ in rows) / tot_div, 2), "years": len(rows),
+            "negative_years": sum(1 for _, f, _ in rows if f < 0), "from": rows[0][0], "to": rows[-1][0]}
+
+
 def fcf_coverage(fcf, ttm_dividend, shares):
     """フリーCF ÷ 配当総額。配当総額 = 1株配当 × 発行済株式数。算出できなければ None。"""
     if fcf is None or not shares or not ttm_dividend:
@@ -481,6 +507,7 @@ def build(raw, today=None, quality=None):
     m["drawdown_3y"] = drawdown_from_high(prices)
     m["rsi14"] = rsi(prices)
     m["fcf_coverage"] = fcf_coverage(m["fcf"], ttm, raw["fundamentals"].get("shares"))
+    m["fcf_cover_multi"] = fcf_coverage_multi(raw.get("cashflow"))
     ma = sma(prices, 200)
     if ma and px:
         m["ma200_dev"] = round((px / ma - 1) * 100, 2)

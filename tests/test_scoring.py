@@ -323,3 +323,13 @@ def test_reliability_low_rate_is_not_buy():
     keep = ("yield", "yield_pct_3y", "yield_pct_5y", "yield_percentile", "yield_avg", "yield_years", "nocut_years", "payout", "per", "market_cap", "ttm_dividend", "annual_years")
     sig = buy_signal({k: v for k, v in {**GOOD, "ttm_dividend": 50}.items() if k in keep})
     assert sig["reliability"]["rate"] < MIN_RELIABILITY and not sig["reliability"]["passed"] and sig["score"] < THRESHOLD_BUY
+
+
+def test_fcf_coverage_prefers_multi_year_and_one_negative_year_is_not_a_cliff():
+    from pipeline.scoring import _fcf_coverage
+    multi = {"ratio": 1.75, "years": 4, "negative_years": 1, "from": "2022-03-31", "to": "2025-03-31"}
+    r = _fcf_coverage({"fcf_coverage": -0.5, "fcf_cover_multi": multi})        # 直近1年はマイナスでも、4期の合計で賄えている
+    assert r.pts == 6 and r.ok and "直近4期の合計" in r.text and "マイナスの年が1期" in r.text
+    single = _fcf_coverage({"fcf_coverage": -0.5})
+    assert single.pts == 0 and "直近1年" in single.text                          # 複数年が取れなければ、これまでどおり
+    assert _fcf_coverage({"fcf_cover_multi": {**multi, "ratio": 0.6}}).pts == 0   # 合計でも賄えていなければ、減点

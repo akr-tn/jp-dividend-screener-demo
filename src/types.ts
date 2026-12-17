@@ -8,6 +8,8 @@ export interface Metrics {
   financial_end?: string | null;
   quarter_end?: string | null;
   dividend_last?: string | null;
+  /** フリーCFの配当カバー(直近3〜4期の合計)。3期そろわないときは null / なし */
+  fcf_cover_multi?: { ratio: number; years: number; negative_years: number; from: string; to: string } | null;
   /** 金融業(PER・自己資本比率などの見方が違う)か */
   is_financial?: boolean;
   yield: number | null;
