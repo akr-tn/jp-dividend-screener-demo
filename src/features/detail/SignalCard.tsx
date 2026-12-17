@@ -1,10 +1,10 @@
 import { DISCLAIMER } from "../../lib/wording";
-import type { Reason, Signal } from "../../types";
+import type { Metrics, Reason, Signal } from "../../types";
 import { yen } from "../../lib/format";
 
 /** 総合スコアの内訳: 3つの点数 → 警告 → 観点別バー → 各ルールの根拠。
  *  根拠(reasons)は、詳細のファイルにあり、読み込み中は undefined(バーだけ先に出して、根拠は、読み込めてから出す) */
-export default function SignalCard({ signal: g, reasons }: { signal: Signal; reasons?: Reason[] }) {
+export default function SignalCard({ signal: g, reasons, metrics }: { signal: Signal; reasons?: Reason[]; metrics?: Metrics }) {
   const rsAll = reasons ?? g.reasons;   // 古いデータ(一覧の中に入っている)も、そのまま読める
   const capped = g.score < g.raw_score;
   const small = g.size_limit?.limited === true;
@@ -46,6 +46,7 @@ export default function SignalCard({ signal: g, reasons }: { signal: Signal; rea
           ))}
         </div>
       )}
+      {g.reliability && <ReliabilityBlock r={g.reliability} m={metrics} />}
       {g.balance_gate && !g.balance_gate.passed && (
         <ul className="warnings gate">
           <li>
@@ -100,6 +101,40 @@ export default function SignalCard({ signal: g, reasons }: { signal: Signal; rea
       {!rsAll && <div className="sub" role="status">各指標の値と点数を、読み込み中…</div>}
       <div className="sub" style={{ marginTop: 6 }}>スコア70以上=候補(うち優良は厳選) / 65以上=注目 / 50以上=様子見 / 未満=見送り(目安)。総合スコアは、割安度40(利回り15・株価の割安度16・タイミング9)・安定性30(配当の安定性18・財務8・株価の安定性・流動性4)・成長性30(成長〈配当・利益〉12・収益性18)の配点の合計です。収益性は、ROE・営業利益率・EPSの成長・売上成長を見ます。割安度は、利回りの水準と、その銘柄自身の過去(利回り・PER・PBR・株価位置)との比較を軸にしています。「候補」には、過去比較の指標のうち2つ以上が割安を示すこと、安定性が50点以上・成長性が40点以上であること(使える指標が少ない場合は判定しません)、時価総額が500億円以上であること(取れない場合は除きません)が必要です。自己資本比率は、金融業では対象外です。PER・PBRの過去は、取得できる直近4〜5期の概算です。金融業などは一部の指標が取得できず、その分は採点から外れます。</div>
       <div className="sub" style={{ marginTop: 6 }}>{DISCLAIMER}</div>
+    </div>
+  );
+}
+
+/** データ信頼度: 取得率・基準日・取れなかった指標と、その会社には当てはまらない(対象外の)指標を、分けて見せる。
+ *  重要な指標が足りないと、「候補」とは判定しない(足りないことを、良い・悪いに数えない) */
+function ReliabilityBlock({ r, m }: { r: NonNullable<Signal["reliability"]>; m?: Metrics }) {
+  const dates: [string, string | null | undefined][] = [
+    ["株価", m?.price_date], ["決算(年次)", m?.financial_end], ["四半期", m?.quarter_end], ["最後の権利落ち", m?.dividend_last],
+  ];
+  return (
+    <div className={`rel rel-${r.level === "高" ? "hi" : r.level === "中" ? "mid" : "lo"}`}>
+      <div className="rel-h">
+        <b>データ信頼度: {r.level}</b>
+        <span className="sub">判定に使える指標の取得率 {Math.round(r.rate * 100)}%</span>
+      </div>
+      <div className="sub rel-dates">
+        基準日: {dates.map(([k, v]) => `${k} ${v ?? "不明"}`).join(" / ")}
+      </div>
+      {!r.passed && (
+        <ul className="warnings gate">
+          <li>
+            {r.key_missing.length > 0
+              ? `重要な指標(${r.key_missing.join("・")})が取得できていないため、「候補」とは判定しません`
+              : "取得できた指標が少ないため、「候補」とは判定しません"}
+          </li>
+        </ul>
+      )}
+      {r.missing.length > 0 && <div className="sub">取得できなかった指標: {r.missing.join("・")}</div>}
+      {r.na.length > 0 && (
+        <div className="sub">
+          対象外(この会社には当てはまらない指標。減点も、取得率の計算にも入れません): {r.na.map((x) => `${x.name}(${x.reason})`).join("、")}
+        </div>
+      )}
     </div>
   );
 }

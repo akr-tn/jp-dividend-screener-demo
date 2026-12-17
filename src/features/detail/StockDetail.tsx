@@ -128,7 +128,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
       </div>
 
       <div className="two">
-        <SignalCard signal={g} reasons={d?.reasons} />
+        <SignalCard signal={g} reasons={d?.reasons} metrics={m} />
         <Card title="配当方針">
           <p style={{ margin: 0 }}>{s.policy || "未登録"}</p>
           <div className="sub" style={{ marginTop: 6 }}>tickers.json で手動管理。最新はIR資料で確認してください。</div>

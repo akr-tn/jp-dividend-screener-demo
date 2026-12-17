@@ -1,4 +1,4 @@
-from pipeline.scoring import _pbr, _yield_level, BUY_MIN_MARKET_CAP, WARNING_CAP, buy_signal, label_for, size_limit, valuation_gate, warnings_for
+from pipeline.scoring import _pbr, _yield_level, BUY_MIN_MARKET_CAP, LABEL_BUY, MIN_RELIABILITY, THRESHOLD_BUY, WARNING_CAP, buy_signal, label_for, size_limit, valuation_gate, warnings_for
 
 GOOD = {
     "yield_percentile": 90, "yield_avg": 3.0, "yield_years": 10.0, "per": 10, "pbr": 0.9, "nocut_years": 12, "payout": 40,
@@ -258,7 +258,7 @@ def test_each_category_lists_its_indicators_and_missing_ones():
     sig = buy_signal(GOOD)
     assert all("pts" in r and "max" in r for r in sig["reasons"])
     assert all(c["missing"] == [] for c in sig["categories"])      # すべて取れていれば、外れた指標はない
-    part = buy_signal({k: v for k, v in GOOD.items() if k not in ("fcf_coverage", "eps_cagr")})
+    part = buy_signal({k: v for k, v in {**GOOD, "ttm_dividend": 50}.items() if k not in ("fcf_coverage", "eps_cagr")})   # 配当ありで、FCFカバーが取れない=取得できず
     miss = {c["key"]: c["missing"] for c in part["categories"]}
     assert miss["stability"] == ["フリーCFの配当カバー"] and miss["quality"] == ["EPSの成長"]
 
@@ -284,3 +284,42 @@ def test_pbr_is_cheap_at_one_or_below():
     assert one.ok and one.pts == one.max_pts and "1倍以下" in one.text
     assert not over.ok and 0 < over.pts < over.max_pts           # 1.5倍以下は、一部だけ評価(割安とは言わない)
     assert _pbr({"pbr": 1.6}).pts == 0 and _pbr({"pbr": 0}) is None
+
+
+# --- データ信頼度 ---
+def test_not_applicable_is_distinguished_from_missing():
+    from pipeline.scoring import not_applicable
+    assert "金融業" in not_applicable("_equity_ratio", {"is_financial": True})
+    assert "無配" in not_applicable("_fcf_coverage", {"ttm_dividend": 0})
+    assert "赤字" in not_applicable("_per", {"latest_loss": True})
+    assert not_applicable("_fcf_coverage", {"ttm_dividend": 50}) is None       # 配当があるのにFCFが取れない=取得できず(欠損)
+    assert not_applicable("_roe", {"is_financial": True}) is None
+
+
+def test_reliability_full_data_is_high():
+    r = buy_signal({**GOOD, "ttm_dividend": 50})["reliability"]
+    assert r["level"] == "高" and r["rate"] == 1.0 and r["passed"] and r["missing"] == [] and r["na"] == []
+
+
+def test_reliability_excludes_not_applicable_from_the_rate():
+    m = {k: v for k, v in {**GOOD, "ttm_dividend": 0, "is_financial": True}.items() if k not in ("fcf_coverage", "equity_ratio", "debt_to_equity", "current_ratio")}
+    r = buy_signal(m)["reliability"]
+    assert {x["name"] for x in r["na"]} == {"フリーCFの配当カバー", "自己資本比率", "有利子負債/自己資本", "流動比率"}
+    assert r["missing"] == [] and r["rate"] == 1.0 and r["passed"]       # 対象外は、欠損に数えない。財務のグループも、対象外なので、不足にならない
+
+
+def test_reliability_low_when_key_group_is_missing_and_caps_the_score():
+    full = buy_signal({**GOOD, "ttm_dividend": 50})
+    m = {k: v for k, v in {**GOOD, "ttm_dividend": 50}.items()
+         if k not in ("per", "pbr", "per_vs_self", "pbr_vs_self", "price_pos", "drawdown_3y")}                 # 株価の割安度の指標が、1つも取れない
+    sig = buy_signal(m)
+    r = sig["reliability"]
+    assert r["level"] == "低" and r["key_missing"] == ["株価の割安度"] and not r["passed"]
+    assert sig["score"] < THRESHOLD_BUY and sig["label"] != LABEL_BUY          # 欠損を除いた点が高くても、買い時にしない
+    assert full["reliability"]["passed"]
+
+
+def test_reliability_low_rate_is_not_buy():
+    keep = ("yield", "yield_pct_3y", "yield_pct_5y", "yield_percentile", "yield_avg", "yield_years", "nocut_years", "payout", "per", "market_cap", "ttm_dividend", "annual_years")
+    sig = buy_signal({k: v for k, v in {**GOOD, "ttm_dividend": 50}.items() if k in keep})
+    assert sig["reliability"]["rate"] < MIN_RELIABILITY and not sig["reliability"]["passed"] and sig["score"] < THRESHOLD_BUY

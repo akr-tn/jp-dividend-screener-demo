@@ -498,6 +498,11 @@ def build(raw, today=None, quality=None):
     m["quarter_yoy"] = quarter_yoy(raw.get("quarterly"), m["price_date"])
     m["earnings_stable"], m["latest_loss"] = earnings_flags(raw.get("financials", []))
     m["equity_ratio"] = equity_ratio(raw.get("balance"), raw.get("sector"))
+    m["is_financial"] = raw.get("sector") in FINANCIAL_SECTORS    # 金融業は、財務の指標(自己資本比率など)が、対象外
+    # データの基準日: 財務(最新の決算期末)・四半期(最新の四半期末)・配当(最後の権利落ち日)。株価の基準日は price_date
+    m["financial_end"] = max((f["period_end"] for f in raw.get("financials") or [] if f.get("period_end")), default=None)
+    m["quarter_end"] = max((q["period_end"] for q in raw.get("quarterly") or [] if q.get("period_end")), default=None)
+    m["dividend_last"] = max((d[0] for d in divs), default=None)
     m["eps_cagr"], m["eps_years"] = eps_growth(fin_eps)
     m["price_chg_1y"] = price_change_1y(prices, today)
     m["div_chg_fy"] = dividend_change_fy(annual)
