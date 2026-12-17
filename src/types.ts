@@ -4,6 +4,12 @@ export interface Metrics {
   price: number | null;
   /** 株価の時点(最終取引日 YYYY-MM-DD) */
   price_date: string | null;
+  /** 基準日: 最新の決算(年次)の期末・四半期の期末・直近の権利落ち日(YYYY-MM-DD)。取れない・古いデータは null / なし */
+  financial_end?: string | null;
+  quarter_end?: string | null;
+  dividend_last?: string | null;
+  /** 金融業(PER・自己資本比率などの見方が違う)か */
+  is_financial?: boolean;
   yield: number | null;
   ttm_dividend: number;
   /** 予想の年間配当(1株・円。Yahooの会社予想)と、それ÷株価の予想利回り(%)。取れない銘柄・古いデータは null / なし。一覧で、実績と切り替えて使う */
@@ -114,6 +120,20 @@ export interface SignalGroup {
 }
 /** 安定性・成長性が、「買い時」にするための下限に届いているか(使える指標が少ない項目は、判定しない) */
 export interface BalanceGate { passed: boolean; failed: string[]; need: { stability: number; growth: number } }
+/** データ信頼度: 判定に使える指標が、どれだけ取れているか。重要な指標が足りないと「買い時」にならない */
+export interface Reliability {
+  /** 取得率(0〜1)。対象外の指標は、分母に入れない */
+  rate: number;
+  level: "高" | "中" | "低";
+  /** 重要な指標のまとまり(利回り・配当の持続性・財務・割安度)で、1つも取れていないもの */
+  key_missing: string[];
+  /** 取得できなかった指標 */
+  missing: string[];
+  /** 対象外の指標(金融業・無配・赤字など、その会社には当てはまらないもの)と、その理由 */
+  na: { name: string; reason: string }[];
+  /** 買い時にしてよい取得率・重要指標を満たしているか */
+  passed: boolean;
+}
 export interface Signal {
   /** 警告があるか、割安の根拠が足りなければ上限(69)が掛かった後の値 */
   score: number;
@@ -132,6 +152,8 @@ export interface Signal {
   gate: Gate;
   /** 時価総額が下限未満なら limited=true。「買い時」にならない(古いデータには、ない) */
   size_limit?: { limited: boolean; market_cap: number | null; min: number };
+  /** データ信頼度(古いデータには、ない) */
+  reliability?: Reliability;
 }
 export interface Gate {
   passed: boolean;

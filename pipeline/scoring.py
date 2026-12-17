@@ -34,6 +34,10 @@
   割安でも、配当や財務が不安定、または成長しない銘柄を、除くため。使える指標が少ない(配点の40%未満)ときは、判定しない。
 - 時価総額が BUY_MIN_MARKET_CAP(500億円)未満の銘柄も、「買い時」にしない(size_limit)。小型の低流動株が、
   高利回りだけで買い時に偏るのを避けるため。時価総額が取れない銘柄は、この条件の対象外(除かない)。
+- データ信頼度(reliability): 採点に使えた指標の配点 ÷ 当てはまる指標の配点 = 取得率。「取得できなかった」指標と、
+  「構造的に当てはまらない(対象外)」指標(金融業の自己資本比率・赤字のPER・無配のFCFカバーなど)は、区別する。
+  取得率が MIN_RELIABILITY 未満、または、重要な指標のグループ(KEY_GROUPS)で1つも使えないときは、「買い時」にしない(data_gate)。
+  欠損を除いて高スコアになった銘柄が、買い時に入らないようにするため。
 """
 from typing import Callable, NamedTuple, Optional
 
@@ -395,6 +399,44 @@ def warnings_for(m: dict) -> list[str]:
 
 GATE_MIN_FAVORABLE = 2
 
+# 買い時の判定に必要な、重要な指標のグループ。どのグループも、当てはまる指標のうち1つ以上が使えていること
+KEY_GROUPS = {
+    "利回り": ("_yield_level", "_yield_position"),
+    "配当の持続性": ("_payout", "_fcf_coverage", "_earnings_stable"),
+    "財務": ("_equity_ratio", "_debt_to_equity", "_current_ratio"),
+    "株価の割安度": ("_per", "_pbr", "_per_vs_self", "_pbr_vs_self", "_price_position"),
+}
+MIN_RELIABILITY = 0.6      # 取得率(使えた指標の配点 ÷ 当てはまる指標の配点)の下限。これ未満は「買い時」にしない(経験則。検証できていない)
+RELIABILITY_HIGH = 0.85    # 取得率が、これ以上で、重要な指標が揃っていれば、信頼度「高」
+
+
+def not_applicable(name: str, m: dict) -> Optional[str]:
+    """取得できなかった指標のうち、構造的に当てはまらないもの(対象外)の理由。取得失敗(欠損)なら None"""
+    if m.get("is_financial") and name in ("_equity_ratio", "_debt_to_equity", "_current_ratio", "_fcf_coverage"):
+        return "金融業(銀行・保険・証券など)は、財務の見方が違う"
+    if name == "_fcf_coverage" and not m.get("ttm_dividend"):
+        return "無配(直近12か月の配当がない)"
+    if m.get("latest_loss") and name in ("_per", "_per_vs_self", "_payout"):
+        return "赤字(利益がマイナス)のため、意味がない"
+    return None
+
+
+def reliability(done: set, m: dict) -> dict:
+    """データ信頼度。取得率・取得できなかった指標・対象外の指標(理由つき)・重要な指標が揃っているか。"""
+    na = {n: r for n in RULE_INFO if n not in done and (r := not_applicable(n, m))}
+    missing = [n for n in RULE_INFO if n not in done and n not in na]
+    applicable = sum(WEIGHTS[n] for n in RULE_INFO if n not in na)
+    rate = round(sum(WEIGHTS[n] for n in done) / applicable, 2) if applicable else 0.0
+    key_missing = [g for g, names in KEY_GROUPS.items()
+                   if any(n not in na for n in names) and not any(n in done for n in names)]
+    level = "低" if rate < MIN_RELIABILITY or key_missing else "高" if rate >= RELIABILITY_HIGH else "中"
+    return {
+        "rate": rate, "level": level, "key_missing": key_missing,
+        "missing": [RULE_INFO[n][1] for n in missing],
+        "na": [{"name": RULE_INFO[n][1], "reason": r} for n, r in na.items()],
+        "passed": rate >= MIN_RELIABILITY and not key_missing,
+    }
+
 
 def valuation_gate(m: dict) -> dict:
     """過去比較の物差し(利回り・PER・PBR・株価位置)のうち、割安を示すものが2つ以上あるか。
@@ -459,13 +501,14 @@ def buy_signal(m: dict) -> dict:
     size = size_limit(m)
     groups = group_scores(rules)
     bal = balance_gate(groups)
-    score = min(raw, WARNING_CAP) if (warnings or not gate["passed"] or size["limited"] or not bal["passed"]) else raw
-    categories = []
     done = {name for name, r in evaluated if r}
+    rel = reliability(done, m)
+    score = min(raw, WARNING_CAP) if (warnings or not gate["passed"] or size["limited"] or not bal["passed"] or not rel["passed"]) else raw
+    categories = []
     missing: dict = {}
     for name, (cat, label) in RULE_INFO.items():
-        if name not in done:
-            missing.setdefault(cat, []).append(label)   # 取得できず、採点から外れた指標
+        if name not in done and label in rel["missing"]:
+            missing.setdefault(cat, []).append(label)   # 取得できず、採点から外れた指標(対象外は含めない)
     for key, label in CATEGORY_LABELS.items():
         rs = [r for r in rules if r.category == key]
         if rs:
@@ -477,4 +520,5 @@ def buy_signal(m: dict) -> dict:
         "score": score, "label": label_for(score), "raw_score": raw,
         "reasons": [{"ok": r.ok, "text": r.text, "category": r.category, "pts": round(r.pts, 1), "max": r.max_pts} for r in rules],
         "categories": categories, "groups": groups, "warnings": warnings, "gate": gate, "size_limit": size, "balance_gate": bal,
+        "reliability": rel,
     }
