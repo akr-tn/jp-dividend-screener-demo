@@ -202,18 +202,22 @@ const COLUMNS: Record<SortKey, Column> = {
 export type Layout = "simple" | "full";
 
 /** かんたん表示で、広い画面(1200px以上)のときだけ出す列。狭い画面では隠す(横にスクロールさせないため) */
-export const WIDE_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["size", "style", "inc", "nocut", "pass"]);
+export const WIDE_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["size", "style", "inc", "nocut"]);
+
+/** かんたん表示で、幅600px以上のときだけ出す列(チェック・最終スコア)。スマホ(縦)では、銘柄名が読めなくなり、横にスクロールするため、隠す */
+export const MID_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["pass", "final"]);
 
 /**
  * 表示ごとの列の並び(絞り込みの有無に関わらず同じ)。お気に入り(★)は、一番左に、単独の列。株価・利回りの列には、買い時の株価・利回りも、下の行に出す
  * (現在値と買い時の水準を、同じ場所で見比べるため)。買い時の列は、判定とスコア、下に「あと▲○%」。
- * simple: 銘柄・株価・利回り・買い時。スマホでも横にスクロールせず、買い時かどうかが一目で分かる。
+ * simple: 銘柄・株価・利回り・判定・チェック・最終スコア(判定 → チェック → 最終スコアの並びは、くわしくと同じ)。スマホ(縦)でも横にスクロールせず、判定が一目で分かる。
+ *         幅600px以上で、チェック・最終スコアも出す(MID_ONLY)
  *         広い画面(1200px以上)では、規模・景気区分・連続増配・非減配・チェックの列も出す(WIDE_ONLY)
  * full: すべての列(横に長いので、コードと銘柄は左に固定する)
  *       点数の並びは、割安度・安定性・成長性 → 判定(その3つから出す) → チェック → 最終スコア(判定点とチェックを合わせる)。計算の流れの順に、左から右へ
  */
 export const VIEW_COLUMNS: Record<Layout, SortKey[]> = {
-  simple: ["fav", "code", "stock", "size", "style", "price", "yield", "inc", "nocut", "pass", "buy"],
+  simple: ["fav", "code", "stock", "size", "style", "price", "yield", "inc", "nocut", "buy", "pass", "final"],
   full: ["fav", "code", "stock", "sector", "market", "size", "style", "price", "yield", "reach", "avg", "yieldDev", "inc", "nocut", "payout", "per", "pbr", "valueScore", "stability", "growth", "buy", "pass", "final", "lastBuy"],     // 配当性向・PER・PBRは、くわしくだけ(かんたんは、詳細画面で見る
 };
 

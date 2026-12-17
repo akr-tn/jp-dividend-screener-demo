@@ -108,7 +108,7 @@ export default function StockList({ stocks, changes, changesLoaded, live, criter
         </div>}
         {!watching && !etfView && !reitView && !guideView && !pfView && !noticeView && <div className="layout-toggle" role="group" aria-label="表示の切り替え">
           <button className={layout === "simple" ? "on" : ""} aria-pressed={layout === "simple"} onClick={() => switchLayout("simple")}
-            title="コード・銘柄・株価・利回り・総合判定を、ひと目で(スマホでも、横にスクロールしません)">かんたん</button>
+            title="コード・銘柄・株価・利回り・判定・チェック・最終スコアを、ひと目で(スマホでも、横にスクロールしません。スマホ縦では、判定まで)">かんたん</button>
           <button className={layout === "full" ? "on" : ""} aria-pressed={layout === "full"} onClick={() => switchLayout("full")}
             title="すべての指標を並べて見る(横にスクロールしても、銘柄は左に固定)">くわしく</button>
         </div>}
