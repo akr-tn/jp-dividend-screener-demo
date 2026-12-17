@@ -183,7 +183,7 @@ table.simple{white-space:normal}
 table.simple th,table.full th{word-break:keep-all;overflow-wrap:anywhere}   /* 見出しは、決めた位置(label の「|」=wbr)で折り返す。「利回り偏差/値」のように、単語の途中で切れないように(それでも入らない見出しだけ、文字の途中で折り返す) */
 .wide-only,.mid-only{display:none}
 col.wide-only,col.mid-only{display:none}
-@media(min-width:600px){.mid-only{display:table-cell}col.mid-only{display:table-column}}   /* チェック・最終スコア(かんたん)。スマホ(縦)では隠す */
+@media(min-width:600px){.mid-only{display:table-cell}col.mid-only{display:table-column}}   /* チェック・総合点(参考)(かんたん)。スマホ(縦)では隠す */
 .empty{margin:0;padding:24px 12px;text-align:center;color:var(--mut)}
 @media(min-width:1200px){
   .wide-only{display:table-cell}

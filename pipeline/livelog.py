@@ -104,7 +104,7 @@ def latest_price_date(stocks: list[dict]) -> Optional[str]:
 def build_record(day: str, stocks: list[dict], details: dict[str, dict], rule_ids: list[str], category_keys: list[str]) -> dict:
     """その日の記録。rows は {コード: [...]}。各項目の並びは、先頭の見出し(h・g・c・r・m)に書いてある。
     row = [区分, 総合点, 元の点, 優良, 信頼度(0〜1), 3つの点(g), 8観点の点(c), 警告(文), ルールごとの点(r), ルールごとのOK/NG(1/0/-), チェックの○×(10文字), チェックの数, 指標(m), 区分け(ctx), 判定の材料(x)]
-    チェックの達成率や、最終スコア(判定点×70% + チェック×30%)は、記録せず、あとから計算する(割合を変えて、計算し直せるように)。"""
+    チェックの達成率や、総合点(参考)(判定点×70% + チェック×30%)は、記録せず、あとから計算する(割合を変えて、計算し直せるように)。"""
     rows = {}
     for s in stocks:
         m = s.get("metrics") or {}

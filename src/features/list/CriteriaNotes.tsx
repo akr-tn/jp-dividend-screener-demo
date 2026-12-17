@@ -1,7 +1,7 @@
 import type { QualityCriteria, Stock } from "../../types";
 import { BUY_NOTE, FINAL_NOTE, checkLabels } from "../../lib/criteriaNotes";
 
-/** 一覧の上の、基準の説明(閉じた状態)。「優良銘柄の基準」「買時判定の基準」「最終スコア」「定番条件チェック」。 */
+/** 一覧の上の、基準の説明(閉じた状態)。「優良銘柄の基準」「買時判定の基準」「総合点(参考)」「定番条件チェック」。 */
 export default function CriteriaNotes({ criteria, stocks }: { criteria: QualityCriteria; stocks: Stock[] }) {
   const labels = checkLabels(stocks);
   return (
@@ -34,9 +34,9 @@ export default function CriteriaNotes({ criteria, stocks }: { criteria: QualityC
         </div>
       </details>
       <details className="q-note">
-        <summary>最終スコア</summary>
+        <summary>総合点(参考)</summary>
         <p className="sub tab-note">
-          最終スコア = 判定点 × {FINAL_NOTE.weightScore}% + 定番条件チェックの達成率 × {FINAL_NOTE.weightCheck}%(0〜100)。達成率は、判定できた項目のうち、○の割合です(判定できる項目がなければ「-」)。
+          総合点(参考) = 判定点 × {FINAL_NOTE.weightScore}% + 定番条件チェックの達成率 × {FINAL_NOTE.weightCheck}%(0〜100)。達成率は、判定できた項目のうち、○の割合です(判定できる項目がなければ「-」)。
           <b>表示用で、買時判定(候補・注目など)には使いません</b>。{FINAL_NOTE.weightScore}:{FINAL_NOTE.weightCheck}は、根拠のある数字ではなく、仮の初期値です。毎日の記録(ライブ検証)と、その後の値動き・増配を比べて、見直します。
         </p>
       </details>

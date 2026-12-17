@@ -68,7 +68,7 @@ export default function FilterBar({ filters: f, onChange, qualityCount, heldCoun
         onChange={(e) => set("minCap", Number(e.target.value) || 0)} />億円</label>
       <label className="tip" data-tip="チェックリスト(10項目)で、○(満たす)の数。判定できない項目は、数えません。">チェック合格 <input type="number" step="1" min="0" max="10" value={f.minPass}
         onChange={(e) => set("minPass", Math.min(10, Math.max(0, Math.round(Number(e.target.value) || 0))))} />/10以上</label>
-      <label className="tip" data-tip="最終スコア(判定点×70% + チェックの達成率×30%)が、この点以上の銘柄だけ。チェックが判定できない銘柄は出ません。表示用の仮の点で、判定には使っていません。">最終スコア <input type="number" step="5" min="0" max="100" value={f.minFinal}
+      <label className="tip" data-tip="総合点(参考)= 判定点×70% + チェックの達成率×30% が、この点以上の銘柄だけ。チェックが判定できない銘柄は出ません。表示用の仮の点で、判定には使っていません。">総合点(参考) <input type="number" step="5" min="0" max="100" value={f.minFinal}
         onChange={(e) => set("minFinal", Math.min(100, Math.max(0, Math.round(Number(e.target.value) || 0))))} />点以上</label>
       </>}
     </div>

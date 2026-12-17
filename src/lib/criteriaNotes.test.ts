@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FINAL_NOTE, checkLabels } from "./criteriaNotes";
 
 describe("基準の説明", () => {
-  it("最終スコアの割合は、finalScore.ts の値(70:30)", () => {
+  it("総合点(参考)の割合は、finalScore.ts の値(70:30)", () => {
     expect(FINAL_NOTE.weightScore + FINAL_NOTE.weightCheck).toBe(100);
     expect(FINAL_NOTE.weightScore).toBe(70);
   });

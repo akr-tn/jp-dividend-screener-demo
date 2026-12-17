@@ -10,7 +10,7 @@ import TierBadge, { cappedFrom } from "./TierBadge";
 import { finalScore } from "../../lib/finalScore";
 import { defaultWatchDir, passCount, sortWatch, type WatchSort, type WatchSortKey } from "../../lib/watch";
 
-/** ウォッチ銘柄の分析用チェックリスト(10項目)。判定点とは別の基準で、判定の採点には使わない(最終スコアの表示にだけ、30%で入れる)。 */
+/** ウォッチ銘柄の分析用チェックリスト(10項目)。判定点とは別の基準で、判定の採点には使わない(総合点(参考)の表示にだけ、30%で入れる)。 */
 const GROUPS: { title: string; span: number }[] = [
   { title: "株価・配当(4)", span: 4 },
   { title: "収益性・成長性(3)", span: 3 },
@@ -74,8 +74,8 @@ export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort, fa
             {HEADS.map((h, i) => <th key={i} className="h">{h}</th>)}
             {REF.map((r, i) => <th key={r.key} className={`n ref${i === 0 ? " first" : ""}`} title={r.title}>{r.label}</th>)}
             <th className="n ref" onClick={() => onSort("total")} title="判定(候補・注目など)と、判定点(割安度・安定性・成長性から出した点。チェックは入っていません)。⚠は、スコアに上限がかかる警告があること。押すと、スコアの高い順に並びます(もう一度押すと、逆順)">判定{arrow("total")}</th>
-            <th className="n final" onClick={() => onSort("final")} title="最終スコア = 判定点 × 70% + チェックの達成率 × 30%(0〜100)。表示用で、判定には使いません。70:30は仮の初期値です。押すと、高い順に並びます(もう一度押すと、逆順)">
-              最終スコア{arrow("final")}
+            <th className="n final" onClick={() => onSort("final")} title="総合点(参考) = 判定点 × 70% + チェックの達成率 × 30%(0〜100)。表示用で、判定には使いません。70:30は仮の初期値です。押すと、高い順に並びます(もう一度押すと、逆順)">
+              総合点(参考){arrow("final")}
             </th>
           </tr>
         </thead>

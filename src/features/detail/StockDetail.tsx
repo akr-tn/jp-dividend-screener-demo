@@ -81,7 +81,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
         </div>
         <div>
           <span className="score" title="判定点(割安度・安定性・成長性から出した、0〜100の点)">{g.score}</span> <TierBadge s={s} />{cappedFrom(s) != null && <span className="sub" title="上限を掛ける前の点(素点)"> 元{cappedFrom(s)}</span>}
-          {finalScore(s) != null && <div className="sub" title="最終スコア = 判定点 × 70% + チェックの達成率 × 30%。表示用で、判定には使いません。70:30は仮の初期値です">最終スコア {finalScore(s)}(判定点70%+チェック30%)</div>}
+          {finalScore(s) != null && <div className="sub" title="総合点(参考) = 判定点 × 70% + チェックの達成率 × 30%。表示用で、判定には使いません。70:30は仮の初期値です">総合点(参考) {finalScore(s)}(判定点70%+チェック30%)</div>}
         </div>
       </div>
 

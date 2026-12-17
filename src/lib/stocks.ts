@@ -11,7 +11,7 @@ export type SortKey =
   | "valueScore" | "stability" | "growth"   // 3つの点数
   | "reach" | "market" | "lastBuy"   // 到達率(現在の利回り÷目安利回り)・市場区分・配当をもらう期限(権利付き最終日)
   | "pass"   // チェックリスト(10項目)の○の数
-  | "final"  // 最終スコア(判定点×70% + チェックの達成率×30%)
+  | "final"  // 総合点(参考)(判定点×70% + チェックの達成率×30%)
   | "stock" | "buy";   // 複数の情報をまとめた列(銘柄=銘柄名、買い時=スコアで並べ替え)
 export type SortDir = 1 | -1;
 
