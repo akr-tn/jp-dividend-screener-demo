@@ -38,9 +38,10 @@ INFO_KEYS = ("longName", "shortName", "category", "fundFamily", "legalType", "cu
              "netExpenseRatio", "annualReportExpenseRatio", "beta3Year", "fundInceptionDate", "ytdReturn")
 
 
-def fetch(symbol, meta, info_keys=INFO_KEYS, with_fund=True):
+def fetch(symbol, meta, info_keys=INFO_KEYS, with_fund=True, fin=None):
     """1銘柄分の生データを取得する(ネットワーク)。株価が取れなければ例外。
-    info_keys: Yahooの info から残す項目。with_fund: 組入・業種などの、ファンドの情報(funds_data)も取るか(J-REITは取らない)。"""
+    info_keys: Yahooの info から残す項目。with_fund: 組入・業種などの、ファンドの情報(funds_data)も取るか(J-REITは取らない)。
+    fin: 決算の数字を取る関数(yfinance の Ticker を受け取り、dict を返す。J-REITが使う)。失敗しても、株価の取得は止めない。"""
     import yfinance as yf
     t = yf.Ticker(symbol)
     hist = t.history(period="11y", auto_adjust=False)
@@ -91,8 +92,14 @@ def fetch(symbol, meta, info_keys=INFO_KEYS, with_fund=True):
         pass
     except Exception as e:
         print(f"  funds_data skipped: {e}")
-    return {"symbol": symbol, "meta": meta, "prices": prices, "adj": adj, "dividends": divs, "avg_turnover": avg_turnover,
-            "info": {k: info.get(k) for k in info_keys}, "fund": fund}
+    out = {"symbol": symbol, "meta": meta, "prices": prices, "adj": adj, "dividends": divs, "avg_turnover": avg_turnover,
+           "info": {k: info.get(k) for k in info_keys}, "fund": fund}
+    if fin is not None:
+        try:
+            out["fin"] = fin(t)
+        except Exception as e:
+            print(f"  fin skipped: {e}")
+    return out
 
 
 FX_CODE = "JPY=X"      # 円/ドルの為替(1ドルが何円か)。Yahooのコード

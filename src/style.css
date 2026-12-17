@@ -240,6 +240,7 @@ table.simple td.n,table.simple th.n{white-space:nowrap}
   .tabs .cnt{margin-left:3px}
 }
 .q-notes{display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 18px;margin:0 0 8px}.q-notes .q-note{margin:0 0 4px}.q-notes .q-note[open]{flex-basis:100%}.q-note ul,.q-note ol{margin:4px 0;padding-left:20px}.q-note p{margin:6px 0 0}
+.warn-num{color:var(--warn)}
 .q-note{margin:0 0 8px}.q-note summary{cursor:pointer;font-size:13px;color:var(--acc)}.q-note p{margin:6px 0 0}
 .tabs .cnt{margin-left:6px;font-size:12px;font-weight:400;color:var(--mut)}
 .list-head .list-count{align-self:center;padding:8px 2px;font-size:14px;font-weight:600}

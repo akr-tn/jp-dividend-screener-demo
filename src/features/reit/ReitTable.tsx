@@ -4,6 +4,7 @@ import { bigJpy, fmt, jpy } from "../../lib/format";
 import { useDragScroll } from "../../hooks/useDragScroll";
 import { useStickyHeader } from "../../hooks/useStickyHeader";
 import { etfBuy, etfInZone, noDividends, type EtfSortDir, type EtfSortKey } from "../../lib/etf";
+import { LTV_WARN, PAYOUT_FFO_WARN, ltvHigh, payoutHigh, periodLabel } from "../../lib/reitFin";
 
 const signed = (v: number | null | undefined, d = 1): string => (v == null ? "-" : (v > 0 ? "+" : "") + v.toFixed(d) + "%");
 
@@ -39,6 +40,14 @@ const COLS: Col[] = [
     render: (e) => (noDividends(e) ? <><b>-</b><div className="sub">分配金なし</div></> : <><b>{fmt(e.metrics.yield, 2, "%")}</b><div className="sub">目安 {fmt(e.metrics.buy_yield, 2, "%")}</div></>) },
   { key: "pbr", label: "PBR", title: "投資口価格 ÷ 1口あたり純資産(帳簿価額ベース)。低いほど割安。REITの「NAV倍率」(不動産の時価ベース)とは別で、含み益のある物件が多いと、1倍を超えていても割高とは限りません。ETFにはありません", numeric: true,
     render: (e) => (e.metrics.pbr == null ? "-" : e.metrics.pbr.toFixed(2)) },
+  { key: "ltv", label: "LTV近似", numeric: true,
+    title: `有利子負債 ÷ 総資産(Yahooの決算データ。簿価ベースの近似で、REITが公表するLTVとは別)。低いほど、借入への依存が小さい。${LTV_WARN}%以上は、色を変えます(仮の目安)。下段は、その決算期`,
+    rowCls: (e) => (ltvHigh(e) ? "warn-num" : ""),
+    render: (e) => (e.metrics.ltv == null ? "-" : <>{e.metrics.ltv.toFixed(1)}%<div className="sub">{periodLabel(e.metrics.fin_period)}</div></>) },
+  { key: "payoutFfo", label: "分配÷FFO", numeric: true,
+    title: `分配金の支払い ÷ FFOの近似(純利益 + 減価償却費)。低いほど、分配金に余力がある。${PAYOUT_FFO_WARN}%より高いと、色を変えます(仮の目安)。物件の売却益で分配金を増やしている場合は、実態とずれます`,
+    rowCls: (e) => (payoutHigh(e) ? "warn-num" : ""),
+    render: (e) => (e.metrics.payout_ffo == null ? "-" : `${e.metrics.payout_ffo.toFixed(0)}%`) },
   { key: "mcap", label: "時価総額", title: "投資口価格 × 発行口数。小さいと、売買しにくく、増資(公募)の影響も受けやすい。ETFは、純資産", numeric: true, render: (e) => bigJpy(e.metrics.market_cap) },
   { key: "cagr", label: "分配の成長", numeric: true, title: "分配金(暦年の合計)の年平均成長率。5年分がなければ3年。下段は、何年分か",
     render: (e) => {
