@@ -1,4 +1,4 @@
-import type { Label, Metrics } from "../types";
+import type { Label, Metrics, Signal } from "../types";
 
 /**
  * 画面に出す言葉。データ上の判定名(Label: 買い時 / 検討 / 様子見 / 見送り)は変えず、表示だけ言い換える。
@@ -9,10 +9,30 @@ import type { Label, Metrics } from "../types";
 export const LABEL_TEXT: Record<Label, string> = { "買い時": "候補", "検討": "注目", "様子見": "様子見", "見送り": "見送り" };
 export const labelText = (l: Label): string => LABEL_TEXT[l];
 
-/** 画面に出す5段階。厳選 = 候補(買い時)かつ優良 */
-export type Tier = "厳選" | "候補" | "注目" | "様子見" | "見送り";
-export const tierOf = (s: { signal: { label: Label }; quality: boolean }): Tier =>
-  s.signal.label === "買い時" && s.quality ? "厳選" : LABEL_TEXT[s.signal.label] as Tier;
+/**
+ * 画面に出す6段階。厳選 = 候補(買い時)かつ優良。
+ * 条件待ち = 素点(上限を掛ける前の点)は70以上なのに、割安の一致・規模・警告・指標不足などで、候補になれなかったもの(データ上は「検討」)。
+ */
+export type Tier = "厳選" | "候補" | "条件待ち" | "注目" | "様子見" | "見送り";
+/** 候補になる点(pipeline/scoring.py の THRESHOLD_BUY と同じ。tests/test_criteria_notes.py が突き合わせる) */
+export const TIER_BUY_MIN = 70;
+export const tierOf = (s: { signal: { label: Label; raw_score?: number }; quality: boolean }): Tier => {
+  if (s.signal.label === "買い時") return s.quality ? "厳選" : "候補";
+  if (s.signal.label === "検討" && (s.signal.raw_score ?? 0) >= TIER_BUY_MIN) return "条件待ち";
+  return LABEL_TEXT[s.signal.label] as Tier;
+};
+
+/** 「条件待ち」になった理由(候補になれなかった条件)。詳細画面の根拠と同じ判定を、短い言葉で */
+export function waitingReasons(g: Signal): string[] {
+  const out: string[] = [];
+  for (const w of g.warnings) out.push(`警告: ${w}`);
+  if (g.balance_gate && !g.balance_gate.passed) out.push(`${g.balance_gate.failed.join("・")}が基準(安定性${g.balance_gate.need.stability}点・成長性${g.balance_gate.need.growth}点)に届かない`);
+  if (!g.gate.passed) out.push(g.gate.available.length === 0 ? "過去と比べられる指標がない"
+    : `割安と言える指標が足りない(割安 ${g.gate.favorable.length}/${g.gate.available.length}、必要 ${g.gate.need})`);
+  if (g.size_limit?.limited) out.push(`時価総額が${Math.round(g.size_limit.min / 1e8)}億円未満`);
+  if (g.reliability && !g.reliability.passed) out.push("判定に使える指標が足りない");
+  return out;
+}
 
 /** 目安の水準(買い時利回り・買い時株価)の呼び方 */
 export const GUIDE = { yield: "目安利回り", price: "目安株価", line: "目安ライン", score: "総合スコア", column: "総合" } as const;

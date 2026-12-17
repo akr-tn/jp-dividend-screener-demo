@@ -283,7 +283,7 @@ export const defaultHoldSort: HoldSort = { key: "value", dir: -1 };
 /** 列を初めて押したときの並び順。銘柄名は五十音の昇順、数字は大きい順、判定は良い順(厳選が先) */
 export const defaultHoldDir = (k: HoldSortKey): 1 | -1 => (k === "name" ? 1 : -1);
 
-const TIER_RANK: Record<Tier, number> = { 厳選: 5, 候補: 4, 注目: 3, 様子見: 2, 見送り: 1 };
+const TIER_RANK: Record<Tier, number> = { 厳選: 6, 候補: 5, 条件待ち: 4, 注目: 3, 様子見: 2, 見送り: 1 };
 const jaCollator = new Intl.Collator("ja");
 
 /** 保有の並べ替え。値のない銘柄(利回りが出せない、判定がない、など)は、昇順でも降順でも、最後に置く。同じ値のときは、評価額の大きい順→名前順 */

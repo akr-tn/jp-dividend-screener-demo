@@ -6,7 +6,8 @@ import { daysToLastBuy, groupScore, inBuyZone, isHighDev, isStalePrice, reachPct
 import { passCount } from "../../lib/watch";
 import { dividendDates } from "../../lib/exDividend";
 import { fmt, md, price, yen } from "../../lib/format";
-import { causeBadges, tierOf } from "../../lib/wording";
+import { causeBadges } from "../../lib/wording";
+import TierBadge, { cappedFrom } from "./TierBadge";
 
 /** 自分の保有銘柄(ポートフォリオのタブで読み込んだもの)の印 */
 export const HeldBadge = () => <span className="h-badge" title="保有中(ポートフォリオのタブで読み込んだ保有銘柄)">保有</span>;
@@ -179,10 +180,13 @@ const COLUMNS: Record<SortKey, Column> = {
     render: (s) => (
       <>
         {s.signal.warnings.length > 0 && <span className="warn-mark" title={s.signal.warnings.join("\n")}>⚠</span>}
-        <span className={`badge t-${tierOf(s)}`}>{tierOf(s)}</span> <b>{s.signal.score}</b>
-        {s.metrics.to_buy_pct != null && !inBuyZone(s) && (
-          <div className="sub" title={s.metrics.buy_price == null ? undefined : `目安株価 ${price(s.metrics.buy_price)}`}>
-            あと▲{s.metrics.to_buy_pct.toFixed(1)}%
+        <TierBadge s={s} /> <b>{s.signal.score}</b>
+        {(cappedFrom(s) != null || (s.metrics.to_buy_pct != null && !inBuyZone(s))) && (
+          <div className="sub">
+            {cappedFrom(s) != null && <span title="上限を掛ける前の点(素点)。警告・割安の一致・規模・指標不足などで、点の上限が69点になっています">元{cappedFrom(s)} </span>}
+            {s.metrics.to_buy_pct != null && !inBuyZone(s) && (
+              <span title={s.metrics.buy_price == null ? undefined : `目安株価 ${price(s.metrics.buy_price)}`}>あと▲{s.metrics.to_buy_pct.toFixed(1)}%</span>
+            )}
           </div>
         )}
       </>
@@ -193,7 +197,7 @@ const COLUMNS: Record<SortKey, Column> = {
     render: (s) => (
       <>
         {s.signal.warnings.length > 0 && <span className="warn-mark" title={s.signal.warnings.join("\n")}>⚠</span>}
-        {s.signal.score} <span className={`badge t-${tierOf(s)}`}>{tierOf(s)}</span>
+        {s.signal.score} <TierBadge s={s} />
       </>
     ),
   },
