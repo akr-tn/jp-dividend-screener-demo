@@ -1,0 +1,14 @@
+name: reit-fin-check
+on:
+  push:
+    branches: [claude/check-reit-fin]
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - run: python scripts_tmp/reit_fin_check.py
