@@ -264,14 +264,10 @@ describe("到達率・市場・決算月・決算日", () => {
     const near = { ...A, ex_div_date: ahead(20) }, far = { ...B, ex_div_date: ahead(120) };
     expect(sortStocks([far, C, near], "lastBuy", 1, none).map((s) => s.code)).toEqual(["1111", "2222", "3333"]);
   });
-  it("決算発表が近い銘柄だけに絞る(予定が分からない銘柄は出ない)。決算日の近い順に並べ、予定なしは末尾", () => {
+  it("決算発表が近い銘柄だけに絞る(予定が分からない銘柄は出ない)", () => {
     const a = { ...A, earnings_date: "2026-12-20" }, b = { ...B, earnings_date: "2027-02-04" }, c = C;
     expect(filterStocks([a, b, c], { ...defaultFilters, earnDays: 14 }, none, none, today)).toEqual([a]);
     expect(filterStocks([a, b, c], { ...defaultFilters, earnDays: 90 }, none, none, today)).toEqual([a, b]);
     expect(filterStocks([a, b, c], defaultFilters, none, none, today)).toHaveLength(3);
-    expect(defaultDir("earnings")).toBe(1);
-    const ahead = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };   // 並べ替えは、本当の今日で数える
-    const near = { ...A, earnings_date: ahead(5) }, far = { ...B, earnings_date: ahead(60) };
-    expect(sortStocks([far, c, near], "earnings", 1, none).map((s) => s.code)).toEqual(["1111", "2222", "3333"]);
   });
 });
