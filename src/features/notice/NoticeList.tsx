@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Stock } from "../../types";
-import { filterEvents, type LiveCheck, type NoticeData, type NoticeEvent, type NoticeKind } from "../../lib/notice";
+import { filterEvents, LIVE_METRICS, liveTone, liveValue, type LiveCheck, type LiveMetricKey, type NoticeData, type NoticeEvent, type NoticeKind } from "../../lib/notice";
 import { labelText } from "../../lib/wording";
 import { updatedAt } from "../../lib/format";
 
@@ -70,37 +70,65 @@ export default function NoticeList({ changes, loaded, live, mine, onOpen }: Prop
   );
 }
 
-const GROUPS = ["厳選", "候補", "注目", "様子見", "見送り"];
-const pct = (v: number | undefined) => (v == null ? "-" : `${v > 0 ? "+" : ""}${v.toFixed(1)}%`);
+const DEFAULT_GROUP = "qb";    // 初めは「候補以上」(厳選+候補)。アプリの狙いは、ここが全体より良いか
 
-/** ライブ検証: 判定が、実際の、その後の値動きと、結びついたか。過去のデータで試すバックテストには限界があるので、実際の更新の記録から、時間をかけて測る */
+/** ライブ検証(月別・30日ごと)。判定が、実際の、その後の値動き・減配と、結びついたか。過去のデータで試すバックテストには限界があるので、毎日の記録から、時間をかけて測る */
 function LiveCheckTable({ live }: { live: LiveCheck | null }) {
+  const [metric, setMetric] = useState<LiveMetricKey>("ret");
+  const [group, setGroup] = useState(DEFAULT_GROUP);
+  const info = LIVE_METRICS.find((m) => m.key === metric)!;
+  const months = live?.months.filter((m) => m.cells[group]?.some(Boolean)) ?? [];
+  const steps = live?.steps ?? 12;
   return (
     <section className="notice-run live">
       <h3>判定のその後(ライブ検証)</h3>
       <p className="sub">
-        週に1回、全銘柄の判定と株価を記録し、30・90・180日たったあとの株価の変化を、判定ごとに集計しています(配当は入れていません)。
-        {live?.first ? `記録は ${live.first} から、${live.snapshots}回分。` : "記録は、これから始まります(次の更新から)。"}
-        観察の期間が短いうちは、件数が少なく、差が偶然かどうかは、言えません。過去のデータで試した結果(バックテスト)は、上場廃止の銘柄が入っていない・取れる決算が短いなどの限界があるため、こちらの実測で確かめていきます。
+        毎日(取引日ごとに)、全銘柄の判定・総合点・各指標・チェックを記録し(3年分)、30日ごとに、その後の値動きと減配を、判定の区分ごとに集計しています。
+        {live?.first ? `記録は ${live.first} から ${live.last} まで、${live.days}日分。` : "記録は、これから始まります(次の更新から)。"}
+        行は、記録した月です(その月の各日の平均)。毎日の記録は、ほぼ同じ銘柄が重なるので、件数を積み上げて差が確かに見えるようにはせず、日ごとの平均を、月ごとに平均しています。
+        観察の期間が短いうちは、差が偶然かどうかは、言えません。バックテストには、上場廃止の銘柄が入っていない・取れる決算が短いなどの限界があるため、こちらの実測で確かめていきます。
       </p>
-      {live && live.horizons.some((h) => h.snapshot) && (
-        <div className="table-wrap">
-          <table className="live-tbl">
-            <thead><tr><th>期間</th>{GROUPS.map((g) => <th key={g}>{g}</th>)}<th title="候補以上(厳選・候補)の平均 − それ以外の平均">候補以上の差</th></tr></thead>
-            <tbody>
-              {live.horizons.map((h) => (
-                <tr key={h.days}>
-                  <th>{h.days}日後{h.snapshot ? <span className="sub"> ({h.snapshot} の記録)</span> : null}</th>
-                  {h.snapshot ? GROUPS.map((g) => {
-                    const x = h.groups?.[g];
-                    return <td key={g} title={x?.n ? `中央値 ${pct(x.median)} / 上がった割合 ${x.pos}%` : undefined}>{x?.n ? <>{pct(x.mean)}<span className="sub"> ({x.n})</span></> : "-"}</td>;
-                  }) : <td colSpan={GROUPS.length} className="sub">まだ、{h.days}日たった記録がありません</td>}
-                  <td>{h.snapshot && h.buy_gap != null ? `${h.buy_gap > 0 ? "+" : ""}${h.buy_gap.toFixed(1)}pt` : "-"}</td>
-                </tr>
+      {live && (
+        <>
+          <div className="toolbar">
+            <div className="layout-toggle" role="group" aria-label="見る値">
+              {LIVE_METRICS.map((m) => (
+                <button key={m.key} type="button" className={metric === m.key ? "on" : ""} aria-pressed={metric === m.key} title={m.note}
+                  onClick={() => setMetric(m.key)}>{m.label}</button>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </div>
+            <label>判定の区分
+              <select value={group} onChange={(e) => setGroup(e.target.value)}>
+                {live.groups.map((g) => <option key={g.key} value={g.key}>{g.name}</option>)}
+              </select>
+            </label>
+          </div>
+          <p className="sub">{info.note}。</p>
+          {months.length === 0 ? <p className="sub">まだ、30日たった記録がありません。</p> : (
+            <div className="table-wrap">
+              <table className="live-tbl">
+                <thead>
+                  <tr><th>記録した月</th>{Array.from({ length: steps }, (_, k) => <th key={k}>{live.step * (k + 1)}日後</th>)}</tr>
+                </thead>
+                <tbody>
+                  {months.map((m) => (
+                    <tr key={m.m}>
+                      <th>{m.m}<span className="sub"> ({m.days}日)</span></th>
+                      {Array.from({ length: steps }, (_, k) => {
+                        const c = m.cells[group]?.[k];
+                        const tone = liveTone(c, metric);
+                        return (
+                          <td key={k} className={tone == null ? "" : tone ? "lv-good" : "lv-bad"}
+                            title={c ? `${c[0]}日分の平均(のべ ${c[1]}件)` : undefined}>{liveValue(c, metric)}</td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
     </section>
   );

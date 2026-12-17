@@ -503,6 +503,7 @@ def buy_signal(m: dict) -> dict:
     """{score, label, reasons, categories, groups, warnings}。投資助言ではなく目安。"""
     evaluated = [(rule.__name__, _scaled(rule, m)) for rule in RULES]
     rules = [r for _, r in evaluated if r]
+    rule_ids = [name for name, r in evaluated if r]          # rules と同じ並び。判定の根拠に、ルールの識別子(関数名)を付ける(ライブ検証の記録で、項目ごとの点を、後から追えるように)
     total = sum(r.max_pts for r in rules)
     raw = round(sum(r.pts for r in rules) / total * 100) if total else 0
     warnings = warnings_for(m)
@@ -527,7 +528,8 @@ def buy_signal(m: dict) -> dict:
                                "missing": missing.get(key, [])})
     return {
         "score": score, "label": label_for(score), "raw_score": raw,
-        "reasons": [{"ok": r.ok, "text": r.text, "category": r.category, "pts": round(r.pts, 1), "max": r.max_pts} for r in rules],
+        "reasons": [{"id": i, "ok": r.ok, "text": r.text, "category": r.category, "pts": round(r.pts, 1), "max": r.max_pts}
+                    for i, r in zip(rule_ids, rules)],
         "categories": categories, "groups": groups, "warnings": warnings, "gate": gate, "size_limit": size, "balance_gate": bal,
         "reliability": rel,
     }
