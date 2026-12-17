@@ -143,6 +143,12 @@ export interface Gate {
   need: number;
 }
 export interface AnnualDividend { year: number; dividend: number }
+/** 連続増配・非減配の数え方の根拠。数えた範囲(from〜to・periods期)、飛ばした期(特別配当・決算期の変更の疑い)、除いた最初の期(途中までの配当)、銘柄ごとの補正の説明。古いデータには無い */
+export interface DividendCheck {
+  from: number | null; to: number | null; periods: number;
+  skipped: { year: number; kind: "回数が多い" | "特別配当" }[];
+  dropped: number | null; note: string | null;
+}
 /** 四半期(3か月)の損益。単位は円 */
 export interface Quarter {
   period_end: string;
@@ -236,6 +242,7 @@ export interface StockDetailData {
   /** 採点には使わない参考情報(予想PER・次の権利落ち日・配当の現金支払い・アナリスト目標など)。古いデータには無い */
   extras?: Extras;
   annual_dividends: AnnualDividend[];
+  dividend_check?: DividendCheck | null;
   yield_history: Point[];
   price_history: Point[];
   financials: Financial[];

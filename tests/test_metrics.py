@@ -24,14 +24,6 @@ def test_history_truncated_only_when_dividends_do_not_go_back_before_prices():
     assert history_truncated([], prices) is False and history_truncated([("2015-09-29", 5.0)], []) is False
 
 
-def test_counted_years_drops_the_oldest_year_only_when_truncated():
-    from pipeline.metrics import counted_years
-    a = {2016: 8, 2017: 26, 2018: 30}
-    assert counted_years(a, True) == {2017: 26, 2018: 30}       # 2016は途中の年かもしれない。数えない
-    assert counted_years(a, False) == a
-    assert counted_years({2018: 30}, True) == {2018: 30}         # 1期しかなければ、そのまま
-
-
 def test_build_does_not_count_the_partial_oldest_year():
     # 履歴が切られている(配当が、株価の始まりから)ときは、いちばん古い期の途中までの配当を、増配の基準にしない
     prices = [(f"{y}-{m:02d}-15", 1000.0) for y in range(2015, 2027) for m in range(1, 13) if (y, m) <= (2026, 6)]
