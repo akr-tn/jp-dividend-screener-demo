@@ -11,6 +11,14 @@ from pipeline.metrics import build
 TODAY = date(2026, 12, 9)
 
 
+def freeze_today(monkeypatch, d):
+    """今日の日付を固定する。fetch だけでなく、保存済みの生データの期限(rawcache.load の date.today())も固定する。
+    固定しないと、テストの TODAY から7日たった日に、実際の今日だけが進んで、キャッシュが「古すぎる」と判定され、テストが落ちる。"""
+    fake = type("D", (date,), {"today": staticmethod(lambda: d)})
+    monkeypatch.setattr(fetch, "date", fake)
+    monkeypatch.setattr(rawcache, "date", fake)
+
+
 def rec(code, watch=True, **tk):
     raw = sample.gen(code, "旧方針", TODAY, name="旧名称")
     return {"tk": {"code": code, "watch": watch, **tk}, "raw": raw}
@@ -96,7 +104,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(fetch, "write_dataset", lambda *a, **k: config.write_dataset(*a, **k))
     monkeypatch.setattr(fetch, "load_screening", lambda: {"use_mock": False, "quality": None})
     monkeypatch.setattr(fetch.time, "sleep", lambda s: None)
-    monkeypatch.setattr(fetch, "date", type("D", (date,), {"today": staticmethod(lambda: TODAY)}))
+    freeze_today(monkeypatch, TODAY)
     monkeypatch.delenv("USE_MOCK", raising=False)
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "gh_out"))
     return tmp_path
@@ -289,7 +297,7 @@ def test_rawcache_remembers_the_last_full_fetch_date(tmp_path):
 
 
 def set_today(monkeypatch, d):
-    monkeypatch.setattr(fetch, "date", type("D", (date,), {"today": staticmethod(lambda: d)}))
+    freeze_today(monkeypatch, d)
 
 
 @pytest.fixture
