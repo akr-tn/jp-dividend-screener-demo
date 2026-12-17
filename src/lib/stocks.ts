@@ -2,6 +2,7 @@ import { yieldFor, type DivBasis } from "./dividend";
 import type { Market, Size, Stock, Style } from "../types";
 import { presetMatches, type PresetId } from "./presets";
 import { passCount } from "./watch";
+import { finalScore } from "./finalScore";
 import { dividendDates, daysUntil, todayIso } from "./exDividend";
 
 export type SortKey =
@@ -10,6 +11,7 @@ export type SortKey =
   | "valueScore" | "stability" | "growth"   // 3つの点数
   | "reach" | "market" | "lastBuy"   // 到達率(現在の利回り÷目安利回り)・市場区分・配当をもらう期限(権利付き最終日)
   | "pass"   // チェックリスト(10項目)の○の数
+  | "final"  // 最終スコア(判定点×70% + チェックの達成率×30%)
   | "stock" | "buy";   // 複数の情報をまとめた列(銘柄=銘柄名、買い時=スコアで並べ替え)
 export type SortDir = 1 | -1;
 
@@ -25,6 +27,7 @@ export interface Filters {
   onlyHeld: boolean;
   /** チェックリスト(10項目)で、○がこの数以上(0=絞り込まない) */
   minPass: number;
+  minFinal: number;
   /** 優良銘柄のみ */
   onlyQuality: boolean;
   /** "" = すべて */
@@ -42,7 +45,7 @@ export interface Filters {
   preset: PresetId | "";
 }
 
-export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, onlyBuy: false, onlyFav: false, onlyHeld: false, onlyQuality: false, market: "", fyMonth: 0, earnDays: 0, size: "", style: "", cause: "", preset: "" };
+export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, minFinal: 0, onlyBuy: false, onlyFav: false, onlyHeld: false, onlyQuality: false, market: "", fyMonth: 0, earnDays: 0, size: "", style: "", cause: "", preset: "" };
 
 /** 初期値から変わっている絞り込みの数(検索の文字も1つと数える)。0 なら、リセットする必要がない */
 export function changedFilterCount(f: Filters): number {
@@ -110,6 +113,7 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
   stability: (s) => groupScore(s, "stability"),
   growth: (s) => groupScore(s, "growth"),
   pass: (s) => (s.checklist ? passCount(s) : null),
+  final: finalScore,
   stock: (s) => s.name,
   buy: (s) => s.signal.score,
   reach: reachPct,
@@ -147,6 +151,7 @@ export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<stri
       s.metrics.nocut_years >= f.minNocut &&
       (f.minCap <= 0 || (s.metrics.market_cap ?? 0) >= f.minCap * 1e8) &&
       (f.minPass <= 0 || passCount(s) >= f.minPass) &&
+      (f.minFinal <= 0 || (finalScore(s) ?? -1) >= f.minFinal) &&
       (!f.onlyBuy || s.signal.label === "買い時") &&
       (!f.onlyFav || favs.has(s.code)) &&
       (!f.onlyHeld || held.has(s.code)) &&

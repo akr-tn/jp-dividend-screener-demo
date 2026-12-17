@@ -46,6 +46,7 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
       minNocut: num(f.minNocut, d.minNocut),
       minCap: num(f.minCap, d.minCap),
       minPass: num(f.minPass, d.minPass),
+      minFinal: num(f.minFinal, d.minFinal),
       onlyBuy: bool(f.onlyBuy, d.onlyBuy),
       onlyFav: bool(f.onlyFav, d.onlyFav),
       onlyHeld: bool(f.onlyHeld, d.onlyHeld),

@@ -1,6 +1,7 @@
 import { yieldFor, type DivBasis } from "../../lib/dividend";
 import type { ReactNode } from "react";
 import type { Stock } from "../../types";
+import { finalScore } from "../../lib/finalScore";
 import { daysToLastBuy, groupScore, inBuyZone, isHighDev, isStalePrice, reachPct, yieldInZone, type SortKey } from "../../lib/stocks";
 import { passCount } from "../../lib/watch";
 import { dividendDates } from "../../lib/exDividend";
@@ -165,9 +166,16 @@ const COLUMNS: Record<SortKey, Column> = {
     title: "チェックリスト(10項目)で、○(満たす)の数。判定できない項目は、数えません。総合スコアや優良とは別の基準です(詳細画面で、項目ごとに見られます)",
     render: (s) => s.checklist ? <><b>{passCount(s)}</b><span className="sub"> / 10</span></> : "-",
   },
+  /** 最終スコア = 判定点×70% + チェックの達成率×30%。表示用(判定には使わない) */
+  final: {
+    label: "最終|スコア", numeric: true,
+    title: "最終スコア = 判定点 × 70% + チェックの達成率 × 30%(0〜100)。表示用で、判定(候補・注目など)には使いません。70:30は、仮の初期値です(毎日の記録で、あとから見直します)。チェックが判定できない銘柄は「-」",
+    cls: (s) => { const v = finalScore(s); return v == null ? "" : v >= 70 ? "sc-hi" : v < 50 ? "sc-lo" : ""; },
+    render: (s) => { const v = finalScore(s); return v == null ? "-" : <b>{v}</b>; },
+  },
   buy: {
-    label: "総合", numeric: true,
-    title: "総合スコアと判定(割安度・安定性・成長性を合わせた点数)。下の行は、目安利回りになる株価まであと何%下がればよいか(過去の統計で、値上がりを示すものではありません)",
+    label: "判定", numeric: true,
+    title: "判定(候補・注目など)と、判定点(割安度・安定性・成長性から出した、0〜100の点。チェックは入っていません)。下の行は、目安利回りになる株価まであと何%下がればよいか(過去の統計で、値上がりを示すものではありません)",
     render: (s) => (
       <>
         {s.signal.warnings.length > 0 && <span className="warn-mark" title={s.signal.warnings.join("\n")}>⚠</span>}
@@ -181,7 +189,7 @@ const COLUMNS: Record<SortKey, Column> = {
     ),
   },
   score: {
-    label: "総合|スコア", numeric: true,
+    label: "判定|点", numeric: true,
     render: (s) => (
       <>
         {s.signal.warnings.length > 0 && <span className="warn-mark" title={s.signal.warnings.join("\n")}>⚠</span>}
@@ -205,7 +213,7 @@ export const WIDE_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["size", "style"
  */
 export const VIEW_COLUMNS: Record<Layout, SortKey[]> = {
   simple: ["fav", "code", "stock", "size", "style", "price", "yield", "inc", "nocut", "pass", "buy"],
-  full: ["fav", "code", "stock", "sector", "market", "size", "style", "price", "yield", "reach", "avg", "yieldDev", "inc", "nocut", "payout", "per", "pbr", "valueScore", "stability", "growth", "pass", "buy", "lastBuy"],     // 配当性向・PER・PBRは、くわしくだけ(かんたんは、詳細画面で見る
+  full: ["fav", "code", "stock", "sector", "market", "size", "style", "price", "yield", "reach", "avg", "yieldDev", "inc", "nocut", "payout", "per", "pbr", "valueScore", "stability", "growth", "pass", "final", "buy", "lastBuy"],     // 配当性向・PER・PBRは、くわしくだけ(かんたんは、詳細画面で見る
 };
 
 /** 切り替えたときの初期の並び順(どちらのタブも、買い時スコア) */

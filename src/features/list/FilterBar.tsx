@@ -23,7 +23,7 @@ export default function FilterBar({ filters: f, onChange, qualityCount, heldCoun
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => onChange({ ...f, [k]: v });
   // 狭い画面では、よく使う条件だけを出し、残りは「もっと絞り込む」にたたむ(表を、すぐ見えるようにするため)
   const [open, setOpen] = useState(() => typeof window === "undefined" || !window.matchMedia("(max-width: 700px)").matches);
-  const active = (f.market ? 1 : 0) + (f.fyMonth > 0 ? 1 : 0) + (f.earnDays > 0 ? 1 : 0) + (f.size ? 1 : 0) + (f.style ? 1 : 0) + (f.minNocut > 0 ? 1 : 0) + (f.minCap > 0 ? 1 : 0) + (f.minPass > 0 ? 1 : 0);
+  const active = (f.market ? 1 : 0) + (f.fyMonth > 0 ? 1 : 0) + (f.earnDays > 0 ? 1 : 0) + (f.size ? 1 : 0) + (f.style ? 1 : 0) + (f.minNocut > 0 ? 1 : 0) + (f.minCap > 0 ? 1 : 0) + (f.minPass > 0 ? 1 : 0) + (f.minFinal > 0 ? 1 : 0);
   const changed = changedFilterCount(f);
   return (
     <div className="toolbar">
@@ -68,6 +68,8 @@ export default function FilterBar({ filters: f, onChange, qualityCount, heldCoun
         onChange={(e) => set("minCap", Number(e.target.value) || 0)} />億円</label>
       <label className="tip" data-tip="チェックリスト(10項目)で、○(満たす)の数。判定できない項目は、数えません。">チェック合格 <input type="number" step="1" min="0" max="10" value={f.minPass}
         onChange={(e) => set("minPass", Math.min(10, Math.max(0, Math.round(Number(e.target.value) || 0))))} />/10以上</label>
+      <label className="tip" data-tip="最終スコア(判定点×70% + チェックの達成率×30%)が、この点以上の銘柄だけ。チェックが判定できない銘柄は出ません。表示用の仮の点で、判定には使っていません。">最終スコア <input type="number" step="5" min="0" max="100" value={f.minFinal}
+        onChange={(e) => set("minFinal", Math.min(100, Math.max(0, Math.round(Number(e.target.value) || 0))))} />点以上</label>
       </>}
     </div>
   );

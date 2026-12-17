@@ -21,9 +21,9 @@ export function countNew(data: NoticeData | null, mine: Set<string>): number {
 
 /**
  * ライブ検証(月別・30日ごと)。行 = 記録した月、列 = 30日後・60日後・…。
- * セル = [その月の、集計に使えた日数, のべ件数, 株価の変化%, 配当込み%, 全体との差pt, 減配の割合%] か、まだ記録がなければ null。
+ * セル = [その月の、集計に使えた日数, のべ件数, 株価の変化%, 配当込み%, 全体との差pt, 減配の割合%, 増配の割合%] か、まだ記録がなければ null。
  */
-export type LiveCell = [number, number, number, number, number, number | null];
+export type LiveCell = [number, number, number, number, number, number | null, number | null];
 export interface LiveMonth { m: string; days: number; cells: Record<string, (LiveCell | null)[]> }
 export interface LiveCheck {
   as_of: string; days: number; first: string | null; last: string | null; step: number; steps: number;
@@ -34,17 +34,18 @@ export const LIVE_METRICS = [
   { key: "ret", label: "株価の変化", index: 2, note: "その月に記録した各日の、30×k日後までの株価の変化(%)を、判定の区分ごとに平均したもの" },
   { key: "tot", label: "配当込み", index: 3, note: "株価の変化に、記録時点の年間配当÷株価 × 経過日数/365 を足した近似(%)" },
   { key: "exc", label: "全体との差", index: 4, note: "同じ日の、全銘柄の平均の変化との差(ポイント)。プラスなら、全体より良かった" },
-  { key: "cut", label: "減配の割合", index: 5, note: "非減配の年数が、記録の日より減った銘柄の割合(%)。低いほど、配当が続いた" },
+  { key: "cut", label: "減配の割合", index: 5, note: "直近12か月の配当額が、記録の日より、3%以上、減った銘柄の割合(%)。低いほど、配当が続いた(特別配当や、支払い月のずれの影響を受けます)" },
+  { key: "inc", label: "増配の割合", index: 6, note: "直近12か月の配当額が、記録の日より、3%以上、増えた銘柄の割合(%)。高いほど、配当が増えた" },
 ] as const;
 export type LiveMetricKey = (typeof LIVE_METRICS)[number]["key"];
 
-/** セルの値を、表示用の文字にする。記録がなければ "-"。減配の割合は、符号を付けない */
+/** セルの値を、表示用の文字にする。記録がなければ "-"。減配・増配の割合は、符号を付けない */
 export function liveValue(cell: LiveCell | null | undefined, metric: LiveMetricKey): string {
   if (!cell) return "-";
   const m = LIVE_METRICS.find((x) => x.key === metric)!;
   const v = cell[m.index];
   if (v == null) return "-";
-  if (metric === "cut") return `${v.toFixed(1)}%`;
+  if (metric === "cut" || metric === "inc") return `${v.toFixed(1)}%`;
   const sign = v > 0 ? "+" : "";
   return metric === "exc" ? `${sign}${v.toFixed(1)}pt` : `${sign}${v.toFixed(1)}%`;
 }
@@ -54,5 +55,6 @@ export function liveTone(cell: LiveCell | null | undefined, metric: LiveMetricKe
   const v = cell[LIVE_METRICS.find((x) => x.key === metric)!.index];
   if (v == null) return null;
   if (metric === "cut") return v > 0 ? false : true;
+  if (metric === "inc") return v > 0 ? true : null;
   return v > 0 ? true : v < 0 ? false : null;
 }
