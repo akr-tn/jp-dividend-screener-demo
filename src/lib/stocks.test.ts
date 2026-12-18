@@ -226,6 +226,13 @@ describe("到達率・市場・決算月・決算日", () => {
     expect(filterStocks([p, g, u], { ...defaultFilters, market: "グロース" }, none)).toEqual([g]);
     expect(filterStocks([p, g, u], defaultFilters, none)).toHaveLength(3);
   });
+  it("業種で絞る(空なら絞らない)。業種が分からない銘柄は、業種を選ぶと出ない", () => {
+    const bank = { ...A, sector: "銀行業" }, food = { ...B, sector: "食料品" }, u = { ...C, sector: null };
+    expect(filterStocks([bank, food, u], { ...defaultFilters, sector: "銀行業" }, none)).toEqual([bank]);
+    expect(filterStocks([bank, food, u], { ...defaultFilters, sector: "食料品" }, none)).toEqual([food]);
+    expect(filterStocks([bank, food, u], { ...defaultFilters, sector: "鉱業" }, none)).toEqual([]);
+    expect(filterStocks([bank, food, u], defaultFilters, none)).toHaveLength(3);
+  });
   it("決算月で絞る(0なら絞らない)", () => {
     const m3 = withM(A, { fy_month: 3 }), m12 = withM(B, { fy_month: 12 });
     expect(filterStocks([m3, m12], { ...defaultFilters, fyMonth: 3 }, none)).toEqual([m3]);
