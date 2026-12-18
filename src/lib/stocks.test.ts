@@ -88,13 +88,12 @@ describe("規模・景気区分", () => {
     expect(filterStocks(all, { ...defaultFilters, size: "小型", style: "景気敏感" }, none)).toEqual([]);
     expect(filterStocks(all, defaultFilters, none)).toEqual(all);
   });
-  it("規模は大型→小型、景気区分はディフェンシブ→景気敏感の順に並ぶ。区分なしは末尾", () => {
-    expect(sortStocks([S, U, L, M], "size", defaultDir("size"), none)).toEqual([L, M, S, U]);
-    // 同じ規模区分の中は、時価総額の大きい順(区分がない銘柄は、いつも末尾)
-    const cap = (st: Stock, code: string, c: number): Stock => ({ ...st, code, metrics: { ...st.metrics, market_cap: c } });
-    const L1 = cap(L, "4444", 5e12), L2 = cap(L, "4445", 2e12), L3 = cap(L, "4446", 9e12);
-    expect(sortStocks([L2, S, L1, L3], "size", 1, none)).toEqual([L3, L1, L2, S]);
-    expect(sortStocks([L2, U, L1, L3], "size", -1, none)).toEqual([L2, L1, L3, U]);
+  it("規模は時価総額の大きい順(初期)。景気区分はディフェンシブ→景気敏感の順に並ぶ。値なしは末尾", () => {
+    const cap = (st: Stock, c: number | null): Stock => ({ ...st, metrics: { ...st.metrics, market_cap: c } });
+    const L1 = cap(L, 5e12), M1 = cap(M, 2e11), S1 = cap(S, 5e10), U1 = cap(U, null);
+    expect(defaultDir("size")).toBe(-1);
+    expect(sortStocks([S1, U1, L1, M1], "size", defaultDir("size"), none)).toEqual([L1, M1, S1, U1]);
+    expect(sortStocks([M1, U1, L1, S1], "size", 1, none)).toEqual([S1, M1, L1, U1]);     // 小さい順にしても、値なしは末尾
     expect(sortStocks([M, U, S, L], "style", defaultDir("style"), none)).toEqual([L, S, M, U]);
   });
 });

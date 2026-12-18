@@ -83,7 +83,7 @@ const COLUMNS: Record<SortKey, Column> = {
   sector: { label: "業種", cls: () => "sector-cell", render: (s) => s.sector ?? "-" },
   size: {
     label: "規模",
-    title: "規模区分(JPXのTOPIX規模区分。ないものは、時価総額からの目安で、「*」付き)。くわしくでは、下段に時価総額(兆・億円)。並べ替えは、規模区分の中で、時価総額の大きい順",
+    title: "規模区分(JPXのTOPIX規模区分。ないものは、時価総額からの目安で、「*」付き)。くわしくでは、下段に時価総額(兆・億円)。並べ替えは、時価総額の大きい順(押すたびに、大きい順・小さい順)",
     render: (s) => (
       <>
         {s.size ?? "-"}
