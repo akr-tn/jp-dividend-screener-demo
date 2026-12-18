@@ -4,7 +4,7 @@ import { mixCoef, mixLevel } from "./mix";
 
 const st = (per: number | null, pbr: number | null) => ({ metrics: { per, pbr } }) as unknown as Stock;
 
-describe("ミックス係数(PER×PBR)", () => {
+describe("MIX係数(PER×PBR)", () => {
   it("PER×PBR。どちらかが取れない・0以下(赤字・債務超過)なら、出さない", () => {
     expect(mixCoef(st(10, 1.2))).toBeCloseTo(12, 5);
     expect(mixCoef(st(null, 1))).toBeNull();

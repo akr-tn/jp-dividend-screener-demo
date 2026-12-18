@@ -126,7 +126,7 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
 /** 文字列の列と「買い時まで」(小さい=買い時に近い)は昇順、それ以外の数値の列は降順を初期の並び順にする */
 export const defaultDir = (key: SortKey): SortDir =>
   key === "code" || key === "name" || key === "stock" || key === "sector" || key === "size" || key === "style" || key === "toBuy"
-  || key === "market" || key === "lastBuy" || key === "per" || key === "pbr" || key === "mix" ? 1 : -1;   // PER・PBR・ミックスは、低い(割安)順が初期
+  || key === "market" || key === "lastBuy" || key === "per" || key === "pbr" || key === "mix" ? 1 : -1;   // PER・PBR・MIXは、低い(割安)順が初期
 
 /** 利回り偏差値が60以上(過去平均より1標準偏差以上高い)なら割安寄りとして強調する */
 export const isHighDev = (s: Stock): boolean => (s.metrics.yield_dev ?? 0) >= 60;

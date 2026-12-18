@@ -160,8 +160,8 @@ const COLUMNS: Record<SortKey, Column> = {
   per: { label: "PER", numeric: true, render: (s) => fmt(s.metrics.per, 1) },
   pbr: { label: "PBR", numeric: true, render: (s) => fmt(s.metrics.pbr, 2) },
   mix: {
-    label: "PER×|PBR", numeric: true,
-    title: "ミックス係数(PER × PBR)。10以下=濃い緑、15以下=青、20以下=紫。判定には使わない。赤字・債務超過は「-」",
+    label: "MIX", numeric: true,
+    title: "MIX係数(PER × PBR)。10以下=濃い緑、15以下=青、20以下=紫。判定には使わない。赤字・債務超過は「-」",
     cls: (s) => { const lv = mixLevel(mixCoef(s)); return lv ? `mix-${lv}` : ""; },
     render: (s) => fmt(mixCoef(s), 1),
   },
