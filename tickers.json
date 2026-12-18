@@ -852,7 +852,10 @@
  },
  {
   "code": "9766",
-  "policy_type": "未確認",
+  "policy": "連結配当性向30%を基本方針とした配当(決算関連の開示と報道の要約。業績連動で、最新の方針の原文は未確認)。",
+  "policy_type": "配当性向目標",
+  "policy_target": "配当性向30%以上",
+  "policy_source": "https://img.konami.com/ir/ja/ir-data/statements/2026/ja0508_3r5cxm.pdf",
   "policy_checked": "2026-12-18",
   "name": "コナミグループ"
  },
@@ -1055,7 +1058,10 @@
  },
  {
   "code": "8012",
-  "policy_type": "未確認",
+  "policy": "中計「Walk the Talk 2028」で継続増配を基本とし、自己株式取得を機動的に実行(IR資料の要約。訂正資料にある総還元性向100%の内容は未確認)。",
+  "policy_type": "累進配当",
+  "policy_target": "継続増配",
+  "policy_source": "https://www.nagase.co.jp/assetfiles/uploads/20260507_IR_03.pdf",
   "policy_checked": "2026-12-18",
   "name": "長瀬産業"
  },
@@ -1087,7 +1093,10 @@
  },
  {
   "code": "8130",
-  "policy_type": "未確認",
+  "policy": "安定配当を基本に、年間配当155円を下限として配当性向60%以上を目安に増配を目指す(中計2029。公式IRの要約。原文は未確認)。",
+  "policy_type": "配当性向目標",
+  "policy_target": "年間配当155円下限・配当性向60%以上",
+  "policy_source": "https://www.sangetsu.co.jp/company/ir/share_info/dividend.html",
   "policy_checked": "2026-12-18",
   "name": "サンゲツ"
  },
@@ -1243,7 +1252,10 @@
  },
  {
   "code": "6750",
-  "policy_type": "未確認",
+  "policy": "累進的配当(配当維持もしくは増配)と配当性向30%以上の維持、機動的な自己株式取得(2024年5月の方針。第三者の要約経由で、新しい中計での変更は未確認)。",
+  "policy_type": "累進配当",
+  "policy_target": "配当性向30%以上",
+  "policy_source": "https://finance-frontend-pc-dist.west.edge.storage-yahoo.jp/disclosure/20240515/20240514596798.pdf",
   "policy_checked": "2026-12-18",
   "name": "エレコム"
  },
@@ -1363,13 +1375,18 @@
  },
  {
   "code": "9022",
-  "policy_type": "未確認",
+  "policy": "安定配当の継続を基本方針とし、リニア中央新幹線など長期の経営基盤に必要な内部留保を確保(公式IRの要約。配当性向は約5.6%と低く数値目標なし。原文は未確認)。",
+  "policy_type": "安定配当",
+  "policy_source": "https://company.jr-central.co.jp/company/economic/achievement.html",
   "policy_checked": "2026-12-18",
   "name": "東海旅客鉄道"
  },
  {
   "code": "9142",
-  "policy_type": "未確認",
+  "policy": "2027年度までは連結配当性向35%以上の配当を行い、機動的に自己株式取得。利益成長に応じた増配の方針(公式IR・中計資料の要約。原文は未確認)。",
+  "policy_type": "配当性向目標",
+  "policy_target": "連結配当性向35%以上",
+  "policy_source": "https://www.jrkyushu.co.jp/company/ir/stock/return/",
   "policy_checked": "2026-12-18",
   "name": "九州旅客鉄道"
  },
@@ -1464,7 +1481,10 @@
  },
  {
   "code": "4901",
-  "policy_type": "未確認",
+  "policy": "配当性向30%を目安に、連結業績・M&A・設備投資・研究開発の資金も考慮して配当。自己株式取得は機動的に実施(公式IRの要約。原文は未確認)。",
+  "policy_type": "配当性向目標",
+  "policy_target": "配当性向30%目安",
+  "policy_source": "https://ir.fujifilm.com/ja/investors/stock-and-shareholder/shareholder-returns.html",
   "policy_checked": "2026-12-18",
   "name": "富士フイルムホールディングス"
  },
@@ -1497,7 +1517,10 @@
  },
  {
   "code": "5333",
-  "policy_type": "未確認",
+  "policy": "連結配当性向30%程度・純資産配当率(DOE)3%を中期的な目処とし、機動的な自己株式取得・消却も行う(公式IRの要約。原文は未確認)。",
+  "policy_type": "配当性向目標",
+  "policy_target": "配当性向30%程度・DOE3%",
+  "policy_source": "https://www.ngk.co.jp/ir/dividend/",
   "policy_checked": "2026-12-18",
   "name": "日本碍子"
  },
@@ -1512,13 +1535,18 @@
  },
  {
   "code": "5711",
-  "policy_type": "未確認",
+  "policy": "2026〜2028年度の中計期間は、DOE2.5%を目途とする方針に変更。自己株式取得は機動的に検討(IR資料の要約。従来の配当性向目途との関係は原文未確認)。",
+  "policy_type": "DOE目標",
+  "policy_target": "DOE2.5%目途",
+  "policy_source": "https://ir.mmc.co.jp/ja/ir/library/other/main/0/teaserItems3/0/linkList/02/link/J20260519.pdf",
   "policy_checked": "2026-12-18",
   "name": "三菱マテリアル"
  },
  {
   "code": "3436",
-  "policy_type": "未確認",
+  "policy": "柔軟かつ積極的な株主還元を掲げ、利益水準・次期以降の見通し・設備投資の資金需要・内部留保などを総合的に判断して配当を決める(公式IRの要約。数値目標は未確認)。",
+  "policy_type": "その他",
+  "policy_source": "https://www.sumcosi.com/ir/share/split_dividend.html",
   "policy_checked": "2026-12-18",
   "name": "SUMCO"
  },
@@ -1711,7 +1739,9 @@
  },
  {
   "code": "9983",
-  "policy_type": "未確認",
+  "policy": "財務体質を維持しFCFを最大化し、毎期一定程度の株主還元を維持する方針(数値の目標なし。直近は大幅増配。第三者サイトの要約で、公式の原文は未確認)。",
+  "policy_type": "その他",
+  "policy_source": "https://kabucho.com/reports/fast-retailing-9983-fy2026-earnings-report",
   "policy_checked": "2026-12-18",
   "name": "ファーストリテイリング"
  },
