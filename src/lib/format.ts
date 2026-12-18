@@ -4,6 +4,10 @@ export const fmt = (v: number | null | undefined, digits = 2, suffix = ""): stri
 export const yen = (v: number | null | undefined): string =>
   v == null ? "-" : Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + "兆円" : (v / 1e8).toFixed(0) + "億円";
 
+/** 狭い列用の時価総額。1兆円以上は「1.23兆」、それ未満は「1234億」(円は付けない)。なければ「-」 */
+export const yenShort = (v: number | null | undefined): string =>
+  v == null ? "-" : Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + "兆" : (v / 1e8).toFixed(0) + "億";
+
 export const price = (v: number | null | undefined): string =>
   v == null ? "-" : v.toLocaleString("ja-JP") + "円";
 

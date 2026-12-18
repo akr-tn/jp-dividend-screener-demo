@@ -5,7 +5,7 @@ import { finalScore } from "../../lib/finalScore";
 import { daysToLastBuy, groupScore, inBuyZone, isHighDev, isStalePrice, reachPct, yieldInZone, type SortKey } from "../../lib/stocks";
 import { passCount } from "../../lib/watch";
 import { dividendDates } from "../../lib/exDividend";
-import { fmt, md, price, yen } from "../../lib/format";
+import { fmt, md, price, yen, yenShort } from "../../lib/format";
 import { causeBadges } from "../../lib/wording";
 import { mixCoef, mixLevel } from "../../lib/mix";
 import TierBadge, { cappedFrom } from "./TierBadge";
@@ -83,10 +83,12 @@ const COLUMNS: Record<SortKey, Column> = {
   sector: { label: "業種", cls: () => "sector-cell", render: (s) => s.sector ?? "-" },
   size: {
     label: "規模",
+    title: "規模区分(JPXのTOPIX規模区分。ないものは、時価総額からの目安で、「*」付き)。くわしくでは、下段に時価総額(兆・億円)。並べ替えは、時価総額の大きい順(押すたびに、大きい順・小さい順)",
     render: (s) => (
       <>
         {s.size ?? "-"}
         {s.size && s.size_basis === "時価総額" && <span className="sub" title="JPXの規模区分がないため、時価総額からの目安です"> *</span>}
+        {s.metrics.market_cap != null && <div className="sub size-cap" title={`時価総額 ${yen(s.metrics.market_cap)}`}>{yenShort(s.metrics.market_cap)}</div>}
       </>
     ),
   },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bigUsd, fmt, price, updatedAt, usd, yen } from "./format";
+import { bigUsd, fmt, price, updatedAt, usd, yen, yenShort } from "./format";
 
 describe("format", () => {
   it("null/NaN は - を返す", () => {
@@ -31,4 +31,15 @@ describe("format", () => {
     expect(updatedAt("2026-12-15", "")).toBe("2026-12-15");
     expect(updatedAt("2026-12-15", "壊れた値")).toBe("2026-12-15");
   });
+
+describe("yenShort(狭い列用の時価総額)", () => {
+  it("1兆円以上は「1.23兆」、未満は「1234億」。円は付けない。なければ「-」", () => {
+    expect(yenShort(2.5e12)).toBe("2.50兆");
+    expect(yenShort(1e12)).toBe("1.00兆");
+    expect(yenShort(9.99e11)).toBe("9990億");
+    expect(yenShort(5e10)).toBe("500億");
+    expect(yenShort(null)).toBe("-");
+    expect(yenShort(undefined)).toBe("-");
+  });
+});
 });
