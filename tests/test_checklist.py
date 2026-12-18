@@ -65,3 +65,11 @@ def test_trend_items_and_cash_ratio():
 def test_missing_data_is_not_counted_as_failed():
     c = build_checklist({"policy": "", "financials": [], "balance": [], "fundamentals": {}}, {"nocut_years": 0})
     assert [x["ok"] for x in c] == [None] * 10
+
+
+def test_policy_item_shows_the_kind_and_target():
+    c = build_checklist(raw(policy_type="配当性向目標", policy_target="配当性向30%以上"), M)[2]
+    assert c["value"].startswith("配当性向目標・非減配") and c["note"] == "目標: 配当性向30%以上"
+    c = build_checklist(raw(policy_type="累進配当"), M)[2]
+    assert c["value"].startswith("累進配当・") and c["note"] == ""            # 目標がなければ、注記は出さない
+    assert build_checklist(raw(), M)[2]["value"].startswith("方針あり・")     # policy_type がなくても、文章があれば、「方針あり」と出す

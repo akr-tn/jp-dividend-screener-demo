@@ -60,7 +60,10 @@ def build_checklist(raw, m):
     if not policy:
         out.append(_item(3, None, "方針メモなし", "tickers.json に配当方針のメモがない(手動入力)"))
     else:
-        out.append(_item(3, nocut >= POLICY_MIN_NOCUT, f"方針あり・非減配{nocut}年"))
+        kind = raw.get("policy_type")      # 方針の種類(累進配当・配当性向目標など)。なければ「方針あり」とだけ出す
+        kind = kind if kind and kind != "未確認" else "方針あり"
+        target = (raw.get("policy_target") or "").strip()
+        out.append(_item(3, nocut >= POLICY_MIN_NOCUT, f"{kind}・非減配{nocut}年", f"目標: {target}" if target else ""))
     out.append(_cover_item(raw, m, bal))
     rev = [_num(f.get("revenue")) for f in sorted(fin, key=lambda f: f.get("period_end") or "")]
     t = trend_up(rev)
