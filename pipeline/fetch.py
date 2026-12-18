@@ -146,11 +146,18 @@ def reuse_raw(cache, watch):
     return records, missing
 
 
+POLICY_KEYS = ("policy_type", "policy_target", "policy_source", "policy_checked")
+
+
 def with_current_meta(rec):
     """生データに、今の tickers.json の銘柄名・配当方針・業種・規模・景気区分を反映する。"""
     tk, raw = rec["tk"], dict(rec["raw"])
     raw["name"] = tk.get("name") or raw.get("name")
     raw["policy"] = tk.get("policy", "")
+    for k in POLICY_KEYS:                    # 配当方針の種類・目標・出典・確認日。外した項目が、古いまま残らないようにする
+        raw.pop(k, None)
+        if tk.get(k):
+            raw[k] = tk[k]
     raw["sector"] = tk.get("sector") or raw.get("sector")
     raw["size"] = tk.get("size") or raw.get("size")
     raw["market"] = tk.get("market") or raw.get("market")   # プライム・スタンダード・グロース(JPXの一覧から)

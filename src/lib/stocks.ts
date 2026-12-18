@@ -1,5 +1,5 @@
 import { yieldFor, type DivBasis } from "./dividend";
-import type { Market, Size, Stock, Style } from "../types";
+import type { Market, PolicyType, Size, Stock, Style } from "../types";
 import { presetMatches, type PresetId } from "./presets";
 import { passCount } from "./watch";
 import { finalScore } from "./finalScore";
@@ -44,11 +44,13 @@ export interface Filters {
   earnDays: number;
   /** 利回りの背景: increase=増配(配当が増えた) / drop=株価の大幅下落 / ""=すべて(「両方」は、どちらにも含む) */
   cause: "" | "increase" | "drop";
+  /** 配当方針の種類(tickers.json で調べた銘柄だけ付く)。"" = すべて */
+  policyType: PolicyType | "";
   /** ワンクリックの絞り込み(presets.ts)。"" = 使わない。ほかの絞り込みと、あわせて使える */
   preset: PresetId | "";
 }
 
-export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, minFinal: 0, onlyBuy: false, onlyFav: false, onlyHeld: false, onlyQuality: false, market: "", sector: "", fyMonth: 0, earnDays: 0, size: "", style: "", cause: "", preset: "" };
+export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, minFinal: 0, onlyBuy: false, onlyFav: false, onlyHeld: false, onlyQuality: false, market: "", sector: "", policyType: "", fyMonth: 0, earnDays: 0, size: "", style: "", cause: "", preset: "" };
 
 /** 初期値から変わっている絞り込みの数(検索の文字も1つと数える)。0 なら、リセットする必要がない */
 export function changedFilterCount(f: Filters): number {
@@ -163,6 +165,7 @@ export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<stri
       (!f.style || s.style === f.style) &&
       (!f.market || s.market === f.market) &&
       (!f.sector || s.sector === f.sector) &&
+      (!f.policyType || s.policy_type === f.policyType) &&
       (f.fyMonth <= 0 || s.metrics.fy_month === f.fyMonth) &&
       (f.earnDays <= 0 || (daysToEarnings(s, today) ?? Infinity) <= f.earnDays) &&
       (!f.cause || s.metrics.yield_cause === f.cause || s.metrics.yield_cause === "both") &&

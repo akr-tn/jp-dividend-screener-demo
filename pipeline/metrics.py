@@ -208,6 +208,20 @@ def equity_ratio(balance, sector):
     return None
 
 
+# 配当方針の種類(tickers.json の policy_type)。画面の絞り込み(src/lib/policy.ts)と、同じ並びにすること
+POLICY_TYPES = ("累進配当", "安定配当", "配当性向目標", "DOE目標", "業績連動", "その他", "未確認")
+
+
+def policy_fields(raw) -> dict:
+    """tickers.json の、配当方針の種類・目標・出典・確認日を、そのまま渡す(種類が決まった名前のときだけ。ない項目は出さない)。"""
+    t = raw.get("policy_type")
+    if t not in POLICY_TYPES:
+        return {}
+    got = {"policy_type": t, "policy_target": raw.get("policy_target"), "policy_source": raw.get("policy_source"),
+           "policy_checked": raw.get("policy_checked")}
+    return {k: v for k, v in got.items() if v}
+
+
 def eps_growth(financials, min_periods=3):
     """EPS(1株利益)の年平均成長率(%)と、使った期の数。最初と最後が、どちらも黒字(EPS>0)で、3期以上のときだけ。概算。"""
     eps = [(r["year"], r["eps"]) for r in financials if r.get("eps") is not None]
@@ -593,7 +607,7 @@ def build(raw, today=None, quality=None):
         "ex_div_date": extras["ex_div_date"],                          # 次の権利落ち日(一覧の「権利付き最終日」の列用。過去の日付は None)
         "quality": is_quality(nocut, inc, signal["warnings"], quality, m.get("payout"), m.get("roe"),
                               m.get("market_cap"), raw.get("avg_turnover"), m.get("yield")),
-        "policy": raw.get("policy", ""), "metrics": m,
+        "policy": raw.get("policy", ""), **policy_fields(raw), "metrics": m,
         "watch": bool(raw.get("watch")),
         **profile_fields(raw.get("profile")),
         "extras": extras,

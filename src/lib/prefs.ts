@@ -2,6 +2,7 @@ import type { SortDir, SortKey } from "./stocks";
 import { isDivBasis, type DivBasis } from "./dividend";
 import { defaultFilters, type Filters } from "./stocks";
 import { isPresetId } from "./presets";
+import { isPolicyType } from "./policy";
 import { WATCH_SORT_KEYS, type WatchSort } from "./watch";
 
 /** 一覧の表示設定(絞り込み・並び順・かんたん/くわしく)。詳細画面から戻っても、再読み込みしても残す */
@@ -54,6 +55,7 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
       size: f.size === "大型" || f.size === "中型" || f.size === "小型" ? f.size : "",
       cause: f.cause === "increase" || f.cause === "drop" ? f.cause : "",
       market: f.market === "プライム" || f.market === "スタンダード" || f.market === "グロース" ? f.market : "",
+      policyType: isPolicyType(f.policyType) ? f.policyType : "",
       sector: typeof f.sector === "string" && f.sector.length <= 40 ? f.sector : "",   // 業種の名前。データにない名前でも、そのまま持つ(選択肢にない名前は、画面側で足す)
       fyMonth: typeof f.fyMonth === "number" && Number.isInteger(f.fyMonth) && f.fyMonth >= 1 && f.fyMonth <= 12 ? f.fyMonth : 0,
       earnDays: typeof f.earnDays === "number" && f.earnDays > 0 && f.earnDays <= 366 ? Math.round(f.earnDays) : 0,

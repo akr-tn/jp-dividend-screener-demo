@@ -242,6 +242,7 @@ table.simple td.n,table.simple th.n{white-space:nowrap}
 }
 .q-notes{display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 18px;margin:0 0 8px}.q-notes .q-note{margin:0 0 4px}.q-notes .q-note[open]{flex-basis:100%}.q-note ul,.q-note ol{margin:4px 0;padding-left:20px}.q-note p{margin:6px 0 0}
 .warn-num{color:var(--warn)}
+.policy-badge{background:var(--acc);color:var(--card);font-weight:600;font-size:12px;padding:1px 8px;border-radius:8px;cursor:help}
 /* MIX係数(PER×PBR)の段階。10以下=濃い緑、15以下=青、20以下=紫(色だけに頼らないよう、10以下は太字)。判定には使わない */
 .mix-1{color:var(--good);font-weight:700}.mix-2{color:var(--mix2)}.mix-3{color:var(--mix3)}
 .q-note{margin:0 0 8px}.q-note summary{cursor:pointer;font-size:13px;color:var(--acc)}.q-note p{margin:6px 0 0}

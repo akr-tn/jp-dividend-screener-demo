@@ -81,6 +81,18 @@ def test_with_current_meta_overrides_edited_fields_only():
     assert plain["name"] == "取得時の名称" and plain["style"] is None
 
 
+def test_with_current_meta_carries_policy_fields_from_tickers():
+    r = rec("1111", policy="旧方針")
+    r["raw"]["policy_type"] = "累進配当"                          # 保存済みの生データに、古い種類が残っていても
+    r["tk"].update({"policy": "新方針", "policy_type": "DOE目標", "policy_target": "DOE3%", "policy_source": "https://example.com/ir",
+                    "policy_checked": "2026-12-18"})
+    out = fetch.with_current_meta(r)
+    assert (out["policy_type"], out["policy_target"], out["policy_source"], out["policy_checked"]) == (
+        "DOE目標", "DOE3%", "https://example.com/ir", "2026-12-18")        # 今の tickers.json が優先
+    gone = fetch.with_current_meta({"tk": {"code": "1111"}, "raw": dict(r["raw"])})
+    assert "policy_type" not in gone                               # tickers.json から消した項目は、残さない
+
+
 def test_resolve_mode():
     assert fetch.resolve_mode("reuse") == "reuse" and fetch.resolve_mode(" REUSE ") == "reuse"
     assert fetch.resolve_mode("refresh") == "refresh"

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { changedFilterCount, defaultFilters, type Filters } from "../../lib/stocks";
 import { withCurrentSector, type SectorOption } from "../../lib/sectors";
-import type { Market, QualityCriteria, Size, Style } from "../../types";
+import { POLICY_TYPES } from "../../lib/policy";
+import type { Market, PolicyType, QualityCriteria, Size, Style } from "../../types";
 import { TIP_BUY, TIP_CAUSE, TIP_FAV, tipHeld, tipQuality } from "../../lib/filterTips";
 
 const SIZES: Size[] = ["大型", "中型", "小型"];
@@ -20,13 +21,15 @@ interface Props {
   criteria?: QualityCriteria;
   /** 業種の選択肢(名前と銘柄数) */
   sectors?: SectorOption[];
+  /** 配当方針の種類ごとの銘柄数 */
+  policyCounts?: Map<PolicyType, number>;
 }
 
-export default function FilterBar({ filters: f, onChange, qualityCount, heldCount = 0, criteria, sectors = [] }: Props) {
+export default function FilterBar({ filters: f, onChange, qualityCount, heldCount = 0, criteria, sectors = [], policyCounts }: Props) {
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => onChange({ ...f, [k]: v });
   // 狭い画面では、よく使う条件だけを出し、残りは「もっと絞り込む」にたたむ(表を、すぐ見えるようにするため)
   const [open, setOpen] = useState(() => typeof window === "undefined" || !window.matchMedia("(max-width: 700px)").matches);
-  const active = (f.market ? 1 : 0) + (f.sector ? 1 : 0) + (f.fyMonth > 0 ? 1 : 0) + (f.earnDays > 0 ? 1 : 0) + (f.size ? 1 : 0) + (f.style ? 1 : 0) + (f.minNocut > 0 ? 1 : 0) + (f.minCap > 0 ? 1 : 0) + (f.minPass > 0 ? 1 : 0) + (f.minFinal > 0 ? 1 : 0);
+  const active = (f.market ? 1 : 0) + (f.sector ? 1 : 0) + (f.policyType ? 1 : 0) + (f.fyMonth > 0 ? 1 : 0) + (f.earnDays > 0 ? 1 : 0) + (f.size ? 1 : 0) + (f.style ? 1 : 0) + (f.minNocut > 0 ? 1 : 0) + (f.minCap > 0 ? 1 : 0) + (f.minPass > 0 ? 1 : 0) + (f.minFinal > 0 ? 1 : 0);
   const changed = changedFilterCount(f);
   return (
     <div className="toolbar">
@@ -55,6 +58,9 @@ export default function FilterBar({ filters: f, onChange, qualityCount, heldCoun
       </select></label>
       <label className="tip" data-tip="東証33業種(JPXの一覧から)。かっこの数字は、その業種の銘柄の数。一覧にない銘柄(取得の更新前など)は、どれを選んでも出ません。">業種 <select value={f.sector} onChange={(e) => set("sector", e.target.value)}>
         <option value="">すべて</option>{withCurrentSector(sectors, f.sector).map((o) => <option key={o.name} value={o.name}>{o.name}{o.count > 0 ? `(${o.count})` : ""}</option>)}
+      </select></label>
+      <label className="tip" data-tip={"会社が掲げている配当方針の種類(ウォッチ銘柄を、IR資料で調べた結果。出典と確認日は、詳細に出ます)。\n" + POLICY_TYPES.map((p) => `${p.type}: ${p.note}`).join("\n") + "\n調べていない銘柄は、種類を選ぶと出ません。"}>配当方針 <select value={f.policyType} onChange={(e) => set("policyType", e.target.value as Filters["policyType"])}>
+        <option value="">すべて</option>{POLICY_TYPES.map((p) => <option key={p.type} value={p.type}>{p.type}{policyCounts?.get(p.type) ? `(${policyCounts.get(p.type)})` : ""}</option>)}
       </select></label>
       <label className="tip" data-tip="決算期の末の月(3月決算なら「3月」)。">決算月 <select value={f.fyMonth} onChange={(e) => set("fyMonth", Number(e.target.value))}>
         <option value={0}>すべて</option>{MONTHS.map((m) => <option key={m} value={m}>{m}月</option>)}
