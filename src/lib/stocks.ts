@@ -93,7 +93,7 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
   code: (s) => s.code,
   name: (s) => s.name,
   sector: (s) => s.sector,
-  size: (s) => (s.size ? SIZE_ORDER[s.size] : null),
+  size: (s) => (s.size ? SIZE_ORDER[s.size] * 1e15 - (s.metrics.market_cap ?? 0) : null),   // 規模区分の順。同じ区分の中は、時価総額の大きい順(時価総額は1e15より小さい)
   style: (s) => (s.style ? STYLE_ORDER[s.style] : null),
   price: (s) => s.metrics.price,
   yield: (s) => s.metrics.yield,
