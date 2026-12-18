@@ -56,7 +56,6 @@ export function changedFilterCount(f: Filters): number {
 }
 
 /** 並べ替え用の順序(大型→小型、ディフェンシブ→景気敏感) */
-const SIZE_ORDER: Record<Size, number> = { 大型: 0, 中型: 1, 小型: 2 };
 const STYLE_ORDER: Record<Style, number> = { ディフェンシブ: 0, 中間: 1, 景気敏感: 2 };
 
 /** 3つの点数(割安度・安定性・成長性)の1つ。古いデータや、使える指標がなければnull */
@@ -95,7 +94,7 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
   code: (s) => s.code,
   name: (s) => s.name,
   sector: (s) => s.sector,
-  size: (s) => (s.size ? SIZE_ORDER[s.size] : null),
+  size: (s) => s.metrics.market_cap,     // 規模の列は、時価総額の順(大きい順が初期)。区分(大型など)は、時価総額に近い順になる
   style: (s) => (s.style ? STYLE_ORDER[s.style] : null),
   price: (s) => s.metrics.price,
   yield: (s) => s.metrics.yield,
@@ -127,7 +126,7 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
 
 /** 文字列の列と「買い時まで」(小さい=買い時に近い)は昇順、それ以外の数値の列は降順を初期の並び順にする */
 export const defaultDir = (key: SortKey): SortDir =>
-  key === "code" || key === "name" || key === "stock" || key === "sector" || key === "size" || key === "style" || key === "toBuy"
+  key === "code" || key === "name" || key === "stock" || key === "sector" || key === "style" || key === "toBuy"
   || key === "market" || key === "lastBuy" || key === "per" || key === "pbr" || key === "mix" ? 1 : -1;   // PER・PBR・MIXは、低い(割安)順が初期
 
 /** 利回り偏差値が60以上(過去平均より1標準偏差以上高い)なら割安寄りとして強調する */
