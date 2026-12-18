@@ -7,6 +7,7 @@ import { passCount } from "../../lib/watch";
 import { dividendDates } from "../../lib/exDividend";
 import { fmt, md, price, yen } from "../../lib/format";
 import { causeBadges } from "../../lib/wording";
+import { mixCoef, mixLevel } from "../../lib/mix";
 import TierBadge, { cappedFrom } from "./TierBadge";
 
 /** 自分の保有銘柄(ポートフォリオのタブで読み込んだもの)の印 */
@@ -158,6 +159,12 @@ const COLUMNS: Record<SortKey, Column> = {
   roe: { label: "ROE", numeric: true, render: (s) => fmt(s.metrics.roe, 1, "%") },
   per: { label: "PER", numeric: true, render: (s) => fmt(s.metrics.per, 1) },
   pbr: { label: "PBR", numeric: true, render: (s) => fmt(s.metrics.pbr, 2) },
+  mix: {
+    label: "PER×|PBR", numeric: true,
+    title: "ミックス係数(PER × PBR)。10以下=濃い緑、15以下=青、20以下=紫。判定には使わない。赤字・債務超過は「-」",
+    cls: (s) => { const lv = mixLevel(mixCoef(s)); return lv ? `mix-${lv}` : ""; },
+    render: (s) => fmt(mixCoef(s), 1),
+  },
   cap: { label: "時価|総額", numeric: true, title: "株価 × 発行済み株式数(Yahoo Finance)", render: (s) => yen(s.metrics.market_cap) },
   valueScore: scoreColumn("割安度", "value", "割安度(0〜100)。利回りの水準・過去との比較・PER・PBR・株価位置・タイミング"),
   stability: scoreColumn("安定性", "stability", "安定性(0〜100)。非減配・配当性向・黒字・有利子負債・自己資本比率・フリーCF・株価の変動"),
@@ -222,7 +229,7 @@ export const MID_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["pass", "final"]
  */
 export const VIEW_COLUMNS: Record<Layout, SortKey[]> = {
   simple: ["fav", "code", "stock", "size", "style", "price", "yield", "inc", "nocut", "buy", "pass", "final"],
-  full: ["fav", "code", "stock", "sector", "market", "size", "style", "price", "yield", "reach", "avg", "yieldDev", "inc", "nocut", "payout", "per", "pbr", "valueScore", "stability", "growth", "buy", "pass", "final", "lastBuy"],     // 配当性向・PER・PBRは、くわしくだけ(かんたんは、詳細画面で見る
+  full: ["fav", "code", "stock", "sector", "market", "size", "style", "price", "yield", "reach", "avg", "yieldDev", "inc", "nocut", "payout", "per", "pbr", "mix", "valueScore", "stability", "growth", "buy", "pass", "final", "lastBuy"],     // 配当性向・PER・PBRは、くわしくだけ(かんたんは、詳細画面で見る
 };
 
 /** 切り替えたときの初期の並び順(どちらのタブも、買い時スコア) */

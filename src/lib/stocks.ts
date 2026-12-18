@@ -4,10 +4,11 @@ import { presetMatches, type PresetId } from "./presets";
 import { passCount } from "./watch";
 import { finalScore } from "./finalScore";
 import { dividendDates, daysUntil, todayIso } from "./exDividend";
+import { mixCoef } from "./mix";
 
 export type SortKey =
   | "fav" | "code" | "name" | "sector" | "size" | "style" | "price" | "yield" | "avg" | "yieldDev" | "cagr" | "roe"
-  | "buyYield" | "toBuy" | "inc" | "nocut" | "payout" | "per" | "pbr" | "cap" | "score"
+  | "buyYield" | "toBuy" | "inc" | "nocut" | "payout" | "per" | "pbr" | "mix" | "cap" | "score"
   | "valueScore" | "stability" | "growth"   // 3つの点数
   | "reach" | "market" | "lastBuy"   // 到達率(現在の利回り÷目安利回り)・市場区分・配当をもらう期限(権利付き最終日)
   | "pass"   // チェックリスト(10項目)の○の数
@@ -107,6 +108,7 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
   payout: (s) => s.metrics.payout,
   per: (s) => s.metrics.per,
   pbr: (s) => s.metrics.pbr,
+  mix: (s) => mixCoef(s),     // PER×PBR(低い順が初期)
   cap: (s) => s.metrics.market_cap,
   score: (s) => s.signal.score,
   valueScore: (s) => groupScore(s, "value"),
@@ -124,7 +126,7 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
 /** 文字列の列と「買い時まで」(小さい=買い時に近い)は昇順、それ以外の数値の列は降順を初期の並び順にする */
 export const defaultDir = (key: SortKey): SortDir =>
   key === "code" || key === "name" || key === "stock" || key === "sector" || key === "size" || key === "style" || key === "toBuy"
-  || key === "market" || key === "lastBuy" || key === "per" || key === "pbr" ? 1 : -1;   // PER・PBRは、低い(割安)順が初期
+  || key === "market" || key === "lastBuy" || key === "per" || key === "pbr" || key === "mix" ? 1 : -1;   // PER・PBR・ミックスは、低い(割安)順が初期
 
 /** 利回り偏差値が60以上(過去平均より1標準偏差以上高い)なら割安寄りとして強調する */
 export const isHighDev = (s: Stock): boolean => (s.metrics.yield_dev ?? 0) >= 60;
