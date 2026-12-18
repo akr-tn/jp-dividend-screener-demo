@@ -216,6 +216,8 @@ export interface Financial {
   op_income: number | null;
   net_income: number | null;
   eps: number | null;
+  /** 純利益÷株式数で補った値か(株式分割をまたぐ期は、ずれることがある) */
+  eps_calc?: boolean;
 }
 /** [日付(YYYY-MM-DD), 値] */
 export type Point = [string, number];
