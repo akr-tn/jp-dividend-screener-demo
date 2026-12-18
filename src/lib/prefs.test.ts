@@ -20,6 +20,9 @@ describe("normalizePrefs", () => {
   });
 
   it("市場・決算月・決算発表の絞り込みを、読み込む。範囲外の値は、初期値に戻す", () => {
+    expect(normalizePrefs({ filters: { sector: "銀行業" } }, fallback, isKey).filters.sector).toBe("銀行業");
+    expect(normalizePrefs({ filters: { sector: 5 } }, fallback, isKey).filters.sector).toBe("");
+    expect(normalizePrefs({ filters: { sector: "あ".repeat(41) } }, fallback, isKey).filters.sector).toBe("");
     const ok = normalizePrefs({ filters: { market: "グロース", fyMonth: 9, earnDays: 14 } }, fallback, isKey).filters;
     expect(ok).toMatchObject({ market: "グロース", fyMonth: 9, earnDays: 14 });
     const bad = normalizePrefs({ filters: { market: "東証", fyMonth: 13, earnDays: -5 } }, fallback, isKey).filters;
