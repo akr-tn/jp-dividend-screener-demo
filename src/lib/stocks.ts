@@ -36,6 +36,8 @@ export interface Filters {
   style: Style | "";
   /** 市場区分。"" = すべて */
   market: Market | "";
+  /** 業種(東証33業種。JPXの一覧の名前)。"" = すべて */
+  sector: string;
   /** 決算月(1〜12)。0 = すべて */
   fyMonth: number;
   /** 次の決算発表が、この日数以内(予定日が分かる銘柄だけ)。0 = 絞り込まない */
@@ -46,7 +48,7 @@ export interface Filters {
   preset: PresetId | "";
 }
 
-export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, minFinal: 0, onlyBuy: false, onlyFav: false, onlyHeld: false, onlyQuality: false, market: "", fyMonth: 0, earnDays: 0, size: "", style: "", cause: "", preset: "" };
+export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, minFinal: 0, onlyBuy: false, onlyFav: false, onlyHeld: false, onlyQuality: false, market: "", sector: "", fyMonth: 0, earnDays: 0, size: "", style: "", cause: "", preset: "" };
 
 /** 初期値から変わっている絞り込みの数(検索の文字も1つと数える)。0 なら、リセットする必要がない */
 export function changedFilterCount(f: Filters): number {
@@ -161,6 +163,7 @@ export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<stri
       (!f.size || s.size === f.size) &&
       (!f.style || s.style === f.style) &&
       (!f.market || s.market === f.market) &&
+      (!f.sector || s.sector === f.sector) &&
       (f.fyMonth <= 0 || s.metrics.fy_month === f.fyMonth) &&
       (f.earnDays <= 0 || (daysToEarnings(s, today) ?? Infinity) <= f.earnDays) &&
       (!f.cause || s.metrics.yield_cause === f.cause || s.metrics.yield_cause === "both") &&
