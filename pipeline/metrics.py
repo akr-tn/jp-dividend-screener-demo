@@ -334,12 +334,14 @@ def with_eps(financials, balance, max_gap_days=60):
     out = []
     for f in financials or []:
         eps, ni, end = f.get("eps"), f.get("net_income"), f.get("period_end")
+        calc = False          # 純利益÷株式数で補った期か(詳細の決算表で、印を付けるため)
         if eps is None and ni is not None and end and bs:
             d = _d(end)
             gap, sh = min(((abs((_d(e) - d).days), s) for e, s in bs), key=lambda x: x[0])
             if gap <= max_gap_days:
                 eps = ni / sh
-        out.append({**f, "eps": eps})
+                calc = True
+        out.append({**f, "eps": eps, **({"eps_calc": True} if calc else {})})
     return out
 
 
@@ -617,7 +619,7 @@ def build(raw, today=None, quality=None):
         "dividend_check": dv["check"],
         "yield_history": yh, "price_history": weekly(recent),
         "trends": trends,   # 決算期ごとの推移(詳細の「財務の推移」のグラフ用)
-        "financials": [{k: v for k, v in f.items() if k != "period_end"} for f in raw.get("financials", [])],
+        "financials": [{k: v for k, v in f.items() if k != "period_end"} for f in fin_eps],   # EPSは、補った値(取れない期は 純利益÷株式数)
         "quarters": (raw.get("quarterly") or [])[-5:],
         "updated": today.isoformat(),
     }

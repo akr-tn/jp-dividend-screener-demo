@@ -315,6 +315,18 @@ def test_annual_dividends_excludes_unfinished_fiscal_year():
     assert annual_dividends([("2026-03-30", 5)], date(2026, 12, 9)) == {}            # 暦年: 当年は除く
 
 
+def test_build_detail_financials_use_filled_eps():
+    from pipeline import sample
+    raw = sample.gen("9433", "", TODAY)
+    raw["financials"] = [{"year": 2024, "period_end": "2024-03-31", "revenue": 1, "op_income": 1, "net_income": 500.0, "eps": None},
+                         {"year": 2025, "period_end": "2025-03-31", "revenue": 1, "op_income": 1, "net_income": 600.0, "eps": 7.0}]
+    raw["balance"] = [{"period_end": "2024-03-31", "shares": 100.0}, {"period_end": "2025-03-31", "shares": 100.0}]
+    fin = build(raw, TODAY)["financials"]
+    assert [f["eps"] for f in fin] == [5.0, 7.0]                      # 詳細の決算表も、補ったEPS(取れない期は 純利益÷株式数)
+    assert fin[0].get("eps_calc") is True and "eps_calc" not in fin[1] and "period_end" not in fin[0]
+    assert raw["financials"][0]["eps"] is None                        # 元の生データは、変えない
+
+
 def test_build_counts_streaks_by_fiscal_year():
     from pipeline import sample
     raw = sample.gen("9433", "", TODAY)
@@ -390,6 +402,7 @@ def test_with_eps_fills_missing_eps_from_net_income_and_shares():
            {"period_end": "2024-03-31", "shares": 100.0}, {"period_end": "2025-03-31", "shares": 100.0}]
     out = with_eps(fin, bal)
     assert [r["eps"] for r in out] == [10.0, 11.0, 12.5, None]
+    assert [bool(r.get("eps_calc")) for r in out] == [True, True, False, False]                # 補った期だけ、印が付く(取れている期・補えない期は付かない)
     assert fin[0]["eps"] is None                                                               # 元のデータは、変えない
     assert eps_growth(out[:3])[0] is not None                                                  # 補ったEPSで、成長率が出る
     far = with_eps([{"year": 2022, "period_end": "2022-03-31", "net_income": 100.0, "eps": None}],
