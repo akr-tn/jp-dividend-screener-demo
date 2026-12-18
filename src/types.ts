@@ -225,6 +225,9 @@ export type Style = "ディフェンシブ" | "景気敏感" | "中間";
 /** 東証の市場区分(JPXの一覧から)。ETF・REITなどは対象外 */
 export type Market = "プライム" | "スタンダード" | "グロース";
 
+/** 配当方針の種類(pipeline/metrics.py の POLICY_TYPES と、同じ並び) */
+export type PolicyType = "累進配当" | "安定配当" | "配当性向目標" | "DOE目標" | "業績連動" | "その他" | "未確認";
+
 export interface Stock {
   code: string;
   name: string;
@@ -247,6 +250,11 @@ export interface Stock {
   /** ウォッチ銘柄の分析用チェックリスト(10項目)。採点には使わない。古いデータには無い */
   checklist?: ChecklistItem[];
   policy: string;
+  /** 配当方針の種類・目標・出典・確認日(tickers.json で手動管理。調べていない銘柄には無い) */
+  policy_type?: PolicyType;
+  policy_target?: string;
+  policy_source?: string;
+  policy_checked?: string;
   metrics: Metrics;
   signal: Signal;
   updated: string;

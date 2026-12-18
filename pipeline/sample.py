@@ -21,7 +21,7 @@ SIZES = {"8058": "大型", "8031": "大型", "8001": "大型", "9433": "大型",
 STYLES = {"9433": "ディフェンシブ", "9434": "ディフェンシブ", "9432": "ディフェンシブ"}   # 通信大手は個別に上書き
 
 
-def gen(code, policy, today, name=None):
+def gen(code, policy, today, name=None, extra=None):
     rnd = random.Random(int(code) if code.isdigit() else code)   # 285A のような英字入りのコードもある
     px, start = rnd.uniform(1200, 4500), today - timedelta(days=11 * 365)
     prices, d, p = [], start, px
@@ -69,7 +69,7 @@ def gen(code, policy, today, name=None):
         quarterly.append({"period_end": f"{y_}-{mo_:02d}-{[31,28,31,30,31,30,31,31,30,31,30,31][mo_-1]}", "revenue": q,
                           "op_income": q * f["op_margin"] / 100 * rnd.uniform(0.6, 1.4), "net_income": q * f["op_margin"] / 100 * 0.7 * rnd.uniform(0.5, 1.5)})
     return {"code": code, "name": name or NAMES.get(code, code), "sector": SECTORS.get(code), "size": SIZES.get(code),
-            "style": STYLES.get(code), "policy": policy, "watch": True,
+            "style": STYLES.get(code), "policy": policy, "watch": True, **(extra or {}),
             "market": rnd.choices(["プライム", "スタンダード", "グロース"], weights=[8, 2, 1])[0],
             "prices": prices, "dividends": divs, "fundamentals": f,
             "balance": [{"period_end": x["period_end"], "equity": 1e11 * rnd.uniform(0.8, 1.4) * (1 + 0.04 * i),
@@ -93,7 +93,7 @@ def main(mock=False):
     today = date.today()
     tickers = load_tickers()
     quality = load_screening().get("quality")
-    stocks = [build(gen(t["code"], t.get("policy", ""), today, t.get("name")), today, quality=quality) for t in tickers]
+    stocks = [build(gen(t["code"], t.get("policy", ""), today, t.get("name"), {k: v for k, v in t.items() if k.startswith("policy_")}), today, quality=quality) for t in tickers]
     annotate(stocks)
     write_dataset(stocks, today, sample=True, failed=[], quality=quality, mock=mock, generated_at=now_jst())
     etf.main(mock=mock)
