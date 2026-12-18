@@ -564,7 +564,9 @@
  },
  {
   "code": "9147",
-  "policy_type": "未確認",
+  "policy": "利益還元を重要事項と位置づけ、内部留保・財務体質の強化に配慮しつつ、利益状況や配当性向などを総合的に考えて配当。2026年8月に、2026〜2028年12月期の配当金額の算定基準を変更すると発表(新しい算定式の中身は未確認)。",
+  "policy_type": "その他",
+  "policy_source": "https://www2.jpx.co.jp/disc/91470/140120260806513524.pdf",
   "policy_checked": "2026-12-18",
   "name": "NIPPON EXPRESSホールディングス"
  },
@@ -631,7 +633,9 @@
  },
  {
   "code": "5101",
-  "policy_type": "未確認",
+  "policy": "将来の事業展開と経営体質の強化に必要な内部留保を図りつつ、安定した配当を継続することを基本方針(有報の記載の要約。第三者サイト経由)。数値目標は未確認。",
+  "policy_type": "安定配当",
+  "policy_source": "https://www.kabutore.biz/genzaikabuka/haitoseisaku.html?code=5101",
   "policy_checked": "2026-12-18",
   "name": "横浜ゴム"
  },
@@ -646,13 +650,18 @@
  },
  {
   "code": "5411",
-  "policy_type": "未確認",
+  "policy": "持続性のある企業体質を保ちつつ積極的に配当し、連結配当性向30%程度を基本に検討(2024年時点の有報の記載の要約。現在も有効かは未確認。直近の配当性向は約72%)。",
+  "policy_type": "配当性向目標",
+  "policy_target": "配当性向30%程度",
+  "policy_source": "https://www.kabutore.biz/genzaikabuka/haitoseisaku.html?code=5411",
   "policy_checked": "2026-12-18",
   "name": "JFEホールディングス"
  },
  {
   "code": "5713",
-  "policy_type": "未確認",
+  "policy": "剰余金の配当を中核に、業績・財務状況・投資機会・資本水準を総合的に勘案し、機動的な自己株式取得も検討。2026年2月9日に株主還元方針を変更した(従来は連結配当性向35%以上・DOE下限)。変更後の数値目標は未確認。",
+  "policy_type": "その他",
+  "policy_source": "https://www.kabutore.biz/genzaikabuka/haitoseisaku.html?code=5713",
   "policy_checked": "2026-12-18",
   "name": "住友金属鉱山"
  },
@@ -773,7 +782,10 @@
  },
  {
   "code": "3231",
-  "policy_type": "未確認",
+  "policy": "2025年4月公表の経営計画で、総還元性向40〜50%、年間配当金はDOE4%を下限とする(報道記事の要約。会社の原文は未確認)。",
+  "policy_type": "DOE目標",
+  "policy_target": "総還元性向40〜50%・DOE4%下限",
+  "policy_source": "https://minkabu.jp/news/4212820",
   "policy_checked": "2026-12-18",
   "name": "野村不動産ホールディングス"
  },
@@ -797,7 +809,10 @@
  },
  {
   "code": "1803",
-  "policy_type": "未確認",
+  "policy": "財務体質の強化と安定配当を基本方針とし、連結配当性向40%を目安に株主へ還元(報道記事が紹介した会社の説明の要約。会社の原文は未確認)。",
+  "policy_type": "配当性向目標",
+  "policy_target": "配当性向40%目安",
+  "policy_source": "https://minkabu.jp/news/4654084",
   "policy_checked": "2026-12-18",
   "name": "清水建設"
  },
@@ -920,7 +935,9 @@
  },
  {
   "code": "7164",
-  "policy_type": "未確認",
+  "policy": "株主への利益還元を重要課題とし、強固な財務基盤に必要な内部留保を確保したうえで、経営全般を総合的に勘案して安定的・継続的に配当(2026年5月の適時開示の要約)。数値目標は未確認。",
+  "policy_type": "安定配当",
+  "policy_source": "https://www2.jpx.co.jp/disc/71640/140120260518539695.pdf",
   "policy_checked": "2026-12-18",
   "name": "全国保証"
  },
@@ -1328,7 +1345,10 @@
  },
  {
   "code": "2163",
-  "policy_type": "未確認",
+  "policy": "安定的な配当を経営の最重要課題と位置づけ、配当性向50%をベースに検討。増益を続けながら、前年を下回らない右肩上がりの配当を目指す考え方(2025年3月の適時開示の要約。2020年3月の開示では30%で、時期により見直されている)。",
+  "policy_type": "配当性向目標",
+  "policy_target": "配当性向50%ベース",
+  "policy_source": "https://www2.jpx.co.jp/disc/21630/140120250314594085.pdf",
   "policy_checked": "2026-12-18",
   "name": "アルトナー"
  },
@@ -1504,7 +1524,9 @@
  },
  {
   "code": "5991",
-  "policy_type": "未確認",
+  "policy": "連結業績及び配当性向などを総合的に勘案した、安定的な配当の継続を基本とし、年2回配当(有報の配当政策の要約。第三者サイト経由)。数値目標は未確認。",
+  "policy_type": "安定配当",
+  "policy_source": "https://www.kabutore.biz/genzaikabuka/haitoseisaku.html?code=5991",
   "policy_checked": "2026-12-18",
   "name": "日本発條"
  },
@@ -1527,13 +1549,18 @@
  },
  {
   "code": "7011",
-  "policy_type": "未確認",
+  "policy": "事業成長と財務健全性のバランスを考慮し、連結配当性向30%を目処に株主還元(有報の記載の要約。第三者サイト経由)。別のサイトにはDOE4%以上とする記載もあり、最新の方針は未確認。",
+  "policy_type": "配当性向目標",
+  "policy_target": "配当性向30%目処",
+  "policy_source": "https://www.kabutore.biz/genzaikabuka/haitoseisaku.html?code=7011",
   "policy_checked": "2026-12-18",
   "name": "三菱重工業"
  },
  {
   "code": "6146",
-  "policy_type": "未確認",
+  "policy": "年2回配当。利益連動を基本に、半期10円(年20円)の安定配当を維持し、年度末に必要資金を超える現預金があれば、余剰の3分の1を目処に配当へ上乗せ(第三者サイト経由の要約。基準の数値は時期により異なる可能性)。",
+  "policy_type": "業績連動",
+  "policy_source": "https://www.kabutore.biz/genzaikabuka/haitoseisaku.html?code=6146",
   "policy_checked": "2026-12-18",
   "name": "ディスコ"
  },
@@ -1660,7 +1687,10 @@
  },
  {
   "code": "9301",
-  "policy_type": "未確認",
+  "policy": "経営計画[2025-2030]で、計画期間中は増配を継続し、2030年度までにDOE4%以上とする。期間中400億円以上を目安に機動的に自己株式を取得(2025年2月の適時開示の要約)。",
+  "policy_type": "累進配当",
+  "policy_target": "DOE4%以上(2030年度まで)",
+  "policy_source": "https://www2.jpx.co.jp/disc/93010/140120250227584008.pdf",
   "policy_checked": "2026-12-18",
   "name": "三菱倉庫"
  },
@@ -1695,7 +1725,10 @@
  },
  {
   "code": "8267",
-  "policy_type": "未確認",
+  "policy": "1株あたりの年間配当を前年より減らさず、連結配当性向30%を目標とする(有報の配当政策を元にした第三者サイトの要約。公式の原文は未確認)。",
+  "policy_type": "配当性向目標",
+  "policy_target": "配当性向30%",
+  "policy_source": "https://etfshopping.com/jp-stock/8267/dividend",
   "policy_checked": "2026-12-18",
   "name": "イオン"
  },
