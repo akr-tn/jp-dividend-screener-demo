@@ -173,20 +173,25 @@ def pick(stats, universe, cfg, watch_codes=()):
     対象にする銘柄(次のどちらか):
     - 高利回り: 利回りが min_yield〜max_yield で、min_nocut_years 年以上減配のない銘柄(利回りだけが高い、不安定な銘柄を避ける)
     - 優良の候補(cfg["quality"]): 非減配(設定すれば連続増配も)の実績が長く、利回りが quality.min_yield 以上の銘柄
+      (上限は quality.max_yield。null なら、なし。株価の急落で利回りが跳ね上がった優良株も、候補に残すため)
     条件を満たす銘柄が max_stocks を超えるときだけ、並べて絞る。順番は、優良の候補 → 利回りが3〜5%の銘柄(過去の検証で、その後が良かった水準)
     → 残り(利回りの低い順。高利回りほど、減配の罠が増えるため)。簡易の買い時スコアは、検証で、その後のリターンと逆の関係だったため、使わない。
     """
     meta = universe_meta(universe)
     lo, hi = cfg["min_yield"], cfg["max_yield"]
+    q = cfg.get("quality") or {}
+    # 優良の候補の、利回りの上限。長く配当を守ってきた銘柄が、ショック(株価の急落)で、利回りが跳ね上がっても、外さない。
+    # 書かない: 高利回りと同じ上限(max_yield)。null: 上限なし。数: その値(%)
+    qhi = q["max_yield"] if "max_yield" in q else hi
+    qhi = float("inf") if qhi is None else qhi
     total = cfg["max_stocks"]
     cand = {c: st for c, st in stats.items() if c not in watch_codes and c in meta}
 
-    q = cfg.get("quality") or {}
     quality = set()
     if q.get("enabled"):
         min_turnover = q.get("min_turnover_man", 0) * 1e4   # 流動性が足りない銘柄は、どのみち優良になれないので、枠を使わない
         quality = {c for c, st in cand.items()
-                   if q["min_yield"] <= st["yield"] <= hi
+                   if q["min_yield"] <= st["yield"] <= qhi
                    and st["nocut_years"] >= q["min_nocut_years"] and st["increase_years"] >= q.get("min_increase_years", 0)
                    and (st.get("turnover") is None or st["turnover"] >= min_turnover)}
     min_nocut = cfg.get("min_nocut_years", 0)

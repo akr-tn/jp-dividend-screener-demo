@@ -40,7 +40,8 @@ def candidates():
         stats = screen.screen_stats([c for c, *_ in uni])
         picked = screen.pick(stats, uni, cfg, {t["code"] for t in watch})
         by = {w: sum(p["reason"] == w for p in picked) for w in ("高利回り", "優良")}
-        print(f"screened in: {len(picked)} (高利回り {by['高利回り']} / 優良 {by['優良']}; yield {cfg['min_yield']}-{cfg['max_yield']}%)")
+        qmax = (cfg.get("quality") or {}).get("max_yield", cfg["max_yield"])
+        print(f"screened in: {len(picked)} (高利回り {by['高利回り']} / 優良 {by['優良']}; yield {cfg['min_yield']}-{cfg['max_yield']}%, 優良は上限 {'なし' if qmax is None else f'{qmax}%'})")
         out += [with_market(p) for p in picked]
     except Exception as e:
         print(f"SCREENING FAILED, watchlist only: {e}")

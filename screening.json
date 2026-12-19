@@ -8,6 +8,7 @@
   "quality": {
     "enabled": true,
     "min_yield": 3,
+    "max_yield": null,
     "min_nocut_years": 10,
     "min_increase_years": 0,
     "max_payout": 50,
