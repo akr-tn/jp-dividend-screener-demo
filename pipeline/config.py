@@ -46,7 +46,7 @@ def load_screening() -> dict:
 # 詳細の画面だけで使う、重い項目(全体の約75%)。一覧の stocks.json からは外し、銘柄ごとの public/data/stock/<コード>.json に出す。
 # 詳細を開いたときだけ読むので、スマホの最初の読み込みが軽くなる(約19MB → 約4MB。圧縮後は約3.9MB → 約0.5MB)
 DETAIL_FIELDS = ("annual_dividends", "dividend_check", "yield_history", "price_history", "financials", "quarters",
-                 "business", "industry_en", "website", "employees", "extras", "trends")
+                 "business", "industry_en", "website", "employees", "extras", "trends", "more")
 
 
 def detail_dir() -> Path:

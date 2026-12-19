@@ -7,6 +7,7 @@ from bisect import bisect_right
 
 from .classify import resolve_size, style_for
 from . import dividends as dividend_calc
+from .more import build_more
 from .config import quality_criteria
 from .checklist import build_checklist
 from .extras import build_extras
@@ -652,6 +653,7 @@ def build(raw, today=None, quality=None):
         "dividend_check": dv["check"],
         "yield_history": yh, "price_history": weekly(recent),
         "trends": trends,   # 決算期ごとの推移(詳細の「財務の推移」のグラフ用)
+        "more": build_more(raw),   # ほかの指標(Yahooの値のうち、画面・採点に使っていなかったもの)。判定には使わない
         "financials": [{k: v for k, v in f.items() if k != "period_end"} for f in fin_eps],   # EPSは、補った値(取れない期は 純利益÷株式数)
         "quarters": (raw.get("quarterly") or [])[-5:],
         "updated": today.isoformat(),
