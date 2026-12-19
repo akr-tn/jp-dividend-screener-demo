@@ -43,6 +43,14 @@ describe("3つの点数(割安度・安定性・成長性)", () => {
 });
 
 describe("filterStocks", () => {
+  it("借金: 無借金のみ / 実質無借金以上。判定できない銘柄(金融業など)は、どちらでも出ない", () => {
+    const withDebt = (st: Stock, d: Stock["metrics"]["debt_status"]): Stock => ({ ...st, metrics: { ...st.metrics, debt_status: d } });
+    const free = withDebt(A, "無借金"), net = withDebt(B, "実質無借金"), has = withDebt(C, "有借金"), unknown = stock("4444", "デルタ", {});
+    const all = [free, net, has, unknown];
+    expect(filterStocks(all, { ...defaultFilters, debtFree: "free" }, none)).toEqual([free]);
+    expect(filterStocks(all, { ...defaultFilters, debtFree: "net" }, none)).toEqual([free, net]);
+    expect(filterStocks(all, defaultFilters, none)).toEqual(all);
+  });
   it("検索はコードと銘柄名に効く", () => {
     expect(filterStocks([A, B, C], { ...defaultFilters, query: "ベータ" }, none)).toEqual([B]);
     expect(filterStocks([A, B, C], { ...defaultFilters, query: "1111" }, none)).toEqual([A]);

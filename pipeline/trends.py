@@ -57,10 +57,11 @@ def build_trends(raw, prices, annual):
             "dps": round(dps, 2) if dps is not None else None,
             "op_margin": _pct(op, rev), "net_margin": _pct(ni, rev),
             "revenue_growth": _growth(rev, prev and prev["revenue"]), "profit_growth": _growth(ni, prev and prev["net_income"]),
-            "roe": _pct(ni, eq), "equity_ratio": _pct(eq, assets),
+            "roe": _pct(ni, eq), "roa": _pct(ni, assets), "equity_ratio": _pct(eq, assets),
             "payout": _pct(dps, eps) if eps and eps > 0 else None,
             "per": round(px / eps, 1) if px and eps and eps > 0 else None,
             "pbr": round(px / (eq / sh), 2) if px and eq and sh and eq > 0 and sh > 0 else None,
+            "debt": (b or {}).get("debt"), "cash": (b or {}).get("cash"),
             "op_cf": op_cf, "inv_cf": (c or {}).get("inv_cf"), "fin_cf": (c or {}).get("fin_cf"), "fcf": fcf,
         }
         rows.append(row)

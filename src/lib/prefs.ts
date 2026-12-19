@@ -56,6 +56,7 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
       cause: f.cause === "increase" || f.cause === "drop" ? f.cause : "",
       market: f.market === "プライム" || f.market === "スタンダード" || f.market === "グロース" ? f.market : "",
       policyType: isPolicyType(f.policyType) ? f.policyType : "",
+      debtFree: f.debtFree === "free" || f.debtFree === "net" ? f.debtFree : "",
       sector: typeof f.sector === "string" && f.sector.length <= 40 ? f.sector : "",   // 業種の名前。データにない名前でも、そのまま持つ(選択肢にない名前は、画面側で足す)
       fyMonth: typeof f.fyMonth === "number" && Number.isInteger(f.fyMonth) && f.fyMonth >= 1 && f.fyMonth <= 12 ? f.fyMonth : 0,
       earnDays: typeof f.earnDays === "number" && f.earnDays > 0 && f.earnDays <= 366 ? Math.round(f.earnDays) : 0,

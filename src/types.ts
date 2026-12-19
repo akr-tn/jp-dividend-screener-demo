@@ -91,6 +91,13 @@ export interface Metrics {
   div_chg_fy?: number | null;
   /** 自己資本比率(%)。金融業・総資産が取れない銘柄はnull(古いデータには、ない) */
   equity_ratio?: number | null;
+  /** ROA(総資産利益率, %)=直近の決算の純利益÷期末の総資産(古いデータには、ない) */
+  roa?: number | null;
+  /** 借金の状態: 無借金(有利子負債ゼロ)・実質無借金(現金等≧有利子負債)・有借金。金融業・有利子負債が取れない銘柄はnull(古いデータには、ない) */
+  debt_status?: DebtStatus | null;
+  /** 判定に使った、有利子負債と現金等(円。直近の決算) */
+  debt_amt?: number | null;
+  cash_amt?: number | null;
   /** EPS(1株利益)の年平均成長率(%)と、使った期の数。概算。最初か最後が赤字ならnull(古いデータには、ない) */
   eps_cagr?: number | null;
   eps_years?: number | null;
@@ -204,6 +211,8 @@ export interface Trend {
   /** 比率(%) */
   op_margin: number | null; net_margin: number | null; revenue_growth: number | null; profit_growth: number | null;
   roe: number | null; equity_ratio: number | null; payout: number | null;
+  /** ROA(%)・有利子負債・現金等(円)。古いデータには、ない */
+  roa?: number | null; debt?: number | null; cash?: number | null;
   /** 決算期末の株価で見た倍率 */
   per: number | null; pbr: number | null;
   /** キャッシュフロー(営業・投資・財務・フリー) */
@@ -228,6 +237,8 @@ export type Style = "ディフェンシブ" | "景気敏感" | "中間";
 export type Market = "プライム" | "スタンダード" | "グロース";
 
 /** 配当方針の種類(pipeline/metrics.py の POLICY_TYPES と、同じ並び) */
+export type DebtStatus = "無借金" | "実質無借金" | "有借金";
+
 export type PolicyType = "累進配当" | "安定配当" | "配当性向目標" | "DOE目標" | "業績連動" | "その他" | "未確認";
 
 export interface Stock {

@@ -57,6 +57,8 @@ const SOURCES: Record<string, { source: string; fields?: string[] }> = {
   pos52: { source: "計算。株価の履歴の、直近約250営業日(1年)の終値の、安値〜高値のなかでの位置です(終値ベースで、日中の高値・安値ではありません)。", fields: ["Close"] },
 
   roe: { source: "Yahooの値(Yahooが出している、自己資本利益率)。", fields: ["returnOnEquity"] },
+  roa: { source: "計算。直近の決算の純利益(損益計算書) ÷ 同じ決算期末の総資産(貸借対照表)。Yahooが出しているROAの値は使いません。", fields: ["Net Income", "Total Assets"] },
+  "debt-free": { source: "Yahooの貸借対照表の「有利子負債(Total Debt)」と、「現金・短期投資(Cash Cash Equivalents And Short Term Investments)」の、直近の決算の値から判定します。", fields: ["Total Debt", "Cash Cash Equivalents And Short Term Investments"] },
   "op-margin": { source: "Yahooの値(Yahooが出している、営業利益率)。", fields: ["operatingMargins"] },
   eps: { source: "損益計算書の「希薄化後EPS」。日本株ではほぼ取れないので、取れない期は、損益計算書の純利益 ÷ 貸借対照表の発行済み株式数で補います。成長率は、取れた直近4〜5期の、最初と最後から出す計算です。BPSは、貸借対照表の自己資本 ÷ 発行済み株式数。", fields: ["Diluted EPS", "Net Income", "Ordinary Shares Number", "Stockholders Equity"] },
   growth: { source: "Yahooの値(売上の成長率・利益の成長率)。Yahooが出している、直近の決算の前年比の成長率で、取り方はYahoo任せです。ウォッチの「売上高」は、損益計算書の売上高(Total Revenue)の、直近の決算期の推移です。", fields: ["revenueGrowth", "earningsGrowth", "Total Revenue"] },
@@ -338,6 +340,18 @@ export function buildGlossary(c: QualityCriteria): Section[] {
           summary: "純利益 ÷ 自己資本。株主のお金で、どれだけ稼いでいるか。",
           body: ["8%以上を目安にします(10%以上で、満点)。優良銘柄の基準では、" + c.min_roe + "%以上です。借入が多い会社は、ROEが高く出ることがあるので、自己資本比率とあわせて見ます。"],
           where: "詳細・優良の基準",
+        },
+        {
+          id: "roa", name: "ROA(総資産利益率)", aka: ["roa", "総資産利益率"],
+          summary: "純利益 ÷ 総資産。借入も含めた、会社の全部のお金で、どれだけ稼いでいるか。",
+          body: ["ROEは自己資本だけで見ますが、ROAは借入を含む総資産で見るので、借入で、見かけのROEを高くしている会社を見分けられます。業種で水準が大きく違い(銀行・不動産・リースなどは低い)、5%以上あれば、高めです。判定の点数には、使っていません(詳細に、参考で出します)。"],
+          where: "詳細(指標・財務の推移のグラフ)",
+        },
+        {
+          id: "debt-free", name: "無借金・実質無借金", aka: ["無借金", "無借金経営", "実質無借金", "有利子負債"],
+          summary: "無借金=有利子負債(借入金・社債)がゼロ。実質無借金=現金・短期投資が、有利子負債以上ある。",
+          body: ["直近の決算の値で判定します。Yahooの有利子負債には、リース債務が入ることがあるので、実際は借入がなくても、「有借金」と出ることがあります。金融業(銀行・保険など)は、預金や保険の負債も入るので、判定しません。一覧の絞り込み「借金」で、「無借金のみ」「実質無借金以上」を選べます。判定の点数には、使っていません。"],
+          where: "詳細(指標)・一覧の絞り込み",
         },
         {
           id: "op-margin", name: "営業利益率", aka: ["利益率"],
