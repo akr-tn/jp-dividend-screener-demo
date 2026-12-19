@@ -15,7 +15,7 @@ def st(code, label="様子見", quality=False, price=100.0, ttm=3.0, nocut=5, ch
                        "groups": [{"key": "value", "score": 10}, {"key": "stability", "score": 20}, {"key": "growth", "score": 30}],
                        "categories": [{"key": "yield", "score": 7}], "reliability": {"rate": 0.95}},
             "metrics": {"price": price, "price_date": "2026-12-01", "ttm_dividend": ttm, "nocut_years": nocut, "yield": 3.0, "per": 12.34567, "fy_month": 3, "is_financial": False,
-                        "earnings_stable": True, "latest_loss": False,
+                        "earnings_stable": True, "latest_loss": False, "roa": 4.567, "debt_status": "実質無借金", "debt_amt": 1234567.8, "cash_amt": 2345678.9,
                         "fcf_cover_multi": {"ratio": 1.234, "years": 4, "negative_years": 1},
                         "quarter_yoy": {"items": {"revenue": {"pct": 5.123}, "op_income": {"pct": None, "kind": "赤字転落"}}}}}
 
@@ -61,6 +61,8 @@ def test_record_keeps_context_and_extras():
     assert (x["fcf_cover_ratio"], x["fcf_cover_years"], x["fcf_negative_years"]) == (1.2, 4, 1)     # FCFの辞書を、平らにする
     assert x["rev_yoy"] == 5.1 and x["op_yoy"] is None                              # 赤字転落などで、率が出ない四半期は None
     assert x["earnings_stable"] == 1 and x["latest_loss"] == 0                      # 真偽は 1/0
+    assert x["debt_status"] == "実質無借金" and x["debt_amt"] == 1234568 and x["cash_amt"] == 2345679      # 借金の状態は文字のまま、金額は整数
+    assert dict(zip(r["m"], row[12]))["roa"] == 4.6                                  # ROAは、数値の指標に入る
     assert len(row) == 15 and len(row[14]) == len(livelog.EXTRA_KEYS)
 
 
