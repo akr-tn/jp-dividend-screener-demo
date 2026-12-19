@@ -137,7 +137,7 @@ table.full th.stock-cell,table.full th.code-cell,table.full th.fav-cell{backgrou
 .col-fav{width:44px}.col-code{width:64px}.col-sector{width:132px}.col-size{width:80px}.col-style{width:124px}
 .col-price,.col-yield{width:116px}.col-avg{width:92px}.col-yieldDev{width:100px}.col-inc,.col-nocut{width:84px}.col-buy{width:124px}.col-valueScore,.col-stability,.col-growth{width:80px}.col-pass{width:80px}.col-final{width:72px}
 table.simple .col-pass{width:60px}table.simple .col-final{width:52px}   /* かんたん: 銘柄名の幅を残すため、狭く */
-.col-market{width:116px}.col-reach{width:84px}.col-payout{width:84px}.col-per,.col-pbr{width:72px}.col-mix{width:72px}.col-lastBuy{width:112px}   /* くわしく表示の、追加の列 */
+.col-market{width:116px}.col-reach{width:84px}.col-payout{width:84px}.col-per,.col-pbr{width:72px}.col-mix{width:72px}.col-lastBuy{width:112px}.col-policy{width:56px}   /* くわしく表示の、追加の列 */
 table.full .col-stock{width:340px}
 @media(min-width:701px){table.full .col-sector{width:148px}table.full .col-market{width:124px}table.full .col-style{width:132px}}   /* PCのくわしくは、文字の列(銘柄・業種・市場・景気区分)だけ、少し広げる。数値の列は、間隔をそろえたので、変えない */
 table.full .col-lastBuy{width:120px}   /* 総合(.col-buy。かんたんと共通)は、中身が約66pxで、右寄せ。隣の列の中身との間が、チェックの列と同じ約45pxになる幅(112px)。広いと、間だけが空いて見える。決算日は、中身が約52px */
@@ -184,6 +184,8 @@ table.simple th,table.full th{word-break:keep-all;overflow-wrap:anywhere}   /* �
 table.simple .size-cap{display:none}   /* 規模の下段の時価総額は、くわしくだけ(かんたんは、狭いので出さない) */
 .wide-only,.mid-only{display:none}
 col.wide-only,col.mid-only{display:none}
+.xwide-only{display:none}col.xwide-only{display:none}
+@media(min-width:1900px){.xwide-only{display:table-cell}col.xwide-only{display:table-column}}   /* くわしくの配当方針の列: 1900px以上だけ(フルHDのモニター。スクロールバーの分を引いても入る)。狭いと、銘柄の列が潰れるため */
 @media(min-width:600px){.mid-only{display:table-cell}col.mid-only{display:table-column}}   /* チェック・総合点(参考)(かんたん)。スマホ(縦)では隠す */
 .empty{margin:0;padding:24px 12px;text-align:center;color:var(--mut)}
 @media(min-width:1200px){

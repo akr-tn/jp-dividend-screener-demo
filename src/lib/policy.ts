@@ -11,6 +11,15 @@ export const POLICY_TYPES: { type: PolicyType; note: string }[] = [
   { type: "未確認", note: "会社の公式資料で、確認できていない" },
 ];
 
+/** 一覧の列に出す、短い名前(列が狭いので、2〜3文字)。詳しい説明は、マウスを乗せると出る */
+export const POLICY_SHORT: Record<PolicyType, string> = { 累進配当: "累進", 安定配当: "安定", 配当性向目標: "性向", DOE目標: "DOE", 業績連動: "連動", その他: "他", 未確認: "-" };
+
+/** 並べ替えの順(POLICY_TYPES の並び: 累進配当が先頭)。種類が付いていない銘柄は null(いつも末尾) */
+export const policyRank = (t: PolicyType | undefined | null): number | null => {
+  const i = POLICY_TYPES.findIndex((p) => p.type === t);
+  return i < 0 ? null : i;
+};
+
 export const isPolicyType = (v: unknown): v is PolicyType => POLICY_TYPES.some((p) => p.type === v);
 export const policyNote = (t: PolicyType): string => POLICY_TYPES.find((p) => p.type === t)?.note ?? "";
 
