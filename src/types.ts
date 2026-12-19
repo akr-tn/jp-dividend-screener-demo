@@ -91,6 +91,8 @@ export interface Metrics {
   div_chg_fy?: number | null;
   /** 自己資本比率(%)。金融業・総資産が取れない銘柄はnull(古いデータには、ない) */
   equity_ratio?: number | null;
+  /** 営業CF ÷ 配当の支払額(倍。直近の決算期。無配・取れなければnull。古いデータには、ない) */
+  cash_div_cover?: number | null;
   /** ROA(総資産利益率, %)=直近の決算の純利益÷期末の総資産(古いデータには、ない) */
   roa?: number | null;
   /** 借金の状態: 無借金(有利子負債ゼロ)・実質無借金(現金等≧有利子負債)・有借金。金融業・有利子負債が取れない銘柄はnull(古いデータには、ない) */

@@ -7,7 +7,7 @@
   - 利回り 15: 利回りの水準 10 + 利回りの位置(過去比) 5
   - 株価の割安度 16: PER・PBRの自己履歴比、株価位置、PER・PBR、同業比
   - タイミング 9: 200日移動平均との乖離 4 + RSI 3 + 52週レンジ内の位置 2
-  - 配当の安定性 18: 非減配 4 + 配当性向 5 + 黒字の継続 4 + フリーCFによる配当カバー 5
+  - 配当の安定性 18: 非減配 4 + 配当性向 5 + 黒字の継続 3 + フリーCFによる配当カバー 3 + 営業CFによる配当カバー 3
   - 財務 8: 有利子負債 3 + 流動比率 2 + 自己資本比率 3
   - 株価の安定性・流動性 4: 株価の変動 2 + 売買代金 2
   - 成長(配当・利益) 12: 配当の年平均成長率 5 + 連続増配 3 + 利益成長 4
@@ -239,6 +239,16 @@ def _fcf_coverage(m) -> Optional[Rule]:
     return Rule(STABILITY, 8, pts, v >= 1, f"フリーCFによる配当カバー {v:.1f}倍(直近1年。1倍以上で配当を賄えている)")
 
 
+def _opcf_cover(m) -> Optional[Rule]:
+    """営業CF ÷ 配当の支払額(直近の決算期)。フリーCFは、設備投資の多い年に赤字に振れるので、本業の稼ぎで配当を払えているかを、
+    営業CFで見る。金融業(営業CFの見方が違う)・無配・営業CFが取れない銘柄は、対象外(None)"""
+    v = m.get("cash_div_cover")
+    if v is None or m.get("is_financial"):
+        return None
+    pts = 8 if v >= 3 else 6 if v >= 2 else 4 if v >= 1.2 else 2 if v >= 1 else 0
+    return Rule(STABILITY, 8, pts, v >= 1, f"営業CFによる配当カバー {v:.1f}倍(直近の決算期の営業CF ÷ 配当の支払額。1倍以上で、本業の稼ぎで配当を払えている)")
+
+
 # --- 成長性(8) ---
 def _dividend_cagr(m) -> Optional[Rule]:
     g = m.get("dividend_cagr")
@@ -327,7 +337,7 @@ RULES: list[Callable[[dict], Optional[Rule]]] = [
     _yield_level, _yield_position, _per_vs_self, _pbr_vs_self, _price_position, _per, _pbr, _sector_relative,
     _nocut, _payout, _earnings_stable, _increase,
     _debt_to_equity, _current_ratio, _equity_ratio,
-    _fcf_coverage,
+    _fcf_coverage, _opcf_cover,
     _dividend_cagr, _revenue_growth, _earnings_growth, _eps_cagr,
     _roe, _op_margin,
     _ma200, _rsi, _pos52,
@@ -342,7 +352,7 @@ WEIGHTS = {
     "_per_vs_self": 4, "_pbr_vs_self": 3, "_price_position": 3, "_per": 2, "_pbr": 2, "_sector_relative": 2,
     "_ma200": 4, "_rsi": 3, "_pos52": 2,
     # 安定性 30 = 配当の安定性 18 + 財務・流動性 12
-    "_nocut": 4, "_payout": 5, "_earnings_stable": 4, "_fcf_coverage": 5,
+    "_nocut": 4, "_payout": 5, "_earnings_stable": 3, "_fcf_coverage": 3, "_opcf_cover": 3,
     "_debt_to_equity": 3, "_current_ratio": 2, "_equity_ratio": 3, "_volatility": 2, "_liquidity": 2,
     # 成長性 30 = 成長(配当・利益) 12 + 収益性 18
     "_dividend_cagr": 5, "_increase": 3, "_earnings_growth": 4,
@@ -368,6 +378,7 @@ RULE_INFO = {
     "_rsi": (TIMING, "RSI(14日)"), "_pos52": (TIMING, "52週レンジ内の位置"),
     "_nocut": (STABILITY, "非減配年数"), "_payout": (STABILITY, "配当性向"),
     "_earnings_stable": (STABILITY, "純利益の黒字継続"), "_fcf_coverage": (STABILITY, "フリーCFの配当カバー"),
+    "_opcf_cover": (STABILITY, "営業CFの配当カバー"),
     "_debt_to_equity": (HEALTH, "有利子負債/自己資本"), "_current_ratio": (HEALTH, "流動比率"),
     "_equity_ratio": (HEALTH, "自己資本比率"), "_volatility": (MARKET, "株価の変動"), "_liquidity": (MARKET, "売買代金"),
     "_dividend_cagr": (GROWTH, "配当の年平均成長率"), "_increase": (GROWTH, "連続増配"), "_earnings_growth": (GROWTH, "利益成長"),
@@ -421,9 +432,9 @@ RELIABILITY_HIGH = 0.85    # 取得率が、これ以上で、重要な指標が
 
 def not_applicable(name: str, m: dict) -> Optional[str]:
     """取得できなかった指標のうち、構造的に当てはまらないもの(対象外)の理由。取得失敗(欠損)なら None"""
-    if m.get("is_financial") and name in ("_equity_ratio", "_debt_to_equity", "_current_ratio", "_fcf_coverage"):
+    if m.get("is_financial") and name in ("_equity_ratio", "_debt_to_equity", "_current_ratio", "_fcf_coverage", "_opcf_cover"):
         return "金融業(銀行・保険・証券など)は、財務の見方が違う"
-    if name == "_fcf_coverage" and not m.get("ttm_dividend"):
+    if name in ("_fcf_coverage", "_opcf_cover") and not m.get("ttm_dividend"):
         return "無配(直近12か月の配当がない)"
     if m.get("latest_loss") and name in ("_per", "_per_vs_self", "_payout"):
         return "赤字(利益がマイナス)のため、意味がない"

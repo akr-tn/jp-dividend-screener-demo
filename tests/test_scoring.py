@@ -5,7 +5,7 @@ GOOD = {
     "earnings_stable": True, "increase_years": 6, "dividend_cagr": 8, "revenue_growth": 6, "earnings_growth": 12,
     "roe": 12, "op_margin": 12, "ma200_dev": -8, "pos52": 20, "yield": 4.0, "annual_years": 8,
     "per_vs_sector": 0.7, "pbr_vs_sector": 0.7, "debt_to_equity": 30, "current_ratio": 2.0,
-    "fcf_coverage": 2.5, "volatility": 15, "avg_turnover": 5e8, "equity_ratio": 60, "eps_cagr": 12, "eps_years": 5,
+    "fcf_coverage": 2.5, "cash_div_cover": 3.5, "volatility": 15, "avg_turnover": 5e8, "equity_ratio": 60, "eps_cagr": 12, "eps_years": 5,
     "yield_pct_3y": 90, "yield_pct_5y": 90, "per_vs_self": 0.6, "per_median": 16.0, "per_hist_n": 4,
     "pbr_vs_self": 0.6, "pbr_median": 1.5, "pbr_hist_n": 4, "price_pos": 10, "drawdown_3y": -35, "rsi14": 25,
 }
@@ -14,7 +14,7 @@ BAD = {
     "earnings_stable": False, "increase_years": 0, "dividend_cagr": -5, "revenue_growth": -8, "earnings_growth": -20,
     "roe": 2, "op_margin": 1, "ma200_dev": 30, "pos52": 95, "yield": 2.0, "annual_years": 8,
     "per_vs_sector": 1.8, "pbr_vs_sector": 2.0, "debt_to_equity": 400, "current_ratio": 0.5,
-    "fcf_coverage": -1.0, "volatility": 60, "avg_turnover": 2e7, "equity_ratio": 10, "eps_cagr": -8, "eps_years": 5,
+    "fcf_coverage": -1.0, "cash_div_cover": 0.5, "volatility": 60, "avg_turnover": 2e7, "equity_ratio": 10, "eps_cagr": -8, "eps_years": 5,
     "yield_pct_3y": 5, "yield_pct_5y": 5, "per_vs_self": 1.6, "per_median": 15.0, "per_hist_n": 4,
     "pbr_vs_self": 1.5, "pbr_median": 1.2, "pbr_hist_n": 4, "price_pos": 95, "drawdown_3y": -2, "rsi14": 80,
 }
@@ -80,7 +80,7 @@ def test_health_and_cashflow_rules():
     sig = buy_signal(weak)
     cats = {c["key"]: c for c in sig["categories"]}
     assert cats["health"]["score"] == 0 and cats["market"]["score"] == 0   # 負債・流動比率・自己資本比率、株価の変動・売買代金が、すべて最低
-    assert cats["stability"]["score"] == cats["stability"]["max"] - 5   # フリーCFのカバーだけが、0点になる(配当の安定性の、5点分)
+    assert cats["stability"]["score"] == cats["stability"]["max"] - 3   # フリーCFのカバーだけが、0点になる(配当の安定性の、3点分)
     assert sig["score"] < buy_signal(GOOD)["score"]
 
 
@@ -304,7 +304,7 @@ def test_reliability_full_data_is_high():
 def test_reliability_excludes_not_applicable_from_the_rate():
     m = {k: v for k, v in {**GOOD, "ttm_dividend": 0, "is_financial": True}.items() if k not in ("fcf_coverage", "equity_ratio", "debt_to_equity", "current_ratio")}
     r = buy_signal(m)["reliability"]
-    assert {x["name"] for x in r["na"]} == {"フリーCFの配当カバー", "自己資本比率", "有利子負債/自己資本", "流動比率"}
+    assert {x["name"] for x in r["na"]} == {"フリーCFの配当カバー", "営業CFの配当カバー", "自己資本比率", "有利子負債/自己資本", "流動比率"}
     assert r["missing"] == [] and r["rate"] == 1.0 and r["passed"]       # 対象外は、欠損に数えない。財務のグループも、対象外なので、不足にならない
 
 
@@ -333,3 +333,20 @@ def test_fcf_coverage_prefers_multi_year_and_one_negative_year_is_not_a_cliff():
     single = _fcf_coverage({"fcf_coverage": -0.5})
     assert single.pts == 0 and "直近1年" in single.text                          # 複数年が取れなければ、これまでどおり
     assert _fcf_coverage({"fcf_cover_multi": {**multi, "ratio": 0.6}}).pts == 0   # 合計でも賄えていなければ、減点
+
+
+def test_opcf_cover_tiers_and_exclusions():
+    from pipeline.scoring import WEIGHTS, _scaled, _opcf_cover, not_applicable
+    pts = lambda v: _scaled(_opcf_cover, {"cash_div_cover": v}).pts
+    assert pts(3.0) == WEIGHTS["_opcf_cover"] and pts(0.9) == 0                       # 3倍以上で満点、1倍未満は0点
+    assert pts(2.0) > pts(1.2) > pts(1.0) > pts(0.9)                                    # 倍率が高いほど、点が高い
+    assert _opcf_cover({"cash_div_cover": 5.0}).ok is True and _opcf_cover({"cash_div_cover": 0.8}).ok is False
+    assert _opcf_cover({}) is None and _opcf_cover({"cash_div_cover": None}) is None   # 取れなければ、対象外(減点しない)
+    assert _opcf_cover({"cash_div_cover": 3.0, "is_financial": True}) is None          # 金融業は、営業CFの見方が違う
+    assert "金融業" in not_applicable("_opcf_cover", {"is_financial": True}) and "無配" in not_applicable("_opcf_cover", {"ttm_dividend": 0})
+    assert not_applicable("_opcf_cover", {"ttm_dividend": 50}) is None                  # 配当があるのに取れない=取得できず(欠損)
+
+
+def test_quarterly_trend_is_not_scored():
+    q = {"period_end": "2026-09-30", "stale": False, "items": {"op_income": {"kind": "pct", "pct": -50.0}, "net_income": {"kind": "赤字転落", "pct": None}}}
+    assert buy_signal({**GOOD, "quarter_yoy": q})["score"] == buy_signal(GOOD)["score"]     # 四半期の前年比は、表示・記録だけで、点数に入れない

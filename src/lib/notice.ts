@@ -4,6 +4,7 @@ export type NoticeKind = "buy" | "target" | "warning" | "label";
 export interface NoticeEvent {
   code: string; name: string | null; kind: NoticeKind;
   from?: Label; to?: Label; up?: boolean; warnings?: string[]; yield?: number | null; buy_yield?: number | null;
+  why?: string[];       // なぜ、そうなったか(前回との数字の違い)。古い通知には、ない
 }
 export interface NoticeRun { at: string; prev_at: string | null; events: NoticeEvent[] }
 export interface NoticeData { runs: NoticeRun[] }

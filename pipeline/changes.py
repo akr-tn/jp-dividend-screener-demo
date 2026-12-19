@@ -13,6 +13,39 @@ def _label(s):
     return (s.get("signal") or {}).get("label")
 
 
+def _pct(a, b):
+    return None if not a or b is None else (b - a) / a * 100
+
+
+def why_changed(prev: dict, new: dict) -> list[str]:
+    """なぜ、そうなったか。前回との、数字の違いを、短い文にして並べる(判定の点を動かした観点・株価・利回り・年間配当・優良)。
+    詳しいルールごとの点は、更新のたびに上書きされるので、ここでは、一覧にある値だけで説明する。"""
+    out = []
+    sp, sn = prev.get("signal") or {}, new.get("signal") or {}
+    if sp.get("score") is not None and sn.get("score") is not None and sp["score"] != sn["score"]:
+        out.append(f"総合点 {sp['score']}→{sn['score']}")
+    cp = {c.get("key"): c for c in sp.get("categories") or []}
+    moves = []
+    for c in sn.get("categories") or []:
+        a = (cp.get(c.get("key")) or {}).get("score")
+        if a is not None and c.get("score") is not None and c["score"] != a:
+            moves.append((abs(c["score"] - a), c["score"] - a, c.get("label") or c.get("key")))
+    for _, d, label in sorted(moves, reverse=True)[:2]:
+        out.append(f"{label} {d:+d}点")
+    mp, mn = prev.get("metrics") or {}, new.get("metrics") or {}
+    px = _pct(mp.get("price"), mn.get("price"))
+    if px is not None and abs(px) >= 1:
+        out.append(f"株価 {px:+.1f}%({mp['price']:,.0f}→{mn['price']:,.0f}円)")
+    if mp.get("yield") is not None and mn.get("yield") is not None and abs(mn["yield"] - mp["yield"]) >= 0.05:
+        out.append(f"利回り {mp['yield']:.2f}→{mn['yield']:.2f}%")
+    dv = _pct(mp.get("ttm_dividend"), mn.get("ttm_dividend"))
+    if dv is not None and abs(dv) >= 1:
+        out.append(f"年間配当 {dv:+.1f}%({mp['ttm_dividend']:g}→{mn['ttm_dividend']:g}円)")
+    if bool(prev.get("quality")) != bool(new.get("quality")):
+        out.append("優良銘柄に追加" if new.get("quality") else "優良銘柄から外れた")
+    return out
+
+
 def diff_stock(prev: dict, new: dict) -> list[dict]:
     """1銘柄の、前回との違い。kind: buy(候補に到達)/ label(判定が変わった)/ warning(新しい警告)/ target(目安利回りに到達)"""
     ev = []
@@ -32,6 +65,10 @@ def diff_stock(prev: dict, new: dict) -> list[dict]:
     if tp is not None and tn is not None and tp > 0 >= tn:      # 目安の株価まで下がる必要があった(正)のが、届いた(0以下)
         ev.append({**base, "kind": "target", "yield": (new.get("metrics") or {}).get("yield"),
                    "buy_yield": (new.get("metrics") or {}).get("buy_yield")})
+    if ev:
+        why = why_changed(prev, new)       # 同じ銘柄の通知は、同じ理由を共有する
+        for e in ev:
+            e["why"] = why
     return ev
 
 

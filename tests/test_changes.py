@@ -66,3 +66,21 @@ def test_write_dataset_records_changes_against_the_previous_file(tmp_path, monke
     assert [e["kind"] for e in ev] == ["buy"]
     config.write_dataset([s_old], date(2026, 12, 18), sample=False, failed=[], generated_at="c", track_changes=False)
     assert len(json.loads(config.CHANGES_PATH.read_text())["runs"]) == 1       # 取り直していない再ビルドでは、増やさない
+
+
+def test_every_event_carries_the_reason_from_the_numbers_that_moved():
+    prev = st(label="検討")
+    prev["signal"].update(score=60, categories=[{"key": "yield", "label": "利回り", "score": 5}, {"key": "valuation", "label": "割安", "score": 8}])
+    prev["metrics"].update(price=1000.0, ttm_dividend=40.0)
+    new = st(label="買い時", warnings=["減配"])
+    new["signal"].update(score=72, categories=[{"key": "yield", "label": "利回り", "score": 11}, {"key": "valuation", "label": "割安", "score": 9}])
+    new["metrics"].update({"price": 900.0, "ttm_dividend": 44.0, "yield": 4.89})
+    new["quality"] = True
+    evs = diff_stock(prev, new)
+    assert {e["kind"] for e in evs} == {"buy", "warning"}
+    for e in evs:
+        assert e["why"][0] == "総合点 60→72"
+        assert "利回り +6点" in e["why"] and "割安 +1点" in e["why"]
+        assert "株価 -10.0%(1,000→900円)" in e["why"]
+        assert "年間配当 +10.0%(40→44円)" in e["why"] and "優良銘柄に追加" in e["why"]
+    assert diff_stock(st(), st()) == []                                         # 変化がなければ、通知も、理由もない

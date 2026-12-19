@@ -59,6 +59,7 @@ export default function NoticeList({ changes, loaded, live, mine, onOpen }: Prop
                   <button type="button" className="nt-name" onClick={() => onOpen(e.code)}>{e.code} {e.name}</button>
                   {mine.has(e.code) && <span className="nt-mine" title="ウォッチ・保有・お気に入りの銘柄">★</span>}
                   <span className="nt-text">{describe(e)}</span>
+                  {e.why && e.why.length > 0 && <span className="nt-why" title="前回の更新との、数字の違い">理由: {e.why.join(" / ")}</span>}
                 </li>
               ))}
             </ul>
