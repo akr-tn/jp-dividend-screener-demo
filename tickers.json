@@ -1859,5 +1859,13 @@
   "policy_checked": "2026-12-18",
   "name": "GX優先証券",
   "sector": "ETF(優先証券)"
+ },
+ {
+  "code": "4967",
+  "policy": "安定的な配当を基本に、連結業績を反映した配当で利益還元を向上させる。配当性向の数値目標は見つからなかった(第三者サイトの要約)。",
+  "policy_type": "安定配当",
+  "policy_source": "https://the-shashi.com/tse/4967/dividend/",
+  "policy_checked": "2026-12-19",
+  "name": "小林製薬"
  }
 ]
