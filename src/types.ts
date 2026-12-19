@@ -279,6 +279,17 @@ export interface Stock {
  * 詳細の画面だけで使う、重い項目(public/data/stock/<コード>.json)。一覧(stocks.json)には含まれず、詳細を開いたときに読む。
  * 古いデータ(分ける前)では、Stock の中に、同じ項目が入っている(lib/stockDetail.ts の detailOf が、どちらでも同じ形にする)
  */
+export interface MoreData {
+  /** 決算表の値の、最新の決算期の末日 */
+  fy: string | null;
+  v: Partial<Record<MoreKey, number>>;
+}
+export type MoreKey =
+  | "gross_margin" | "profit_margin" | "ebitda_margin" | "quick_ratio" | "total_cash" | "total_debt" | "book_value" | "ebitda"
+  | "ma50" | "ma200" | "avg_volume" | "avg_volume_10d" | "insiders_pct" | "eq_growth" | "last_dividend" | "ttm_dividend_yahoo"
+  | "gross_profit" | "ebit" | "interest_expense" | "depreciation" | "tax_rate" | "rnd"
+  | "working_capital" | "inventory" | "receivables" | "goodwill" | "minority" | "interest_coverage";
+
 export interface StockDetailData {
   /** 事業の説明(英語。Yahooは日本語を返さない)。古いデータには無い */
   business?: string | null;
@@ -288,6 +299,8 @@ export interface StockDetailData {
   employees?: number | null;
   /** 採点には使わない参考情報(予想PER・次の権利落ち日・配当の現金支払い・アナリスト目標など)。古いデータには無い */
   extras?: Extras;
+  /** ほかの指標(Yahooの値のうち、画面・採点に使っていなかったもの)。採点・判定には使わない。古いデータには無い */
+  more?: MoreData | null;
   annual_dividends: AnnualDividend[];
   dividend_check?: DividendCheck | null;
   yield_history: Point[];

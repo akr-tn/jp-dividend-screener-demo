@@ -11,7 +11,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 # yahoo.fetch() の出力(生データ)の形を変えたら上げる。古いキャッシュは使わず、全取得に戻る
-RAW_VERSION = 3   # 2: キャッシュフローに、投資CF・財務CF・フリーCFを追加(推移のグラフ用) / 3: 貸借対照表に、有利子負債(debt)を追加(無借金の判定用)
+RAW_VERSION = 4   # 2: キャッシュフローに、投資CF・財務CF・フリーCFを追加(推移のグラフ用) / 3: 貸借対照表に、有利子負債(debt)を追加(無借金の判定用) / 4: info の全項目(info)と、決算表の全行(statements)を追加(使っていない項目も、あとから分析できるように)
 # これより古い生データは使わず、取得し直す(古い株価を新しいものとして出さないため)
 MAX_AGE_DAYS = 7
 

@@ -16,6 +16,7 @@ import QuarterlyCard from "./QuarterlyCard";
 import SignalCard from "./SignalCard";
 import ChecklistCard from "./ChecklistCard";
 import PolicyCard from "./PolicyCard";
+import MoreCard from "./MoreCard";
 
 function Kpi({ label, children }: { label: string; children: ReactNode }) {
   return <div className="kpi"><div className="l">{label}</div><div className="v">{children}</div></div>;
@@ -167,6 +168,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
 
       {/* 決算期ごとの推移のグラフは、詳細の一番下に置く(上の方は、利回り・配当・判定を優先) */}
       {d?.trends && <TrendCharts rows={d.trends} />}
+      {d?.more && <MoreCard more={d.more} />}
     </section>
   );
 }

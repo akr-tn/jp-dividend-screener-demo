@@ -54,6 +54,36 @@ def calendar_earnings(t):
         return None
 
 
+def info_for_raw(info) -> dict:
+    """info を、生データに、丸ごと残す(いま使っていない項目も、あとから分析できるように)。数値・文字・真偽・日付(UNIX秒)の
+    1つの値だけ残す。事業の説明(長い文)は、profile に別に残しているので除く。リストや入れ子(役員など)は除く。"""
+    out = {}
+    for k, v in (info or {}).items():
+        if k == "longBusinessSummary" or isinstance(v, (list, dict, tuple, set)):
+            continue
+        if isinstance(v, bool) or v is None or isinstance(v, str):
+            out[k] = v[:200] if isinstance(v, str) else v
+        elif isinstance(v, (int, float)) and v == v and v not in (float("inf"), float("-inf")):
+            out[k] = v
+    return out
+
+
+def statement_all(df) -> dict:
+    """決算表(損益・貸借対照表・キャッシュフロー)を、取れた行すべてのまま残す。{期末日: {項目: 値}}。値が無い(NaN)項目は除く。"""
+    out = {}
+    for col in df.columns:
+        row = {}
+        for k in df.index:
+            try:
+                v = float(df.at[k, col])
+            except (TypeError, ValueError):
+                continue
+            if v == v and v not in (float("inf"), float("-inf")):
+                row[str(k)] = v
+        out[col.strftime("%Y-%m-%d")] = row
+    return out
+
+
 def info_ok(info) -> bool:
     """info が、取れているか。Yahooの認証(crumb)が無効になると、例外ではなく、空(または、中身のほとんどない)結果が返る。"""
     return bool(info) and bool(info.get("marketCap") or info.get("sharesOutstanding") or info.get("longBusinessSummary"))
@@ -119,7 +149,7 @@ def refill_info(raw):
     info = get_info(yf.Ticker(f"{raw['code']}.T"))
     if not info_ok(info):
         return raw
-    return {**raw, "profile": profile_from_info(info),
+    return {**raw, "profile": profile_from_info(info), "info": info_for_raw(info),
             "fundamentals": fundamentals_from_info(info, (raw.get("fundamentals") or {}).get("earnings_date"))}
 
 
@@ -167,9 +197,11 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
     recent = hist[["Close", "Volume"]].dropna().tail(60)
     avg_turnover = float((recent["Close"] * recent["Volume"]).mean()) if len(recent) else None
     info = get_info(t)
+    statements = {}       # 決算表の全行(使っていない行も、あとから分析できるように残す。追加のリクエストは、ない)
     fin = []
     try:
         df = t.financials
+        statements["income"] = statement_all(df)
         for col in df.columns:
             g = lambda k: (None if k not in df.index or df.at[k, col] != df.at[k, col] else float(df.at[k, col]))
             fin.append({"year": col.year, "period_end": col.strftime("%Y-%m-%d"), "revenue": first_value(df, col, ("Total Revenue", "Operating Revenue")),
@@ -182,6 +214,7 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
     quarterly = []
     try:
         qd = t.quarterly_income_stmt
+        statements["quarterly_income"] = statement_all(qd)
         for col in qd.columns:
             quarterly.append({"period_end": col.strftime("%Y-%m-%d"),
                               "revenue": first_value(qd, col, ("Total Revenue", "Operating Revenue")),
@@ -193,6 +226,7 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
     balance = []
     try:
         bs = t.balance_sheet
+        statements["balance"] = statement_all(bs)
         pick = lambda col, keys: next((float(bs.at[k, col]) for k in keys
                                        if k in bs.index and bs.at[k, col] == bs.at[k, col]), None)
         for col in bs.columns:
@@ -213,6 +247,7 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
     cashflow = []
     try:
         cf = t.cashflow
+        statements["cashflow"] = statement_all(cf)
         g = lambda col, k: (None if k not in cf.index or cf.at[k, col] != cf.at[k, col] else float(cf.at[k, col]))
         for col in cf.columns:
             div, iss = g(col, "Cash Dividends Paid"), g(col, "Net Common Stock Issuance")
@@ -234,6 +269,7 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
         "fundamentals": fundamentals_from_info(info, calendar_earnings(t) or iso_date(info.get("earningsTimestampStart") or info.get("earningsTimestamp"))),
         "full_on": date.today().isoformat(),   # 全部を取った日(決算などは、この日のもの)。差分の更新で、取り直すかどうかの判断に使う
         "financials": fin, "balance": balance, "cashflow": cashflow, "quarterly": quarterly,
+        "info": info_for_raw(info), "statements": statements,      # Yahooの、取れた値の全部(画面・採点に使っていない項目を含む)
     }
 
 
@@ -289,6 +325,7 @@ def merge_light(raw, light, today):
     info = light["info"]
     if info:    # info が取れなかったときは、前回の値のまま
         out["profile"] = profile_from_info(info)
+        out["info"] = info_for_raw(info)
         out["fundamentals"] = fundamentals_from_info(info, (raw.get("fundamentals") or {}).get("earnings_date"))   # 決算日は、全部取るときに更新する
     return out
 
