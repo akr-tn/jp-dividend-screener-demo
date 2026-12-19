@@ -11,4 +11,4 @@ jobs:
       - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
       - run: pip install -r requirements.txt
-      - run: python scripts_tmp/world_check.py
+      - run: PYTHONPATH=. python scripts_tmp/world_check.py
