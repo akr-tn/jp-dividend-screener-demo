@@ -1,19 +1,37 @@
 import { useMemo, useState } from "react";
-import type { Stock } from "../../types";
+import type { Label, Stock } from "../../types";
 import { filterEvents, LIVE_METRICS, liveTone, liveValue, type LiveCheck, type LiveMetricKey, type NoticeData, type NoticeEvent, type NoticeKind } from "../../lib/notice";
 import { labelText } from "../../lib/wording";
 import { updatedAt } from "../../lib/format";
 
-const KINDS: { key: NoticeKind; text: string; title: string }[] = [
-  { key: "buy", text: "候補に到達", title: "総合判定が、候補(スコア70以上で、重要な条件を満たす)になった" },
-  { key: "target", text: "目安利回りに到達", title: "株価が下がるなどして、利回りが、目安利回り(買い時の利回り)以上になった" },
-  { key: "warning", text: "新しい警告", title: "前の更新にはなかった警告(減配・赤字・配当性向・営業CF・FCFなど)が付いた" },
-  { key: "label", text: "判定の変化", title: "総合判定(注目・様子見・見送りなど)が変わった" },
+/**
+ * 通知のタグの色。種類は色で、良い・悪いは印(▲良い・▼悪い・!注意)で分ける。
+ * 候補に到達=緑(一覧の「候補」と同じ緑)/ 目安利回りに到達=青 / 新しい警告=橙(赤は、悪化だけに使う)/
+ * 判定の変化=上がった緑の枠・下がった赤の枠。
+ */
+const KINDS: { key: NoticeKind; text: string; title: string; mark: string; cls: string }[] = [
+  { key: "buy", text: "候補に到達", title: "総合判定が、候補(スコア70以上で、重要な条件を満たす)になった", mark: "▲", cls: "nt-k-buy" },
+  { key: "target", text: "目安利回りに到達", title: "株価が下がるなどして、利回りが、目安利回り(買い時の利回り)以上になった", mark: "▲", cls: "nt-k-target" },
+  { key: "warning", text: "新しい警告", title: "前の更新にはなかった警告(減配・赤字・配当性向・営業CF・FCFなど)が付いた", mark: "!", cls: "nt-k-warning" },
+  { key: "label", text: "判定の変化", title: "総合判定(注目・様子見・見送りなど)が変わった。▲は上がった(緑)・▼は下がった(赤)", mark: "▲▼", cls: "nt-k-label" },
 ];
 
+/** 一覧の判定のタグと、同じ形・同じ色(「注目 → 候補」) */
+function LabelChange({ e }: { e: NoticeEvent }) {
+  const tag = (l: Label) => <span className={`badge t-${labelText(l)}`}>{labelText(l)}</span>;
+  return <>{tag(e.from!)} → {tag(e.to!)}</>;
+}
+
+/** タグ(種類の文字と、印・色)。判定の変化は、上がったか下がったかで、印と色が変わる */
+function kindTag(e: NoticeEvent) {
+  const k = KINDS.find((x) => x.key === e.kind)!;
+  const down = e.kind === "label" && !e.up;
+  const mark = e.kind === "label" ? (e.up ? "▲" : "▼") : k.mark;
+  const cls = e.kind === "label" ? (e.up ? "nt-k-up" : "nt-k-down") : k.cls;
+  return <span className={`nt-kind ${cls}`} title={k.title}><b aria-hidden="true">{mark}</b> {k.text}{down ? "(低下)" : e.kind === "label" ? "(上昇)" : ""}</span>;
+}
+
 function describe(e: NoticeEvent): string {
-  if (e.kind === "buy") return `${labelText(e.from!)} → ${labelText(e.to!)}`;
-  if (e.kind === "label") return `${e.up ? "↑" : "↓"} ${labelText(e.from!)} → ${labelText(e.to!)}`;
   if (e.kind === "target") return `利回り ${e.yield?.toFixed(2) ?? "-"}% が、目安利回り ${e.buy_yield?.toFixed(2) ?? "-"}% に到達`;
   return (e.warnings ?? []).join(" / ");
 }
@@ -44,7 +62,7 @@ export default function NoticeList({ changes, loaded, live, mine, onOpen }: Prop
           <button type="button" className={scope === "all" ? "on" : ""} aria-pressed={scope === "all"} onClick={() => setScope("all")}>すべての銘柄</button>
         </div>
         {KINDS.map((k) => (
-          <label key={k.key} title={k.title}><input type="checkbox" checked={kinds.has(k.key)} onChange={() => toggle(k.key)} /> {k.text}</label>
+          <label key={k.key} title={k.title}><input type="checkbox" checked={kinds.has(k.key)} onChange={() => toggle(k.key)} /> <span className={`nt-mk ${k.cls}`} aria-hidden="true">{k.mark}</span> {k.text}</label>
         ))}
       </div>
       {runs.length === 0 && <p className="empty">まだ通知がありません。次の更新で、前回との違いが記録されます。</p>}
@@ -54,11 +72,11 @@ export default function NoticeList({ changes, loaded, live, mine, onOpen }: Prop
           {r.shown.length === 0 ? <p className="sub">該当する変化は、ありません。</p> : (
             <ul className="notice-list">
               {r.shown.map((e, i) => (
-                <li key={e.code + e.kind + i} className={`nt-${e.kind}${e.kind === "warning" || (e.kind === "label" && !e.up) ? " nt-bad" : ""}`}>
-                  <span className="nt-kind">{KINDS.find((k) => k.key === e.kind)!.text}</span>
+                <li key={e.code + e.kind + i} className={`nt-${e.kind}`}>
+                  {kindTag(e)}
                   <button type="button" className="nt-name" onClick={() => onOpen(e.code)}>{e.code} {e.name}</button>
                   {mine.has(e.code) && <span className="nt-mine" title="ウォッチ・保有・お気に入りの銘柄">★</span>}
-                  <span className="nt-text">{describe(e)}</span>
+                  <span className="nt-text">{e.kind === "buy" || e.kind === "label" ? <LabelChange e={e} /> : describe(e)}</span>
                   {e.why && e.why.length > 0 && <span className="nt-why" title="前回の更新との、数字の違い">理由: {e.why.join(" / ")}</span>}
                 </li>
               ))}
