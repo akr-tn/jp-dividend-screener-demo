@@ -149,6 +149,7 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
                             "cash": pick(col, ("Cash Cash Equivalents And Short Term Investments", "Cash And Cash Equivalents")),
                             "cur_assets": pick(col, ("Current Assets",)),
                             "liabilities": pick(col, ("Total Liabilities Net Minority Interest",)),
+                            "debt": pick(col, ("Total Debt",)),   # 有利子負債(借入金・社債。リース債務を含むことがある)。無借金の判定用
                             "invest": pick(col, ("Investmentin Financial Assets", "Available For Sale Securities", "Long Term Equity Investment"))})
         balance.sort(key=lambda r: r["period_end"])
     except Exception as e:

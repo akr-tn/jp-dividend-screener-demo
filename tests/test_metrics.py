@@ -491,3 +491,35 @@ def test_latest_period_end_picks_the_newest_and_tolerates_missing_rows():
     from pipeline.metrics import latest_period_end
     assert latest_period_end([{"period_end": "2024-03-31"}, {"period_end": None}, {"period_end": "2025-03-31"}, {}]) == "2025-03-31"
     assert latest_period_end(None) is None and latest_period_end([]) is None
+
+
+def test_roa_uses_latest_net_income_over_total_assets():
+    from pipeline.metrics import roa
+    raw = {"financials": [{"period_end": "2025-03-31", "net_income": 50.0}, {"period_end": "2026-03-31", "net_income": 80.0}],
+           "balance": [{"period_end": "2025-03-31", "assets": 1000.0}, {"period_end": "2026-03-31", "assets": 2000.0}]}
+    assert roa(raw) == 4.0                                                       # 直近の決算: 80 ÷ 2000
+    raw["financials"][1]["net_income"] = None
+    assert roa(raw) == 5.0                                                       # 直近が取れなければ、その前の決算
+    assert roa({"financials": [], "balance": []}) is None
+    assert roa({"financials": [{"period_end": "2026-03-31", "net_income": 1.0}], "balance": [{"period_end": "2026-03-31", "assets": 0}]}) is None
+
+
+def test_debt_status_three_levels_and_exclusions():
+    from pipeline.metrics import debt_status
+    b = lambda debt, cash: [{"period_end": "2025-03-31", "debt": 999.0, "cash": 1.0}, {"period_end": "2026-03-31", "debt": debt, "cash": cash}]
+    assert debt_status(b(0.0, 10.0), "化学") == ("無借金", 0.0, 10.0)
+    assert debt_status(b(100.0, 100.0), "化学")[0] == "実質無借金"              # 現金等 = 有利子負債 も、実質無借金
+    assert debt_status(b(100.0, 99.0), "化学")[0] == "有借金"
+    assert debt_status(b(100.0, None), "化学")[0] == "有借金"                   # 現金等が取れなければ、実質無借金とは言わない
+    assert debt_status(b(0.0, 5.0), "銀行業") == (None, None, None)             # 金融業は、判定しない
+    assert debt_status([{"period_end": "2026-03-31", "debt": None, "cash": 5.0}], "化学") == (None, None, None)   # 有利子負債が取れない
+    old = [{"period_end": "2025-03-31", "debt": 0.0, "cash": 1.0}, {"period_end": "2026-03-31", "debt": None, "cash": 1.0}]
+    assert debt_status(old, "化学")[0] == "無借金"                               # 直近が取れなければ、取れた直近の決算
+
+
+def test_trends_rows_have_roa_debt_and_cash():
+    from pipeline.trends import build_trends
+    raw = {"financials": [{"period_end": "2026-03-31", "year": 2026, "revenue": 1000.0, "op_income": 100.0, "net_income": 60.0, "eps": 6.0}],
+           "balance": [{"period_end": "2026-03-31", "equity": 600.0, "assets": 1200.0, "shares": 10.0, "debt": 300.0, "cash": 150.0}], "cashflow": []}
+    row = build_trends(raw, [], {})[0]
+    assert row["roa"] == 5.0 and row["roe"] == 10.0 and row["debt"] == 300.0 and row["cash"] == 150.0

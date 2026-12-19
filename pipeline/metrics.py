@@ -208,6 +208,36 @@ def equity_ratio(balance, sector):
     return None
 
 
+def roa(raw):
+    """直近の決算の ROA(総資産利益率, %) = 純利益 ÷ 期末の総資産。取れなければ None。金融業も、同じ式で出す(水準が低いので、見比べは同業種で)。"""
+    from .trends import _near, _pct     # 循環 import を避けるため、ここで読む
+    bal = raw.get("balance") or []
+    for f in sorted((f for f in raw.get("financials") or [] if f.get("period_end")), key=lambda f: f["period_end"], reverse=True):
+        b = _near(bal, f["period_end"])
+        v = _pct(f.get("net_income"), (b or {}).get("assets"))
+        if v is not None:
+            return v
+    return None
+
+
+DEBT_FREE, NET_DEBT_FREE, HAS_DEBT = "無借金", "実質無借金", "有借金"
+
+
+def debt_status(balance, sector):
+    """直近の決算の、借金の状態: (判定, 有利子負債, 現金等)。判定は「無借金」(有利子負債がゼロ)・「実質無借金」(現金等 ≧ 有利子負債)・「有借金」。
+    有利子負債(Yahooの Total Debt)が取れない、または金融業(預金・保険契約なども負債に入るため)は、(None, None, None)。"""
+    if sector in FINANCIAL_SECTORS:
+        return None, None, None
+    for b in sorted(balance or [], key=lambda b: b.get("period_end") or "", reverse=True):
+        debt, cash = b.get("debt"), b.get("cash")
+        if debt is None:
+            continue
+        if debt <= 0:
+            return DEBT_FREE, 0.0, cash
+        return (NET_DEBT_FREE if cash is not None and cash >= debt else HAS_DEBT), debt, cash
+    return None, None, None
+
+
 # 配当方針の種類(tickers.json の policy_type)。画面の絞り込み(src/lib/policy.ts)と、同じ並びにすること
 POLICY_TYPES = ("累進配当", "安定配当", "配当性向目標", "DOE目標", "業績連動", "その他", "未確認")
 
@@ -518,13 +548,15 @@ def _financial_stats(m, raw, ttm, fin_eps, divs):
     """決算・貸借対照表・キャッシュフローから計算する指標と、データの基準日を、m に入れる
 
     読む: m["fcf"], m["price_date"](build の基本の指標)。
-    作る: fcf_coverage / fcf_cover_multi / quarter_yoy / earnings_stable / latest_loss / equity_ratio / is_financial /
+    作る: fcf_coverage / fcf_cover_multi / quarter_yoy / earnings_stable / latest_loss / equity_ratio / roa / debt_status / debt_amt / cash_amt / is_financial /
     financial_end / quarter_end / dividend_last / eps_cagr / eps_years。"""
     m["fcf_coverage"] = fcf_coverage(m["fcf"], ttm, raw["fundamentals"].get("shares"))
     m["fcf_cover_multi"] = fcf_coverage_multi(raw.get("cashflow"))
     m["quarter_yoy"] = quarter_yoy(raw.get("quarterly"), m["price_date"])
     m["earnings_stable"], m["latest_loss"] = earnings_flags(raw.get("financials", []))
     m["equity_ratio"] = equity_ratio(raw.get("balance"), raw.get("sector"))
+    m["roa"] = roa(raw)
+    m["debt_status"], m["debt_amt"], m["cash_amt"] = debt_status(raw.get("balance"), raw.get("sector"))
     m["is_financial"] = raw.get("sector") in FINANCIAL_SECTORS    # 金融業は、財務の指標(自己資本比率など)が、対象外
     # データの基準日: 財務(最新の決算期末)・四半期(最新の四半期末)・配当(最後の権利落ち日)。株価の基準日は price_date
     m["financial_end"] = latest_period_end(raw.get("financials"))

@@ -23,13 +23,15 @@ interface Props {
   sectors?: SectorOption[];
   /** 配当方針の種類ごとの銘柄数 */
   policyCounts?: Map<PolicyType, number>;
+  /** 借金の状態ごとの銘柄数(選択肢に出す): free=無借金 / net=実質無借金以上 */
+  debtCounts?: { free: number; net: number };
 }
 
-export default function FilterBar({ filters: f, onChange, qualityCount, heldCount = 0, criteria, sectors = [], policyCounts }: Props) {
+export default function FilterBar({ filters: f, onChange, qualityCount, heldCount = 0, criteria, sectors = [], policyCounts, debtCounts }: Props) {
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => onChange({ ...f, [k]: v });
   // 狭い画面では、よく使う条件だけを出し、残りは「もっと絞り込む」にたたむ(表を、すぐ見えるようにするため)
   const [open, setOpen] = useState(() => typeof window === "undefined" || !window.matchMedia("(max-width: 700px)").matches);
-  const active = (f.market ? 1 : 0) + (f.sector ? 1 : 0) + (f.policyType ? 1 : 0) + (f.fyMonth > 0 ? 1 : 0) + (f.earnDays > 0 ? 1 : 0) + (f.size ? 1 : 0) + (f.style ? 1 : 0) + (f.minNocut > 0 ? 1 : 0) + (f.minCap > 0 ? 1 : 0) + (f.minPass > 0 ? 1 : 0) + (f.minFinal > 0 ? 1 : 0);
+  const active = (f.market ? 1 : 0) + (f.sector ? 1 : 0) + (f.policyType ? 1 : 0) + (f.debtFree ? 1 : 0) + (f.fyMonth > 0 ? 1 : 0) + (f.earnDays > 0 ? 1 : 0) + (f.size ? 1 : 0) + (f.style ? 1 : 0) + (f.minNocut > 0 ? 1 : 0) + (f.minCap > 0 ? 1 : 0) + (f.minPass > 0 ? 1 : 0) + (f.minFinal > 0 ? 1 : 0);
   const changed = changedFilterCount(f);
   return (
     <div className="toolbar">
@@ -61,6 +63,11 @@ export default function FilterBar({ filters: f, onChange, qualityCount, heldCoun
       </select></label>
       <label className="tip" data-tip={"会社が掲げている配当方針の種類(ウォッチ銘柄を、IR資料で調べた結果。出典と確認日は、詳細に出ます)。\n" + POLICY_TYPES.map((p) => `${p.type}: ${p.note}`).join("\n") + "\n調べていない銘柄は、種類を選ぶと出ません。"}>配当方針 <select value={f.policyType} onChange={(e) => set("policyType", e.target.value as Filters["policyType"])}>
         <option value="">すべて</option>{POLICY_TYPES.map((p) => <option key={p.type} value={p.type}>{p.type}{policyCounts?.get(p.type) ? `(${policyCounts.get(p.type)})` : ""}</option>)}
+      </select></label>
+      <label className="tip" data-tip={"借金の状態(直近の決算の、Yahooの有利子負債と現金等から計算)。\n無借金: 有利子負債がゼロ。\n実質無借金以上: 無借金、または、現金等が有利子負債以上(返そうと思えば、すぐ返せる)。\n有利子負債にはリース債務が入ることがあります。金融業(銀行・保険など)と、有利子負債が取れない銘柄は、どちらを選んでも出ません。"}>借金 <select value={f.debtFree} onChange={(e) => set("debtFree", e.target.value as Filters["debtFree"])}>
+        <option value="">すべて</option>
+        <option value="free">無借金のみ{debtCounts ? `(${debtCounts.free})` : ""}</option>
+        <option value="net">実質無借金以上{debtCounts ? `(${debtCounts.net})` : ""}</option>
       </select></label>
       <label className="tip" data-tip="決算期の末の月(3月決算なら「3月」)。">決算月 <select value={f.fyMonth} onChange={(e) => set("fyMonth", Number(e.target.value))}>
         <option value={0}>すべて</option>{MONTHS.map((m) => <option key={m} value={m}>{m}月</option>)}
