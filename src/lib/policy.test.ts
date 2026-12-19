@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Stock } from "../types";
-import { defaultFilters, filterStocks, type SortKey } from "./stocks";
-import { isPolicyType, policyCounts, policyNote, POLICY_TYPES } from "./policy";
+import { defaultDir, defaultFilters, filterStocks, sortStocks, type SortKey } from "./stocks";
+import { isPolicyType, policyCounts, policyNote, policyRank, POLICY_SHORT, POLICY_TYPES } from "./policy";
 import { normalizePrefs, type ListPrefs } from "./prefs";
 import { defaultWatchSort } from "./watch";
 
@@ -33,5 +33,21 @@ describe("配当方針の種類", () => {
     const isKey = (k: string): k is SortKey => k === "score";
     expect(normalizePrefs({ filters: { policyType: "DOE目標" } }, fb, isKey).filters.policyType).toBe("DOE目標");
     expect(normalizePrefs({ filters: { policyType: "あやしい" } }, fb, isKey).filters.policyType).toBe("");
+  });
+});
+
+describe("一覧の「配当方針」の列", () => {
+  it("短い名前は、すべての種類にある。2〜3文字(未確認は「-」)", () => {
+    for (const p of POLICY_TYPES) expect(POLICY_SHORT[p.type], p.type).toBeTruthy();
+    expect(POLICY_SHORT["未確認"]).toBe("-");
+    expect(POLICY_TYPES.filter((p) => p.type !== "未確認").every((p) => POLICY_SHORT[p.type].length <= 3)).toBe(true);
+  });
+  it("並べ替え: 累進配当が先頭、種類のない銘柄は、向きに関わらず末尾", () => {
+    expect(policyRank("累進配当")).toBe(0);
+    expect(policyRank(undefined)).toBeNull();
+    const a = st("1", "安定配当"), b = st("2", "累進配当"), c = st("3"), d = st("4", "配当性向目標");
+    expect(defaultDir("policy")).toBe(1);
+    expect(sortStocks([a, b, c, d], "policy", 1, none).map((x) => x.code)).toEqual(["2", "1", "4", "3"]);
+    expect(sortStocks([a, b, c, d], "policy", -1, none).map((x) => x.code)).toEqual(["4", "1", "2", "3"]);
   });
 });

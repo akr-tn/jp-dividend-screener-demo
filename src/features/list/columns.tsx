@@ -8,6 +8,7 @@ import { dividendDates } from "../../lib/exDividend";
 import { fmt, md, price, yen, yenShort } from "../../lib/format";
 import { causeBadges } from "../../lib/wording";
 import { mixCoef, mixLevel } from "../../lib/mix";
+import { POLICY_SHORT, policyNote } from "../../lib/policy";
 import TierBadge, { cappedFrom } from "./TierBadge";
 
 /** 自分の保有銘柄(ポートフォリオのタブで読み込んだもの)の印 */
@@ -133,6 +134,14 @@ const COLUMNS: Record<SortKey, Column> = {
   },
   market: { label: "市場", render: (s) => s.market ?? "-" },
   /** 配当をもらう期限(権利付き最終日)。権利落ち日(Yahoo)の前営業日で、この日の大引けまでに持っていれば、その回の配当をもらえる */
+  policy: {
+    label: "配当|方針",
+    title: "会社が掲げている配当方針の種類(ウォッチ銘柄を、IR資料で調べた結果)。累進=累進配当 / 安定=安定配当 / 性向=配当性向の目標 / DOE=DOEの目標 / 連動=業績連動 / 他=その他。調べていない銘柄は「-」。マウスを乗せると、種類・目標・文章が出ます",
+    cls: (s) => (s.policy_type === "累進配当" ? "sc-hi" : ""),
+    render: (s) => s.policy_type && s.policy_type !== "未確認"
+      ? <span title={`${s.policy_type}${s.policy_target ? `(${s.policy_target})` : ""}\n${s.policy}\n${policyNote(s.policy_type)}`} style={{ cursor: "help" }}>{POLICY_SHORT[s.policy_type]}</span>
+      : "-",
+  },
   lastBuy: {
     label: "権利付き|最終日", numeric: true,
     title: "配当をもらう期限。この日の大引けまでに株を持っていれば、その回の配当をもらえます(権利落ち日の前営業日。権利落ち日はYahoo Financeの予定で、会社の発表で変わります)。下の行は、あと何日か",
@@ -218,6 +227,9 @@ export type Layout = "simple" | "full";
 export const WIDE_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["size", "style", "inc", "nocut"]);
 
 /** かんたん表示で、幅600px以上のときだけ出す列(チェック・総合点(参考))。スマホ(縦)では、銘柄名が読めなくなり、横にスクロールするため、隠す */
+/** くわしく表示で、画面が広いとき(1900px以上)だけ出す列。1900px未満は、銘柄の列が狭くなりすぎるので、隠す */
+export const XWIDE_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["policy"]);
+
 export const MID_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["pass", "final"]);
 
 /**
@@ -231,7 +243,7 @@ export const MID_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["pass", "final"]
  */
 export const VIEW_COLUMNS: Record<Layout, SortKey[]> = {
   simple: ["fav", "code", "stock", "size", "style", "price", "yield", "inc", "nocut", "buy", "pass", "final"],
-  full: ["fav", "code", "stock", "sector", "market", "size", "style", "price", "yield", "reach", "avg", "yieldDev", "inc", "nocut", "payout", "per", "pbr", "mix", "valueScore", "stability", "growth", "buy", "pass", "final", "lastBuy"],     // 配当性向・PER・PBRは、くわしくだけ(かんたんは、詳細画面で見る
+  full: ["fav", "code", "stock", "sector", "market", "size", "style", "price", "yield", "reach", "avg", "yieldDev", "inc", "nocut", "policy", "payout", "per", "pbr", "mix", "valueScore", "stability", "growth", "buy", "pass", "final", "lastBuy"],     // 配当性向・PER・PBRは、くわしくだけ(かんたんは、詳細画面で見る
 };
 
 /** 切り替えたときの初期の並び順(どちらのタブも、買い時スコア) */
