@@ -513,9 +513,16 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .notice-run h3{font-size:15px;margin:14px 0 6px}.notice-run h3 .sub{margin-left:8px;font-weight:400}
 .notice-list{list-style:none;margin:0;padding:0}
 .notice-list li{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
-.nt-kind{font-size:11px;padding:1px 7px;border-radius:10px;background:var(--tag-bg);color:var(--tag-fg);white-space:nowrap}
-.nt-buy .nt-kind,.nt-target .nt-kind{background:var(--ok-bg);color:var(--ok-fg)}
-.nt-bad .nt-kind{background:var(--ng-bg);color:var(--ng-fg)}
+.nt-kind{font-size:11px;padding:1px 8px;border-radius:10px;border:1px solid transparent;white-space:nowrap;font-weight:600}
+.nt-kind b{font-weight:700}
+.nt-mk{font-size:10px;padding:0 5px;border-radius:8px;border:1px solid transparent}
+.nt-k-buy{background:var(--ok-bg);color:var(--ok-fg);border-color:var(--ok-bd)}                    /* 候補に到達: 緑(一覧の「候補」と同じ系統) */
+.nt-k-target{background:var(--info-bg);color:var(--info-fg);border-color:var(--info-bd)}           /* 目安利回りに到達: 青 */
+.nt-k-warning{background:var(--amber-bg);color:var(--amber-fg);border-color:var(--amber-bd)}       /* 新しい警告: 橙(赤は、悪化だけ) */
+.nt-k-up{background:transparent;color:var(--good);border-color:var(--good)}                          /* 判定が上がった: 緑の枠 */
+.nt-k-down{background:transparent;color:var(--bad);border-color:var(--bad)}                          /* 判定が下がった: 赤の枠 */
+.nt-k-label{background:transparent;color:var(--mut);border-color:var(--line)}                        /* 絞り込みの印(上がる・下がるの両方) */
+.nt-text .badge{font-size:11px;padding:0 7px}
 .nt-name{background:none;border:0;padding:0;color:var(--acc);cursor:pointer;font:inherit;font-weight:600;text-align:left}
 .nt-mine{color:var(--warn)}.nt-text{color:var(--mut)}
 .nt-why{display:block;flex-basis:100%;font-size:12px;color:var(--mut);padding-left:2px}
