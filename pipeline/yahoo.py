@@ -5,6 +5,7 @@
   - 差分(light_update): 直近4か月の株価・配当と、info だけ(問い合わせは2回)。保存済みの生データに、足して合わせる。
     決算などは、年4回しか変わらないので、決算発表のあと(needs_full)と、週1回の全取得のときだけ、取り直す。
 """
+import threading
 import time
 from datetime import date, datetime, timedelta, timezone
 
@@ -53,18 +54,73 @@ def calendar_earnings(t):
         return None
 
 
-def get_info(t):
-    """Ticker.info。取れなければ、1回だけ取り直し、それでも取れなければ {}(株価・決算は、info がなくても出せる)。
-    制限(429)のときは、例外のまま投げる(呼び出し側が、全体を止めて、取り直す)。"""
-    for n in range(2):
+def info_ok(info) -> bool:
+    """info が、取れているか。Yahooの認証(crumb)が無効になると、例外ではなく、空(または、中身のほとんどない)結果が返る。"""
+    return bool(info) and bool(info.get("marketCap") or info.get("sharesOutstanding") or info.get("longBusinessSummary"))
+
+
+_AUTH_LOCK = threading.Lock()
+_AUTH_RESET_AT = [0.0]
+AUTH_RESET_GAP = 20.0      # 認証のやり直しは、並列のワーカーが、一斉に、何度もやらないよう、この秒数に1回まで
+
+
+def reset_auth(force: bool = False) -> bool:
+    """Yahooの認証(cookie と crumb)を捨てて、次のリクエストで取り直させる。yfinance の内部(YfData)を使うので、
+    なければ(バージョンが違えば)何もしない。やり直したら True。"""
+    with _AUTH_LOCK:
+        now = time.monotonic()
+        if not force and now - _AUTH_RESET_AT[0] < AUTH_RESET_GAP:
+            return False
+        _AUTH_RESET_AT[0] = now
         try:
-            return t.info or {}
+            d = yf.data.YfData()
+            with d._cookie_lock:
+                d._crumb = None
+                d._cookie = None
+                jar = getattr(getattr(d, "_session", None), "cookies", None)
+                if jar is not None:
+                    jar.clear()
+            return True
+        except Exception as e:
+            print(f"  reset_auth skipped: {e}")
+            return False
+
+
+def get_info(t):
+    """Ticker.info。取れなければ(例外・空)、認証をやり直して、取り直す(最大3回)。それでも取れなければ、取れたところまで({} のことも)。
+    株価・決算は、info がなくても出せる。制限(429)のときは、例外のまま投げる(呼び出し側が、全体を止めて、取り直す)。"""
+    info = {}
+    for n in range(3):
+        try:
+            info = t.info or {}
+            if info_ok(info):
+                return info
+            print(f"  info empty ({n + 1}/3)")        # 認証(crumb)が無効のときなど。yfinance は、例外にしない
+            reset_auth()
         except Exception as e:
             if parallel.is_rate_limited(e):
                 raise
-            print(f"  info failed ({n + 1}/2): {e}")
-            time.sleep(2)
-    return {}
+            print(f"  info failed ({n + 1}/3): {e}")
+            if "401" in str(e) or "Crumb" in str(e):
+                reset_auth()
+            elif n >= 1:
+                break          # 認証のせいではない失敗(銘柄が見つからない、など)は、2回で、あきらめる
+        time.sleep(2)
+    return info
+
+
+def info_missing(raw) -> bool:
+    """保存する記録に、info 由来の値(時価総額)が入っていないか。"""
+    return not ((raw or {}).get("fundamentals") or {}).get("market_cap")
+
+
+def refill_info(raw):
+    """info だけをもう一度取って、profile・fundamentals を埋め直した記録を返す(取れなければ、そのまま)。決算日は、元のまま。"""
+    info = get_info(yf.Ticker(f"{raw['code']}.T"))
+    if not info_ok(info):
+        return raw
+    return {**raw, "profile": profile_from_info(info),
+            "fundamentals": fundamentals_from_info(info, (raw.get("fundamentals") or {}).get("earnings_date"))}
 
 
 def profile_from_info(info):

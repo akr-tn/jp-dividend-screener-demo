@@ -90,6 +90,26 @@ def refresh_raw(tickers):
     return records, failed
 
 
+def refill_info(records):
+    """info が空(時価総額がない)の銘柄だけ、認証をやり直したうえで、info だけを、もう一度取る(少し並列)。
+    Yahooの認証(crumb)が一時的に無効になると、その間に取った銘柄の info が、例外ではなく、空で返るため。
+    (新しい記録, 取り直す前に空だった数, 取り直しても空のままの銘柄のコード) を返す。"""
+    todo = [r for r in records if yahoo.info_missing(r["raw"])]
+    if not todo:
+        return records, 0, []
+    print(f"INFO EMPTY: {len(todo)} of {len(records)} stocks; retrying only their info after resetting the Yahoo auth")
+    yahoo.reset_auth(force=True)
+    fixed = {}
+    for r, (ok, v) in zip(todo, parallel.map_ordered(lambda r: yahoo.refill_info(r["raw"]), todo, delay_scale=lambda ok, v: LIGHT_DELAY_SCALE)):
+        if ok:
+            fixed[r["tk"]["code"]] = v
+        else:
+            print(f"  info retry failed {r['tk']['code']}: {v}")
+    out = [{**r, "raw": fixed.get(r["tk"]["code"], r["raw"])} for r in records]
+    still = [r["tk"]["code"] for r in out if yahoo.info_missing(r["raw"])]
+    return out, len(todo), still
+
+
 def update_one(rec, today):
     """1銘柄の差分の更新。(結果の記録, 種類)を返す。種類: light(差分)・full(全部取り直し)。上場廃止などで株価が取れなければ NoDataError。"""
     tk, raw = rec["tk"], rec["raw"]
@@ -237,6 +257,13 @@ def main():
         fetched_on, changed, full_on = today, True, today
         fetched_at = None
         print(f"FULL FETCH: {len(records)} stocks in {(time.monotonic() - t1) / 60:.1f} min")
+    if cache is None or mode == "update":      # ネットワークで取ったときだけ(保存済みの生データを、組み直すだけのときは、取らない)
+        records, empty, still = refill_info(records)
+        if empty:
+            changed = changed or empty > len(still)
+            print(f"INFO REFILL: {empty - len(still)} of {empty} recovered, {len(still)} still empty: {', '.join(still[:30])}{' ...' if len(still) > 30 else ''}")
+        else:
+            print(f"INFO OK: all {len(records)} stocks have info")
     if not records:
         set_output(save_cache=etf_changed)
         sys.exit("no data fetched; keeping previous file")
