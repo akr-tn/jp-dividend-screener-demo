@@ -23,6 +23,16 @@ export interface Envelope {
   points: { date: string; mid: number; upper: number; lower: number }[];
 }
 
+/** 推移に重ねる線(移動平均線など)。points と同じ並びの値(出せない点は null。null をはさんだ所は、線をつなげない) */
+export interface Overlay {
+  key: string;
+  values: (number | null)[];
+  /** CSS変数など */
+  color: string;
+  /** 破線の指定(省略時は実線) */
+  dash?: string;
+}
+
 /** 基準線のラベル同士の、縦の最小の間隔(viewBox基準) */
 const LABEL_GAP = 13;
 
@@ -34,15 +44,21 @@ interface Props {
   bands?: Band[];
   /** 推移に重ねる帯(ボリンジャーバンドなど、任意)。縦軸の範囲には、含める */
   envelope?: Envelope;
+  /** 推移に重ねる線(移動平均線など、任意)。縦軸の範囲には、含める */
+  overlays?: Overlay[];
   /** この日付の縦線(期間の始まりなど、任意)。線より左は、少し暗くする */
   startMark?: { date: string; label: string };
   unit?: string;
 }
 
-export default function LineChart({ points, lines = [], bands = [], envelope, startMark, unit = "" }: Props) {
+export default function LineChart({ points, lines = [], bands = [], envelope, overlays = [], startMark, unit = "" }: Props) {
   if (!points.length) return <span className="sub">データなし</span>;
   const ys = points.map((p) => p[1]);
-  const ref = [...lines.map((l) => l.value), ...(envelope?.points.flatMap((e) => [e.upper, e.lower]) ?? [])];
+  const ref = [
+    ...lines.map((l) => l.value),
+    ...(envelope?.points.flatMap((e) => [e.upper, e.lower]) ?? []),
+    ...overlays.flatMap((o) => o.values.filter((v): v is number => v != null)),
+  ];
   const { lo, hi } = yRange(ys, ref);
   // 縦軸の目盛りの文字(「164.7円」など)が、左で切れないように、左の余白を、いちばん長い文字に合わせて広げる(最小は、共通の余白)
   const tickText = (v: number) => `${unit ? v.toFixed(1) : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("ja-JP") : v.toFixed(0)}${unit}`;
@@ -58,6 +74,16 @@ export default function LineChart({ points, lines = [], bands = [], envelope, st
     ? `${lineOf("upper")}${[...env].reverse().map((e) => `L${X(e.date).toFixed(1)} ${Y(e.lower).toFixed(1)}`).join("")}Z`
     : "";
   const path = points.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join("");
+  // 重ねる線: 値のある区間ごとに、つなげる(null の所で、いったん切る)
+  const overlayPath = (vals: (number | null)[]) => {
+    let d = "", pen = false;
+    vals.forEach((v, i) => {
+      if (v == null || !points[i]) { pen = false; return; }
+      d += `${pen ? "L" : "M"}${X(points[i][0]).toFixed(1)} ${Y(v).toFixed(1)}`;
+      pen = true;
+    });
+    return d;
+  };
 
   // 年ラベル(近すぎるものは間引く)
   const years: { x: number; y: string }[] = [];
@@ -132,6 +158,10 @@ export default function LineChart({ points, lines = [], bands = [], envelope, st
           </g>
         ) : null;
       })()}
+      {overlays.map((o) => {
+        const d = overlayPath(o.values);
+        return d ? <path key={o.key} d={d} fill="none" stroke={o.color} strokeWidth={1.3} strokeDasharray={o.dash} /> : null;
+      })}
       <path d={path} fill="none" stroke="var(--acc)" strokeWidth={1.8} />
       {/* ラベルは、推移の線より手前に。縁取りをして、線に重なっても読めるようにする */}
       {lines.map((l, i) => (

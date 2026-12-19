@@ -533,3 +533,18 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .live-tbl{width:100%;border-collapse:collapse;font-size:13px}.live-tbl th,.live-tbl td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
 .live-tbl .lv-good{color:var(--good)}.live-tbl .lv-bad{color:var(--bad)}
 .live-tbl th:first-child{text-align:left}.live-tbl thead th{color:var(--mut);font-weight:500;font-size:12px}
+.ma-opts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:6px 0 0;font-size:12px}
+.ma-opts label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.ma-opts .sw{display:inline-block;width:16px;height:3px;border-radius:2px}
+.tech-trend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 10px;font-size:13px}
+.tech-good{color:var(--good);border-color:var(--good)}.tech-bad{color:var(--bad);border-color:var(--bad)}.tech-mut{color:var(--mut);border-color:var(--line)}
+.tech-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px 24px;align-items:start}
+@media(min-width:900px){.tech-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.tech-chart{max-width:520px}.tech-chart .tech-h{margin-top:0}
+.tech-table{width:auto;min-width:min(100%,340px);border-collapse:collapse;margin:0 0 10px;font-size:13px}
+.tech-table th,.tech-table td{height:auto;padding:3px 14px 3px 0;background:none;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.tech-table thead th{color:var(--mut);font-weight:400;font-size:12px}.tech-table th:first-child{text-align:left}
+.tech-up{color:var(--good)}.tech-dn{color:var(--bad)}
+.tech-kpis{margin:0 0 6px;grid-template-columns:1fr 1fr}.tech-kpis .kpi:last-child{grid-column:1/-1}
+.tech-kpis .kpi .v.tech-state{font-size:13px;font-weight:600;line-height:1.5}
+.tech-h{margin:12px 0 4px;font-size:13px}

@@ -32,6 +32,12 @@ export interface Metrics {
   increase_years: number;
   nocut_years: number;
   ma200_dev: number | null;
+  /** テクニカル(参考の表示。判定には使わない)。25日・75日線からの乖離(%)、MACD・ヒストグラムの株価比(%)、直近5日のクロス(1=ゴールデン・-1=デッド・0=なし)。古いデータには無い */
+  ma25_dev?: number | null;
+  ma75_dev?: number | null;
+  macd_pct?: number | null;
+  macd_hist_pct?: number | null;
+  macd_cross?: number | null;
   per: number | null;
   pbr: number | null;
   roe: number | null;
@@ -290,7 +296,32 @@ export type MoreKey =
   | "gross_profit" | "ebit" | "interest_expense" | "depreciation" | "tax_rate" | "rnd"
   | "working_capital" | "inventory" | "receivables" | "goodwill" | "minority" | "interest_coverage";
 
+/** テクニカル指標(移動平均線からの乖離・MACD・トレンドの並び)。日足の終値から計算。参考の表示で、判定・点数には使わない */
+export interface Technical {
+  now: {
+    px: number | null;
+    ma25: number | null; ma75: number | null; ma200: number | null;
+    /** 各線からの乖離(%)。線が出ない(履歴が足りない)ときは null */
+    dev25: number | null; dev75: number | null; dev200: number | null;
+    macd: number | null; signal: number | null; hist: number | null;
+    /** 直近5営業日以内のクロス。1=ゴールデンクロス、-1=デッドクロス、0=なし */
+    cross: number;
+    state: string;
+    /** up=上昇傾向、down=下降傾向、mixed=もみあい・転換中。判定できないときは null */
+    trend: "up" | "down" | "mixed" | null;
+    trend_note: string | null;
+    /** 株価が上にある線の数 / 出せた線の数 */
+    above: number; lines: number;
+  };
+  /** 株価のグラフ(price_history)と同じ並びの、移動平均線の値。出せない点は null */
+  ma: { d25: (number | null)[]; d75: (number | null)[]; d200: (number | null)[] };
+  /** MACDのグラフ。price_history の、右の端(最新)から n 点分。 */
+  macd: { n: number; macd: (number | null)[]; signal: (number | null)[]; hist: (number | null)[] };
+}
+
 export interface StockDetailData {
+  /** テクニカル指標。履歴が35日に満たないときや、古いデータには無い */
+  technical?: Technical | null;
   /** 事業の説明(英語。Yahooは日本語を返さない)。古いデータには無い */
   business?: string | null;
   /** 英語の業種名(例: Telecom Services)。日本語の業種は sector */

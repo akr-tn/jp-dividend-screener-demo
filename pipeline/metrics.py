@@ -14,6 +14,7 @@ from .extras import build_extras
 from .risk import risk_warnings
 from .trends import build_trends
 from .scoring import buy_signal
+from .technical import build_technical
 
 
 WEEK = 5     # 画面のグラフは、5営業日(1週間)ごとに間引く
@@ -633,6 +634,10 @@ def build(raw, today=None, quality=None):
     # 価格推移は週次に間引いて軽量化
     cutoff = (today - timedelta(days=365 * PRICE_CHART_YEARS)).isoformat()
     recent = [p for p in prices if p[0] >= cutoff]
+    price_hist = weekly(recent)
+    # テクニカル指標(移動平均線からの乖離・MACD)。参考の表示とライブ検証の記録用で、判定・点数には使わない。
+    technical, tech_flat = build_technical(prices, [p[0] for p in price_hist], px)
+    m.update({"ma25_dev": None, "ma75_dev": None, "macd_pct": None, "macd_hist_pct": None, "macd_cross": None, **tech_flat})
     size, size_basis = resolve_size(raw.get("size"), m.get("market_cap"))
     return {
         "code": raw["code"], "name": raw["name"], "sector": raw.get("sector"),
@@ -651,7 +656,8 @@ def build(raw, today=None, quality=None):
         "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],
         "dividend_check": dv["check"],
-        "yield_history": yh, "price_history": weekly(recent),
+        "yield_history": yh, "price_history": price_hist,
+        "technical": technical,   # 移動平均線からの乖離・MACD・トレンドの並び(詳細の「テクニカル」)。判定には使わない
         "trends": trends,   # 決算期ごとの推移(詳細の「財務の推移」のグラフ用)
         "more": build_more(raw),   # ほかの指標(Yahooの値のうち、画面・採点に使っていなかったもの)。判定には使わない
         "financials": [{k: v for k, v in f.items() if k != "period_end"} for f in fin_eps],   # EPSは、補った値(取れない期は 純利益÷株式数)

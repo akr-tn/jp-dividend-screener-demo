@@ -10,6 +10,7 @@ import DividendCheckNote from "./DividendCheckNote";
 import TrendCharts from "./TrendCharts";
 import { dividendDates, daysUntil, shortWithWeekday, todayIso, weekdayChar } from "../../lib/exDividend";
 import PriceChart from "../../components/charts/PriceChart";
+import TechnicalCard from "./TechnicalCard";
 import YieldChart from "../../components/charts/YieldChart";
 import FinancialsTable from "./FinancialsTable";
 import QuarterlyCard from "./QuarterlyCard";
@@ -91,7 +92,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
       <div className="two charts">
         <Card title={`配当利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}>{d ? <YieldChart points={d.yield_history} avg={m.yield_avg} buyYield={m.buy_yield} /> : <Pending error={error} retry={retry} label="グラフ" />}</Card>
         <Card title={`1株当たり年間配当(${m.fy_month === 12 ? "暦年" : `${m.fy_month}月期`})`}>{d ? <><BarChart rows={d.annual_dividends} /><DividendCheckNote check={d.dividend_check} increase={m.increase_years} nocut={m.nocut_years} /></> : <Pending error={error} retry={retry} label="グラフ" />}</Card>
-        <Card title="株価推移">{d ? <PriceChart points={d.price_history} /> : <Pending error={error} retry={retry} label="グラフ" />}</Card>
+        <Card title="株価推移">{d ? <PriceChart points={d.price_history} ma={d.technical?.ma} /> : <Pending error={error} retry={retry} label="グラフ" />}</Card>
       </div>
 
       <div className="grid" style={{ margin: "12px 0" }}>
@@ -167,6 +168,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
       )}
 
       {/* 決算期ごとの推移のグラフは、詳細の一番下に置く(上の方は、利回り・配当・判定を優先) */}
+      {d?.technical && <TechnicalCard t={d.technical} rsi={m.rsi14} points={d.price_history} />}
       {d?.trends && <TrendCharts rows={d.trends} />}
       {d?.more && <MoreCard more={d.more} />}
     </section>
