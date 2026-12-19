@@ -1,4 +1,7 @@
+import threading
+
 import pandas as pd
+import pytest
 
 from pipeline import yahoo
 
@@ -279,3 +282,83 @@ def test_get_info_lets_rate_limits_through():
 def test_fetch_records_the_full_fetch_date(monkeypatch):
     monkeypatch.setattr(yahoo.yf, "Ticker", FakeTicker)
     assert yahoo.fetch("9999", "")["full_on"] == date.today().isoformat()
+
+
+# ---- info が空のときの、認証のやり直しと取り直し ----
+
+class InfoTicker:
+    """info を、呼ぶたびに、決めた順で返す(例外は、そのまま投げる)"""
+    def __init__(self, replies):
+        self.replies, self.calls = list(replies), 0
+
+    @property
+    def info(self):
+        self.calls += 1
+        r = self.replies.pop(0) if self.replies else {}
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+
+def _no_wait(monkeypatch):
+    monkeypatch.setattr(yahoo.time, "sleep", lambda s: None)
+    resets = []
+    monkeypatch.setattr(yahoo, "reset_auth", lambda force=False: resets.append(force) or True)
+    return resets
+
+
+def test_info_ok_needs_some_real_content():
+    assert not yahoo.info_ok({}) and not yahoo.info_ok(None) and not yahoo.info_ok({"trailingPE": None})
+    assert yahoo.info_ok({"marketCap": 1e12}) and yahoo.info_ok({"longBusinessSummary": "x"})
+
+
+def test_get_info_resets_auth_and_retries_when_empty(monkeypatch):
+    resets = _no_wait(monkeypatch)
+    good = {"marketCap": 5e11, "trailingPE": 9.0}
+    t = InfoTicker([{}, {}, good])                       # 2回、空(認証が無効)で、3回目に取れる
+    assert yahoo.get_info(t) == good and t.calls == 3 and len(resets) == 2
+
+
+def test_get_info_gives_up_after_three_and_returns_what_it_got(monkeypatch):
+    resets = _no_wait(monkeypatch)
+    t = InfoTicker([{}, {}, {}])
+    assert yahoo.get_info(t) == {} and t.calls == 3 and len(resets) == 3
+
+
+def test_get_info_resets_on_a_401_error_and_still_raises_on_rate_limit(monkeypatch):
+    resets = _no_wait(monkeypatch)
+    good = {"marketCap": 1.0}
+    t = InfoTicker([RuntimeError('HTTP Error 401: {"description":"Invalid Crumb"}'), good])
+    assert yahoo.get_info(t) == good and resets == [False]
+    with pytest.raises(Exception, match="Too Many Requests"):
+        yahoo.get_info(InfoTicker([RuntimeError("Too Many Requests")]))
+
+
+def test_reset_auth_is_rate_limited_and_survives_a_missing_internal(monkeypatch):
+    monkeypatch.setattr(yahoo, "_AUTH_RESET_AT", [0.0])
+
+    class D:
+        _cookie_lock = threading.Lock()
+        _crumb, _cookie = "c", "k"
+        _session = None
+    d = D()
+    monkeypatch.setattr(yahoo.yf.data, "YfData", lambda: d)
+    assert yahoo.reset_auth() is True and d._crumb is None and d._cookie is None
+    d._crumb = "again"
+    assert yahoo.reset_auth() is False and d._crumb == "again"       # 20秒以内の、2回目は、やり直さない
+    assert yahoo.reset_auth(force=True) is True and d._crumb is None
+    monkeypatch.setattr(yahoo.yf.data, "YfData", lambda: (_ for _ in ()).throw(AttributeError("gone")))
+    assert yahoo.reset_auth(force=True) is False                       # 内部が変わっても、止まらない
+
+
+def test_refill_info_fills_profile_and_fundamentals_and_keeps_the_earnings_date(monkeypatch):
+    monkeypatch.setattr(yahoo, "get_info", lambda t: {"marketCap": 2e12, "trailingPE": 8.4, "longBusinessSummary": "住宅"})
+    monkeypatch.setattr(yahoo.yf, "Ticker", lambda s: object())
+    raw = {"code": "1928", "fundamentals": {"market_cap": None, "earnings_date": "2027-03-01"}, "profile": {}}
+    assert yahoo.info_missing(raw)
+    new = yahoo.refill_info(raw)
+    assert new["fundamentals"]["market_cap"] == 2e12 and new["fundamentals"]["per"] == 8.4
+    assert new["fundamentals"]["earnings_date"] == "2027-03-01" and new["profile"]["business"] == "住宅"
+    assert not yahoo.info_missing(new) and raw["fundamentals"]["market_cap"] is None     # 元は、変えない
+    monkeypatch.setattr(yahoo, "get_info", lambda t: {})
+    assert yahoo.refill_info(raw) is raw                                                  # 取れなければ、そのまま

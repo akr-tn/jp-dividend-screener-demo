@@ -46,3 +46,22 @@ def test_live_mode_does_not_use_mock(tmp_path, monkeypatch):
     monkeypatch.setenv("USE_MOCK", "false")
     with pytest.raises(RuntimeError, match="live path"):
         fetch.main()
+
+
+def test_refill_info_retries_only_the_stocks_without_info(monkeypatch):
+    monkeypatch.setenv("FETCH_DELAY", "0")
+    resets = []
+    monkeypatch.setattr(fetch.yahoo, "reset_auth", lambda force=False: resets.append(force) or True)
+    calls = []
+
+    def refill(raw):
+        calls.append(raw["code"])
+        return {**raw, "fundamentals": {"market_cap": 9.0}} if raw["code"] == "1928" else raw     # 2つめは、取り直しても、空
+    monkeypatch.setattr(fetch.yahoo, "refill_info", refill)
+    rec = lambda c, cap: {"tk": {"code": c}, "raw": {"code": c, "fundamentals": {"market_cap": cap}}}
+    records = [rec("1111", 1.0e9), rec("1928", None), rec("2222", None)]
+    out, empty, still = fetch.refill_info(records)
+    assert empty == 2 and still == ["2222"] and sorted(calls) == ["1928", "2222"]           # 取れている銘柄は、取り直さない
+    assert [r["raw"]["fundamentals"]["market_cap"] for r in out] == [1.0e9, 9.0, None] and resets == [True]
+    assert records[1]["raw"]["fundamentals"]["market_cap"] is None                          # 元の記録は、変えない
+    assert fetch.refill_info([rec("1111", 1.0)]) == ([rec("1111", 1.0)], 0, [])             # 全部取れていれば、何もしない
