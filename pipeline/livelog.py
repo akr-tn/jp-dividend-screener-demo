@@ -28,6 +28,8 @@ METRIC_KEYS = [
     # 画面に出している、残りの数値の指標(将来、どの指標でも分析できるように、全部記録する)
     "annual_years", "eps_years", "yield_years", "per_hist_n", "pbr_hist_n", "per_median", "pbr_median",
     "w52_high", "w52_low", "w52_pos", "w52_from_high",
+    # テクニカル(参考の表示。買い時の点数には入れていない。効くかを、あとで確かめるために記録する)
+    "ma25_dev", "ma75_dev", "macd_pct", "macd_hist_pct", "macd_cross",
 ]
 # 区分けに使う(業種・市場・規模・景気区分・決算月・金融かどうか)。「景気敏感株には効くか」など、区分ごとに結果を比べるため
 CTX_KEYS = ["sector", "market", "size", "style", "fy_month", "is_financial"]
