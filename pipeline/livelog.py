@@ -22,7 +22,7 @@ METRIC_KEYS = [
     "price", "yield", "ttm_dividend", "yield_avg", "yield_percentile", "yield_pct_3y", "yield_pct_5y", "yield_dev",
     "increase_years", "nocut_years", "dividend_cagr", "per", "pbr", "roe", "payout", "eps", "op_margin",
     "revenue_growth", "earnings_growth", "market_cap", "debt_to_equity", "current_ratio", "fcf", "fcf_coverage",
-    "equity_ratio", "eps_cagr", "per_vs_self", "pbr_vs_self", "per_vs_sector", "pbr_vs_sector",
+    "equity_ratio", "roa", "eps_cagr", "per_vs_self", "pbr_vs_self", "per_vs_sector", "pbr_vs_sector",
     "price_pos", "drawdown_3y", "rsi14", "ma200_dev", "pos52", "volatility", "beta", "avg_turnover",
     "price_chg_1y", "div_chg_fy", "fwd_yield", "fwd_dps", "buy_yield", "buy_price", "to_buy_pct", "high52", "low52",
 ]
@@ -37,6 +37,7 @@ EXTRA_KEYS = [
     "rev_yoy", "op_yoy", "ni_yoy", "earnings_stable", "latest_loss",
     "target_mean", "target_gap", "target_n", "rec_key", "inst_pct",
     "ex_div_date", "next_earnings",
+    "debt_status", "debt_amt", "cash_amt",   # 借金の状態(無借金・実質無借金・有借金。判定には、まだ使っていない)と、その材料。あとで、効くかを比べるため
 ]
 GROUP_KEYS = ["value", "stability", "growth"]
 CHECK_LEN = 10
@@ -51,7 +52,7 @@ def tier_of(s: dict) -> str:
 
 
 # 大きい値は整数に、株価・1株の値は小数2桁、そのほか(率・倍率)は小数1桁に丸める(1日分のファイルを小さくするため。3年分で、約100MBを超えないように)
-_INT_KEYS = {"market_cap", "avg_turnover", "fcf", "op_cf", "div_paid", "buyback"}
+_INT_KEYS = {"market_cap", "avg_turnover", "fcf", "op_cf", "div_paid", "buyback", "debt_amt", "cash_amt"}
 _2DP_KEYS = {"price", "eps", "ttm_dividend", "fwd_dps", "buy_price", "high52", "low52", "fwd_eps", "target_mean"}
 
 
@@ -77,6 +78,7 @@ def extras_values(s: dict, extras: dict) -> list:
         "fcf_cover_ratio": multi.get("ratio"), "fcf_cover_years": multi.get("years"), "fcf_negative_years": multi.get("negative_years"),
         "rev_yoy": _quarter_pct(m, "revenue"), "op_yoy": _quarter_pct(m, "op_income"), "ni_yoy": _quarter_pct(m, "net_income"),
         "earnings_stable": m.get("earnings_stable"), "latest_loss": m.get("latest_loss"),
+        "debt_status": m.get("debt_status"), "debt_amt": m.get("debt_amt"), "cash_amt": m.get("cash_amt"),
     }
     out = []
     for k in EXTRA_KEYS:
