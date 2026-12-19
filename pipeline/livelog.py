@@ -25,6 +25,9 @@ METRIC_KEYS = [
     "equity_ratio", "roa", "eps_cagr", "per_vs_self", "pbr_vs_self", "per_vs_sector", "pbr_vs_sector",
     "price_pos", "drawdown_3y", "rsi14", "ma200_dev", "pos52", "volatility", "beta", "avg_turnover",
     "price_chg_1y", "div_chg_fy", "fwd_yield", "fwd_dps", "buy_yield", "buy_price", "to_buy_pct", "high52", "low52",
+    # 画面に出している、残りの数値の指標(将来、どの指標でも分析できるように、全部記録する)
+    "annual_years", "eps_years", "yield_years", "per_hist_n", "pbr_hist_n", "per_median", "pbr_median",
+    "w52_high", "w52_low", "w52_pos", "w52_from_high",
 ]
 # 区分けに使う(業種・市場・規模・景気区分・決算月・金融かどうか)。「景気敏感株には効くか」など、区分ごとに結果を比べるため
 CTX_KEYS = ["sector", "market", "size", "style", "fy_month", "is_financial"]
@@ -37,6 +40,9 @@ EXTRA_KEYS = [
     "rev_yoy", "op_yoy", "ni_yoy", "earnings_stable", "latest_loss",
     "target_mean", "target_gap", "target_n", "rec_key", "inst_pct",
     "ex_div_date", "next_earnings",
+    "fwd_warn", "cf_year", "yield_avg5_yahoo",                        # 会社予想の警告(実績と大きく違う)・営業CFの決算年・Yahooの5年平均利回り
+    "yield_cause", "drop_weak", "financial_end", "quarter_end", "dividend_last",   # 利回りの背景(増配・株価下落)・データの基準日
+    "policy_type", "policy_target", "risk_count",                     # 配当方針の種類・目標(ウォッチ銘柄)・配当の兆しの警告の数
     "debt_status", "debt_amt", "cash_amt",   # 借金の状態(無借金・実質無借金・有借金。判定には、まだ使っていない)と、その材料。あとで、効くかを比べるため
 ]
 GROUP_KEYS = ["value", "stability", "growth"]
@@ -51,7 +57,7 @@ def tier_of(s: dict) -> str:
     return {"検討": "c", "様子見": "w"}.get(label, "x")
 
 
-# 大きい値は整数に、株価・1株の値は小数2桁、そのほか(率・倍率)は小数1桁に丸める(1日分のファイルを小さくするため。3年分で、約100MBを超えないように)
+# 大きい値は整数に、株価・1株の値は小数2桁、そのほか(率・倍率)は小数1桁に丸める(1日分のファイルを小さくするため。3年分で、約210MB。これ以上は増やさない)
 _INT_KEYS = {"market_cap", "avg_turnover", "fcf", "op_cf", "div_paid", "buyback", "debt_amt", "cash_amt"}
 _2DP_KEYS = {"price", "eps", "ttm_dividend", "fwd_dps", "buy_price", "high52", "low52", "fwd_eps", "target_mean"}
 
@@ -79,6 +85,9 @@ def extras_values(s: dict, extras: dict) -> list:
         "rev_yoy": _quarter_pct(m, "revenue"), "op_yoy": _quarter_pct(m, "op_income"), "ni_yoy": _quarter_pct(m, "net_income"),
         "earnings_stable": m.get("earnings_stable"), "latest_loss": m.get("latest_loss"),
         "debt_status": m.get("debt_status"), "debt_amt": m.get("debt_amt"), "cash_amt": m.get("cash_amt"),
+        "fwd_warn": m.get("fwd_warn"), "yield_cause": m.get("yield_cause"), "drop_weak": m.get("drop_weak"),
+        "financial_end": m.get("financial_end"), "quarter_end": m.get("quarter_end"), "dividend_last": m.get("dividend_last"),
+        "policy_type": s.get("policy_type"), "policy_target": s.get("policy_target"), "risk_count": len(m.get("risk_warnings") or []),
     }
     out = []
     for k in EXTRA_KEYS:

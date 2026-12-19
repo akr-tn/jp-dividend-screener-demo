@@ -54,7 +54,7 @@ export default function QuarterlyCard({ quarters, yoy }: { quarters: Quarter[]; 
       ) : (
         <div className="sub">前年同期と比べられる四半期がありません(営業利益のない銀行などは、売上・純利益のみ)。</div>
       )}
-      <div className="sub">1四半期(3か月)の値です。表示だけで、買い時の判定には使いません。</div>
+      <div className="sub">1四半期(3か月)の値です。参考の表示だけで、買い時の判定には使いません。減配は、減益のあとに来ることが多いので、営業利益・純利益の大幅な減益が続くときは、配当の持続性を確かめてください。</div>
     </div>
   );
 }

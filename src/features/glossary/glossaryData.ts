@@ -57,6 +57,7 @@ const SOURCES: Record<string, { source: string; fields?: string[] }> = {
   pos52: { source: "計算。株価の履歴の、直近約250営業日(1年)の終値の、安値〜高値のなかでの位置です(終値ベースで、日中の高値・安値ではありません)。", fields: ["Close"] },
 
   roe: { source: "Yahooの値(Yahooが出している、自己資本利益率)。", fields: ["returnOnEquity"] },
+  "opcf-cover": { source: "計算。キャッシュフロー計算書の直近の決算期の営業CF ÷ 同じ期の配当の支払額。", fields: ["Operating Cash Flow", "Cash Dividends Paid"] },
   roa: { source: "計算。直近の決算の純利益(損益計算書) ÷ 同じ決算期末の総資産(貸借対照表)。Yahooが出しているROAの値は使いません。", fields: ["Net Income", "Total Assets"] },
   "debt-free": { source: "Yahooの貸借対照表の「有利子負債(Total Debt)」と、「現金・短期投資(Cash Cash Equivalents And Short Term Investments)」の、直近の決算の値から判定します。", fields: ["Total Debt", "Cash Cash Equivalents And Short Term Investments"] },
   "op-margin": { source: "Yahooの値(Yahooが出している、営業利益率)。", fields: ["operatingMargins"] },
@@ -247,6 +248,12 @@ export function buildGlossary(c: QualityCriteria): Section[] {
           summary: "年間の配当が、1年あたり平均で、どれだけ増えているか。",
           body: ["3%以上で、高く評価します(7%以上で、さらに高く)。ETFでは、「分配の成長」として、暦年の分配金の合計で、5年(なければ3年)の年率を出します。"],
           where: "詳細",
+        },
+        {
+          id: "opcf-cover", name: "営業CFによる配当カバー", aka: ["営業キャッシュフロー", "営業CF", "配当カバー"],
+          summary: "直近の決算期の、営業CF ÷ 配当に払った金額。本業の稼ぎで配当を払えているか。",
+          body: ["3倍以上で満点、1倍以上なら、配当を本業の現金で賄えています。フリーCF(営業CF − 設備投資)は、設備投資の多い年に赤字に振れるので、営業CFでも見ます。金融業・無配の銘柄は対象外です。点数(安定性)に入れています。"],
+          where: "詳細(安定性)",
         },
         {
           id: "fcf-cover", name: "フリーCFによる配当カバー", aka: ["フリーキャッシュフロー", "FCF"],
