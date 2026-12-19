@@ -185,3 +185,17 @@ def test_load_markets_covers_all_domestic_markets_not_only_the_screened_ones(mon
     df.to_excel(buf, index=False)
     monkeypatch.setattr(screen, "download_list", lambda: buf.getvalue())
     assert screen.load_markets() == {"1301": "プライム", "7203": "スタンダード", "4444": "グロース"}
+
+
+def test_quality_has_no_yield_cap_when_max_yield_is_null_so_a_crash_does_not_drop_it():
+    stats = {"1111": st(15.0, nocut=12), "2222": st(15.0, nocut=3), "3333": st(25.0, nocut=12), "4444": st(8.0, nocut=7)}
+    base = {**CFG, "max_stocks": 10, "min_nocut_years": 5, "quality": {**CFG["quality"], "min_increase_years": 0}}
+    # 上限を書かない(これまでどおり): 優良も、高利回りと同じ上限(12%)。ショックで利回りが跳ね上がると、外れる
+    assert codes(screen.pick(stats, UNI, base)) == ["4444"]
+    # null: 優良の候補は、上限なし。非減配10年以上の1111・3333は残り、非減配が短い2222(高利回り)は、上限10%のまま外れる
+    cfg = {**base, "quality": {**base["quality"], "max_yield": None}}
+    picked = screen.pick(stats, UNI, cfg)
+    assert sorted(codes(picked)) == ["1111", "3333", "4444"]
+    assert {r["code"]: r["reason"] for r in picked} == {"1111": "優良", "3333": "優良", "4444": "高利回り"}
+    # 数を書くと、その値が上限
+    assert sorted(codes(screen.pick(stats, UNI, {**base, "quality": {**base["quality"], "max_yield": 20}}))) == ["1111", "4444"]
