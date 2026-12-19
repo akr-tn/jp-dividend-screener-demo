@@ -83,7 +83,7 @@ export default function App() {
                 reits={reits} reitError={reitError} reitPrefs={reitPrefs} onReitPrefs={setReitPrefs} onOpenReit={(c) => go(REIT_ROUTE + c)} />)}
       </main>
       <footer>
-        データは Yahoo Finance(yfinance)由来で、遅延・誤りを含む場合があります。配当方針は手動管理です。総合スコアは機械的な目安で、過去の検証でも、割安度の指標が、その後の値上がりを示したわけではありません。投資助言ではなく、投資は自己責任で。
+        データは Yahoo Finance(yfinance)由来で、遅延・誤りを含む場合があります。配当方針は手動管理です。総合スコアは機械的な目安で、過去の検証でも、割安度の指標が、その後の値上がりを示したわけではありません。このサイトは、個人の学習・研究のために作ったもので、投資の助言や勧誘ではありません。数字は参考のために出していて、売買の判断は、ご自身の責任で、会社の開示資料や証券会社の情報を確認したうえで行ってください。
       </footer>
     </div>
   );
