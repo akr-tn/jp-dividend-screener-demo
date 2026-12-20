@@ -1837,5 +1837,23 @@
   "policy_source": "https://the-shashi.com/tse/4967/dividend/",
   "policy_checked": "2026-12-19",
   "name": "小林製薬"
+ },
+ {
+  "code": "435A",
+  "policy": "ETF(権利確定が3か月以内の大型高配当株に集中投資し、権利確定後に入れ替える)。分配は年4回(1・4・7・10月の7日)。分配方針の正式な文言は未確認。",
+  "policy_type": "その他",
+  "policy_source": "https://www.daiwa-am.co.jp/etf/fund_details/435a/",
+  "policy_checked": "2026-12-20",
+  "name": "iFreeETF 日本株配当ローテーション戦略",
+  "sector": "ETF(国内高配当株)"
+ },
+ {
+  "code": "665A",
+  "policy": "ETF(累進配当の継続が見込まれる日本株に投資)。分配は年2回(4月・10月の4日)。上場は2026-11-04で、分配実績はまだない。分配方針の正式な文言は未確認。",
+  "policy_type": "その他",
+  "policy_source": "https://www.jpx.co.jp/news/1070/t13vrt000002gw3p-att/t13vrt000002gw9i.pdf",
+  "policy_checked": "2026-12-20",
+  "name": "iFreeETF 日本株累進高配当戦略",
+  "sector": "ETF(国内高配当株)"
  }
 ]
