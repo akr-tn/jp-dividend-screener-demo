@@ -14,6 +14,7 @@ import time
 from datetime import date, timedelta
 
 from . import config, parallel, rawcache
+from .technical import build_technical
 from .metrics import (PRICE_CHART_YEARS, YIELD_YEARS, annual_dividends, buy_line, deviation_score, drawdown_from_high,
                       price_on, price_position, streaks, ttm_at, volatility, weekly, yield_history, _d)
 
@@ -318,6 +319,8 @@ def build(raw, today=None, fx=None):
     chart_from = (today - timedelta(days=int(PRICE_CHART_YEARS * 365.25))).isoformat()
     recent = [p for p in prices if p[0] >= chart_from]
     weekly_prices = weekly(recent)        # 5営業日ごと(株の画面と同じ)
+    # テクニカル(移動平均線の乖離・MACD・RSI)。株の詳細と同じ。参考の表示で、判定には使わない
+    technical = build_technical(prices, [d for d, _ in weekly_prices], price)[0]
     sectors = sorted(({"label": SECTOR_JA.get(k, k), "pct": round(v * 100, 1)} for k, v in (fund.get("sectors") or {}).items()),
                      key=lambda x: -x["pct"])
     desc = (fund.get("description") or "").strip()
@@ -325,6 +328,7 @@ def build(raw, today=None, fx=None):
     if fx:
         ttm_jpy = sum(v * fx.at(ds) for ds, v in divs if today - timedelta(days=365) < _d(ds) <= _d(prices[-1][0]))
         adj_jpy = [(ds, p * fx.at(ds)) for ds, p in adj]
+        yen_px = [(ds, p * fx.at(ds)) for ds, p in prices]
         by_year = {}
         for ds, v in divs:
             by_year[_d(ds).year] = by_year.get(_d(ds).year, 0) + v * fx.at(ds)
@@ -334,6 +338,8 @@ def build(raw, today=None, fx=None):
             "annual_dividends": [{"year": y, "dividend": round(by_year.get(y, 0), 1)} for y in annual][-10:],
             "ret_1y": total_return(adj_jpy, today, 1), "ret_3y": total_return(adj_jpy, today, 3), "ret_5y": total_return(adj_jpy, today, 5),
             "ret_parts": [p for p in (ret_parts(prices, adj, fx, today, y) for y in (1, 3, 5)) if p],
+            # 円建てのテクニカル(円に換算した日足から。為替の変動を含む)
+            "technical": build_technical(yen_px, [d for d, _ in weekly_prices], yen_px[-1][1])[0] if yen_px else None,
         }
     return {
         "symbol": raw["symbol"], "name": meta.get("name") or info.get("longName") or raw["symbol"], "name_en": info.get("longName") or info.get("shortName"),
@@ -356,6 +362,7 @@ def build(raw, today=None, fx=None):
         },
         "yield_history": yh,
         "price_history": weekly_prices,
+        "technical": technical,
         "annual_dividends": [{"year": y, "dividend": round(v, 3)} for y, v in annual.items()][-10:],
         "top_holdings": [{"symbol": h["symbol"], "name": h["name"], "pct": None if h["pct"] is None else round(h["pct"] * 100, 1)} for h in fund.get("top") or []],
         "sectors": sectors,

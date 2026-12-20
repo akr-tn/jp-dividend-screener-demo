@@ -14,7 +14,7 @@ from .extras import build_extras
 from .risk import risk_warnings
 from .trends import build_trends
 from .scoring import buy_signal
-from .technical import build_technical
+from .technical import build_technical, rsi
 
 
 WEEK = 5     # 画面のグラフは、5営業日(1週間)ごとに間引く
@@ -438,16 +438,6 @@ def drawdown_from_high(prices, days=252 * 3):
     """直近3年の高値からの下落率(%、0以下)。"""
     closes = [p[1] for p in prices[-days:]]
     return round((closes[-1] / max(closes) - 1) * 100, 1) if len(closes) >= 120 else None
-
-
-def rsi(prices, n=14):
-    """RSI(単純平均版)。30以下は売られすぎ、70以上は買われすぎの目安。"""
-    closes = [p[1] for p in prices[-(n + 1):]]
-    if len(closes) < n + 1:
-        return None
-    diffs = [b - a for a, b in zip(closes, closes[1:])]
-    up, down = sum(d for d in diffs if d > 0) / n, -sum(d for d in diffs if d < 0) / n
-    return 100.0 if down == 0 else round(100 - 100 / (1 + up / down), 1)
 
 
 def sma(prices, n):

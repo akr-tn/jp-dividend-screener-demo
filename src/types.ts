@@ -304,6 +304,8 @@ export interface Technical {
     /** 各線からの乖離(%)。線が出ない(履歴が足りない)ときは null */
     dev25: number | null; dev75: number | null; dev200: number | null;
     macd: number | null; signal: number | null; hist: number | null;
+    /** RSI(14日)。古いデータ(株)には無い */
+    rsi14?: number | null;
     /** 直近5営業日以内のクロス。1=ゴールデンクロス、-1=デッドクロス、0=なし */
     cross: number;
     state: string;

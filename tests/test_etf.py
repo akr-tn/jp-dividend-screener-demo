@@ -96,6 +96,29 @@ def test_sectors_and_holdings_are_converted():
     assert len(out["description"]) == etf.DESC_MAX + 1 and out["description"].endswith("…")
 
 
+class FlatFx:
+    """いつでも1ドル=150円の為替(テスト用)。"""
+    def at(self, ds):
+        return 150.0
+
+
+def test_build_adds_technical_in_dollars_and_in_yen():
+    out = etf.build(raw_etf(price=100.0), TODAY, FlatFx())
+    t, tj = out["technical"], out["jpy"]["technical"]
+    n = len(out["price_history"])
+    assert len(t["ma"]["d200"]) == n == len(tj["ma"]["d200"])                # 株価のグラフと、同じ並び
+    assert t["now"]["ma25"] == 100.0 and t["now"]["dev25"] == 0.0 and t["now"]["trend"] == "mixed"
+    assert t["now"]["rsi14"] == 100.0 or t["now"]["rsi14"] is None or 0 <= t["now"]["rsi14"] <= 100
+    assert tj["now"]["ma25"] == 15000 and tj["now"]["dev200"] == 0.0         # 円建て(1ドル=150円)の日足から
+
+
+def test_technical_is_none_for_a_very_new_listing():
+    raw = raw_etf(price=100.0, years=0)
+    raw["prices"] = raw["prices"][-20:]                                       # 上場から1か月に満たない
+    out = etf.build(raw, TODAY, FlatFx())
+    assert out["technical"] is None and out["jpy"]["technical"] is None
+
+
 def test_sample_dataset_has_every_configured_etf(tmp_path):
     etf.main()
     out = json.loads(config.ETF_DATA_PATH.read_text())
@@ -369,3 +392,17 @@ def test_gold_group_is_configured_and_sample_has_no_distributions(monkeypatch):
     out = {e["symbol"]: e for e in json.loads(config.ETF_DATA_PATH.read_text())["etfs"]}
     assert out["GLD"]["annual_dividends"] == [] and out["GLD"]["metrics"]["yield"] is None
     assert out["VYM"]["metrics"]["yield"] is not None
+
+
+def test_technical_goes_to_a_file_per_symbol_not_to_the_list(tmp_path):
+    out = etf.build(raw_etf(price=100.0), TODAY, FlatFx())
+    config.write_etf_dataset([out], TODAY, sample=False, failed=[], groups=[])
+    lst = json.loads(config.ETF_DATA_PATH.read_text())["etfs"][0]
+    assert "technical" not in lst and "technical" not in lst["jpy"]            # 一覧には、入れない(ETFのタブを、軽く保つ)
+    files = sorted(p.name for p in (config.ETF_DATA_PATH.parent / "etf-tech").glob("*.json"))
+    assert files == [f"{out['symbol']}.json"]
+    body = json.loads((config.ETF_DATA_PATH.parent / "etf-tech" / files[0]).read_text())
+    assert body["base"] == out["technical"] and body["jpy"] == out["jpy"]["technical"]
+    # 置き直すと、外れた銘柄のファイルは消える
+    config.write_etf_dataset([], TODAY, sample=False, failed=[], groups=[])
+    assert list((config.ETF_DATA_PATH.parent / "etf-tech").glob("*.json")) == []

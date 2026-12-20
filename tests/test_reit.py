@@ -43,6 +43,7 @@ def test_build_adds_reit_fields_and_uses_jpx_name():
     assert out["symbol"] == "8951" and out["name"] == "テスト投資法人" and out["group"] == "住宅"
     assert m["market_cap"] == 3e11 and m["pbr"] == 1.23 and m["per"] == 20.6
     assert m["aum"] is None and out["jpy"] is None            # 円建てなので、為替の換算はない
+    assert out["technical"]["now"]["ma25"] == 100000 and len(out["technical"]["ma"]["d75"]) == len(out["price_history"])   # テクニカルは、円建てのまま
     assert m["price"] == 100000.0 and m["yield"] == pytest.approx(6.0)   # 1500円 × 年4回 ÷ 10万円
 
 

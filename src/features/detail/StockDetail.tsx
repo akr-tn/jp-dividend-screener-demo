@@ -168,7 +168,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
       )}
 
       {/* 決算期ごとの推移のグラフは、詳細の一番下に置く(上の方は、利回り・配当・判定を優先) */}
-      {d?.technical && <TechnicalCard t={d.technical} rsi={m.rsi14} points={d.price_history} />}
+      {d?.technical && <TechnicalCard t={d.technical} rsi={m.rsi14} points={d.price_history} unit="円" />}
       {d?.trends && <TrendCharts rows={d.trends} />}
       {d?.more && <MoreCard more={d.more} />}
     </section>

@@ -71,7 +71,7 @@ def test_build_technical_aligns_the_chart_series_with_the_weekly_points():
     dates = [p[0] for p in pr][::5] + [pr[-1][0]]
     t, flat = T.build_technical(pr, dates)
     assert len(t["ma"]["d200"]) == len(dates) and t["ma"]["d200"][0] is None       # 最初の週は、200日に満たない
-    assert t["ma"]["d25"][-1] == pytest.approx(sum(c[-25:]) / 25, abs=0.1)
+    assert t["ma"]["d25"][-1] == pytest.approx(sum(c[-25:]) / 25, abs=0.6)   # 1000円以上は、整数に丸める
     assert t["macd"]["n"] == T.MACD_POINTS == len(t["macd"]["hist"]) == len(t["macd"]["macd"]) == len(t["macd"]["signal"])
     now = t["now"]
     assert now["dev25"] == pytest.approx((c[-1] / (sum(c[-25:]) / 25) - 1) * 100, abs=0.01)
