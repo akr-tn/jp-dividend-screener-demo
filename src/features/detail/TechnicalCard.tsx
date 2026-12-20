@@ -23,8 +23,9 @@ const fmtPx = (v: number | null | undefined) => (v == null ? "-" : v >= 1000 ? M
  * 買い時の判定・点数には使いません(売買の時期を見る短期の指標で、このアプリの目的=長期で持てる優良高配当株を選ぶこと、とは別のため)。
  * 記録だけは残していて、あとで、効くかを確かめます。
  */
-export default function TechnicalCard({ t, rsi, points }: { t: Technical; rsi: number | null | undefined; points: Point[] }) {
+export default function TechnicalCard({ t, rsi, points, unit = "" }: { t: Technical; rsi?: number | null; points: Point[]; unit?: string }) {
   const n = t.now;
+  const rsiV = n.rsi14 ?? rsi;
   const macdDates = t.macd.n > 1 ? points.slice(-t.macd.n).map((p) => p[0]) : [];
   const macdOk = macdDates.length === t.macd.macd.length;
   return (
@@ -42,12 +43,12 @@ export default function TechnicalCard({ t, rsi, points }: { t: Technical; rsi: n
             <thead><tr><th>移動平均線(日足)</th><th>線の値</th><th>線からの乖離</th></tr></thead>
             <tbody>
               {([["25日線", n.ma25, n.dev25], ["75日線", n.ma75, n.dev75], ["200日線", n.ma200, n.dev200]] as const).map(([label, v, d]) => (
-                <tr key={label}><th scope="row">{label}</th><td>{fmtPx(v)}</td><td className={d == null ? "" : d >= 0 ? "tech-up" : "tech-dn"}>{dev(d)}</td></tr>
+                <tr key={label}><th scope="row">{label}</th><td>{fmtPx(v)}{v != null && unit}</td><td className={d == null ? "" : d >= 0 ? "tech-up" : "tech-dn"}>{dev(d)}</td></tr>
               ))}
             </tbody>
           </table>
           <div className="grid tech-kpis">
-            <div className="kpi"><div className="l">RSI(14日)</div><div className="v">{fmt(rsi, 0)}<span className="v-sub">({rsiNote(rsi)})</span></div></div>
+            <div className="kpi"><div className="l">RSI(14日)</div><div className="v">{fmt(rsiV, 0)}<span className="v-sub">({rsiNote(rsiV)})</span></div></div>
             <div className="kpi"><div className="l">MACD</div><div className="v">{fmt(n.macd, 2)}<span className="v-sub">(シグナル {fmt(n.signal, 2)}・差 {fmt(n.hist, 2)})</span></div></div>
             <div className="kpi"><div className="l">MACDの状態</div><div className="v tech-state">{n.state}{n.macd != null && <span className="v-sub">(MACDは、0の{n.macd >= 0 ? "上" : "下"})</span>}</div></div>
           </div>

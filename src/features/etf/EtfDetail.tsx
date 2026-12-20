@@ -5,6 +5,8 @@ import { etfBuy, etfInZone, fxLevel, makeMoney, noDividends, type Ccy } from "..
 import BarChart from "../../components/charts/BarChart";
 import PriceChart from "../../components/charts/PriceChart";
 import YieldChart from "../../components/charts/YieldChart";
+import TechnicalCard from "../detail/TechnicalCard";
+import { useTech } from "../../lib/techData";
 
 function Kpi({ label, children }: { label: string; children: ReactNode }) {
   return <div className="kpi"><div className="l">{label}</div><div className="v">{children}</div></div>;
@@ -44,6 +46,8 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
   const m = e.metrics;
   const money = makeMoney(data, ccy);
   const yen = money.ccy === "jpy" && e.jpy ? e.jpy : null;       // 円建ての実績(取れていなければ、ドル建てのまま)
+  const techFile = useTech("etf", e.symbol);                     // テクニカルは、別のファイル(一覧に入れない)。表示の通貨に合わせる(円建ては、円に換算した日足から)
+  const tech = (yen ? techFile?.jpy : techFile?.base) ?? null;
   const ret = (k: "ret_1y" | "ret_3y" | "ret_5y") => (yen ? yen[k] : m[k]);
   const unit = yen ? "円" : "ドル";
   const group = data.groups.find((g) => g.name === e.group);
@@ -81,7 +85,7 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
       <div className="two charts">
         <Card title={`利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}><YieldChart points={e.yield_history} avg={m.yield_avg} buyYield={m.buy_yield} /></Card>
         <Card title={`年間の分配金(暦年・${unit})`}><BarChart rows={yen ? yen.annual_dividends : e.annual_dividends} digits={yen ? 0 : 2} /></Card>
-        <Card title={`株価推移(${unit})`}><PriceChart points={yen ? yen.price_history : e.price_history} /></Card>
+        <Card title={`株価推移(${unit})`}><PriceChart points={yen ? yen.price_history : e.price_history} ma={tech?.ma} /></Card>
       </div>
 
       <div className="grid" style={{ margin: "12px 0" }}>
@@ -167,6 +171,7 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
           )}
         </Card>
       </div>
+      {tech && <TechnicalCard t={tech} points={yen ? yen.price_history : e.price_history} unit={yen ? "円" : "ドル"} />}
       {e.description && (
         <div className="two">
           <Card title="ファンドの概要(英語)">

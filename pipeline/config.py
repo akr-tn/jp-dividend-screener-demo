@@ -107,11 +107,31 @@ def load_etfs() -> dict:
     return json.loads(ETFS_PATH.read_text())
 
 
+def split_technical(items: list[dict], key: str, out_dir: Path) -> list[dict]:
+    """ETF・J-REITのテクニカル(移動平均線・MACDの系列。1つで約5〜10KB)を、一覧(etfs.json・reits.json)から外し、
+    銘柄ごとのファイル(out_dir/<コード>.json = {"base": ..., "jpy": ...})に出す。ETFのタブを開くたびに、全銘柄分(数百KB)を
+    読まないため(詳細を開いたときだけ、その銘柄の分を読む)。置き直すたびに、古いファイル(外れた銘柄)は消す。"""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for old in out_dir.glob("*.json"):
+        old.unlink()
+    lite = []
+    for e in items:
+        base = e.get("technical")
+        jpy = (e.get("jpy") or {}).get("technical")
+        if base or jpy:
+            (out_dir / f"{e[key]}.json").write_text(json.dumps({"base": base, "jpy": jpy}, ensure_ascii=False, separators=(",", ":")))
+        e = {k: v for k, v in e.items() if k != "technical"}
+        if e.get("jpy"):
+            e["jpy"] = {k: v for k, v in e["jpy"].items() if k != "technical"}
+        lite.append(e)
+    return lite
+
+
 def write_etf_dataset(etfs: list[dict], generated, sample: bool, failed: list[str], groups: list[dict],
                       mock: bool = False, fx: dict | None = None, vix: dict | None = None) -> None:
     """米国ETFのデータを public/data/etfs.json に出力する。sample/mock の意味は write_dataset と同じ。"""
     out = {"generated": generated.isoformat(), "sample": sample, "mock": mock, "failed": failed,
-           "fx": fx, "vix": vix, "groups": groups, "etfs": etfs}
+           "fx": fx, "vix": vix, "groups": groups, "etfs": split_technical(etfs, "symbol", ETF_DATA_PATH.parent / "etf-tech")}
     ETF_DATA_PATH.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
 
 
@@ -122,5 +142,6 @@ def load_reits() -> dict:
 
 def write_reit_dataset(reits: list[dict], generated, sample: bool, failed: list[str], groups: list[dict], mock: bool = False) -> None:
     """J-REITのデータを public/data/reits.json に出力する。sample/mock の意味は write_dataset と同じ。"""
-    out = {"generated": generated.isoformat(), "sample": sample, "mock": mock, "failed": failed, "groups": groups, "reits": reits}
+    out = {"generated": generated.isoformat(), "sample": sample, "mock": mock, "failed": failed, "groups": groups,
+           "reits": split_technical(reits, "symbol", REIT_DATA_PATH.parent / "reit-tech")}
     REIT_DATA_PATH.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))

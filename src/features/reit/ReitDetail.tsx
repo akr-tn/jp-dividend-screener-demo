@@ -5,6 +5,8 @@ import { etfBuy, etfInZone, noDividends } from "../../lib/etf";
 import BarChart from "../../components/charts/BarChart";
 import PriceChart from "../../components/charts/PriceChart";
 import YieldChart from "../../components/charts/YieldChart";
+import TechnicalCard from "../detail/TechnicalCard";
+import { useTech } from "../../lib/techData";
 import ReitFinCard from "./ReitFinCard";
 import { ltvHigh, payoutHigh } from "../../lib/reitFin";
 
@@ -43,6 +45,7 @@ function Body({ e, data }: { e: Etf; data: ReitDataset }) {
   const m = e.metrics;
   const group = data.groups.find((g) => g.name === e.group);
   const isEtf = e.group === "REIT指数ETF";
+  const tech = useTech("reit", e.symbol)?.base ?? null;   // テクニカルは、別のファイル(一覧に入れない)
   return (
     <>
       {data.sample && !data.mock && <p className="etf-sample">⚠ このJ-REITのデータは合成サンプルです(実在の投資法人の実績ではありません)。</p>}
@@ -63,7 +66,7 @@ function Body({ e, data }: { e: Etf; data: ReitDataset }) {
       <div className="two charts">
         <Card title={`利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}><YieldChart points={e.yield_history} avg={m.yield_avg} buyYield={m.buy_yield} /></Card>
         <Card title="年間の分配金(暦年・円)"><BarChart rows={e.annual_dividends} digits={0} /></Card>
-        <Card title="株価推移(円)"><PriceChart points={e.price_history} /></Card>
+        <Card title="株価推移(円)"><PriceChart points={e.price_history} ma={tech?.ma} /></Card>
       </div>
 
       <div className="grid" style={{ margin: "12px 0" }}>
@@ -104,6 +107,7 @@ function Body({ e, data }: { e: Etf; data: ReitDataset }) {
       {!isEtf && <Card title="決算の数字(近似・Yahoo)"><ReitFinCard rows={e.fin} /></Card>}
 
       {group && <Card title={`グループ: ${group.name}`}><p style={{ margin: 0 }}>{group.note}</p></Card>}
+      {tech && <TechnicalCard t={tech} points={e.price_history} unit="円" />}
       {e.description && (
         <div className="two">
           <Card title="投資法人の概要(英語)">

@@ -61,7 +61,27 @@ def macd_series(closes: list[float]):
 
 
 def _r(v, nd=2):
-    return None if v is None else round(v, nd)
+    """丸める。nd=0 のときは整数(JSONで「1255.0」と出さず、ファイルを軽くする)。"""
+    if v is None:
+        return None
+    return int(round(v)) if nd == 0 else round(v, nd)
+
+
+def digits_for(px: float | None) -> tuple[int, int]:
+    """(線の値の小数桁, MACDの小数桁)。値が大きいほど、桁を減らして、グラフ用の系列を軽くする。"""
+    if px is None:
+        return 2, 3
+    return (0, 1) if px >= 1000 else (1, 2) if px >= 100 else (2, 3)
+
+
+def rsi(prices, n: int = 14):
+    """RSI(単純平均版)。30以下は売られすぎ、70以上は買われすぎの目安。prices は [(日付, 終値)]。"""
+    closes = [p[1] for p in prices[-(n + 1):]]
+    if len(closes) < n + 1:
+        return None
+    diffs = [b - a for a, b in zip(closes, closes[1:])]
+    up, down = sum(d for d in diffs if d > 0) / n, -sum(d for d in diffs if d < 0) / n
+    return 100.0 if down == 0 else round(100 - 100 / (1 + up / down), 1)
 
 
 def cross_state(hist: list[float | None], days: int = CROSS_DAYS):
@@ -112,21 +132,21 @@ def build_technical(prices, price_dates: list[str], px: float | None = None):
     # グラフの系列: 株価のグラフ(週足)の日付に合わせて、その日の値を取り出す
     idx = {p[0]: i for i, p in enumerate(prices)}
     pts = [idx.get(d) for d in price_dates]
-    nd = 1 if px >= 100 else 2
+    nd, nm = digits_for(px)
     ma_chart = {f"d{n}": [None if i is None else _r(sm[n][i], nd) for i in pts] for n in MA_DAYS}
     tail = pts[-MACD_POINTS:]
     macd_chart = {
         "n": len(tail),
-        "macd": [None if i is None else _r(macd[i], 3) for i in tail],
-        "signal": [None if i is None else _r(sig[i], 3) for i in tail],
-        "hist": [None if i is None else _r(hist[i], 3) for i in tail],
+        "macd": [None if i is None else _r(macd[i], nm) for i in tail],
+        "signal": [None if i is None else _r(sig[i], nm) for i in tail],
+        "hist": [None if i is None else _r(hist[i], nm) for i in tail],
     }
     last = len(closes) - 1
     now = {
         "px": _r(px, nd),
         **{f"ma{n}": _r(now_ma[n], nd) for n in MA_DAYS},
         **{f"dev{n}": dev[n] for n in MA_DAYS},
-        "macd": _r(macd[last], 3), "signal": _r(sig[last], 3), "hist": _r(hist[last], 3),
+        "macd": _r(macd[last], 3), "signal": _r(sig[last], 3), "hist": _r(hist[last], 3), "rsi14": rsi(prices),
         "cross": cross, "state": state, "trend": code, "trend_note": note,
         "above": sum(1 for n in MA_DAYS if now_ma[n] is not None and px > now_ma[n]),
         "lines": sum(1 for n in MA_DAYS if now_ma[n] is not None),
