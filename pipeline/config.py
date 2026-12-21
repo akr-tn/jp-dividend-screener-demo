@@ -16,6 +16,7 @@ REITS_PATH = ROOT / "reits.json"                     # J-REITの設定(グルー
 REIT_DATA_PATH = ROOT / "public" / "data" / "reits.json"
 REIT_RAW_PATH = ROOT / "cache" / "reit_raw.json.gz"   # J-REITの生データ(Actionsのキャッシュで引き継ぐ)
 ETF_RAW_PATH = ROOT / "cache" / "etf_raw.json.gz"    # 米国ETFの生データ(株とは別に保存。Actionsのキャッシュで引き継ぐ)
+JPX_SECTOR_PATH = ROOT / "data" / "jpx_sector.json"   # 東証の業種別PER・PBR(同業比の基準)。取れないときに前回の値を使うので、Gitに入れる(公開サイトには出さない)
 RAW_PATH = ROOT / "cache" / "raw.json.gz"   # 取得した生データ(Gitには含めず、Actionsのキャッシュで引き継ぐ)
 
 

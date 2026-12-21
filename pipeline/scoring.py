@@ -169,8 +169,16 @@ def _sector_relative(m) -> Optional[Rule]:
     avg = sum(rel) / len(rel)
     per, pbr = m.get("per_vs_sector"), m.get("pbr_vs_sector")
     parts = " / ".join(f"{n} {v:.2f}倍" for n, v in (("PER", per), ("PBR", pbr)) if v is not None)
-    return Rule(VALUATION, 4, _tier(avg, [(0.8, 4), (1.0, 3), (1.2, 1)], reverse=True), avg <= 1.0,
-                f"同業中央値比 {parts}(同じ業種の高配当株の中央値と比べて。1倍未満は同業より割安)")
+    srcs = {m.get(f"{k}_sector_src") for k, v in (("per", per), ("pbr", pbr)) if v is not None}
+    if srcs == {"東証"}:
+        # 東証の業種の平均は、市場全体(利益の小さい成長株も含む)の水準なので、高配当株は、中央値(高配当株どうし)より、低く出やすい。
+        # 倍率の段階を、0.8倍ぶん下げて、点を取る銘柄の割合が、中央値のときと同じくらいになるようにしている(2026-12、実データで確認)
+        tiers, ok_at = [(0.6, 4), (0.8, 3), (1.0, 1)], 0.8
+        text = f"業種平均比 {parts}(東証が公表する、同じ市場・業種の平均と比べて。0.8倍以下で割安の目安)"
+    else:
+        tiers, ok_at = [(0.8, 4), (1.0, 3), (1.2, 1)], 1.0
+        text = f"同業中央値比 {parts}(同じ業種の高配当株の中央値と比べて。1倍未満は同業より割安)"
+    return Rule(VALUATION, 4, _tier(avg, tiers, reverse=True), avg <= ok_at, text)
 
 
 # --- 配当の安定性(13) ---

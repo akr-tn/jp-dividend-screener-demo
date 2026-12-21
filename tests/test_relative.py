@@ -44,7 +44,41 @@ def test_annotate_records_the_baseline_behind_the_ratio():
     stocks = [stock(str(i), "銀行", p, 1.0) for i, p in enumerate([8, 10, 12, 14])] + [stock("x", "小業種", 10, 1)]
     annotate(stocks)
     m = stocks[0]["metrics"]
-    assert m["per_sector_median"] == 11.0 and m["per_sector_n"] == 4 and m["pbr_sector_median"] == 1.0
+    assert m["per_sector_base"] == 11.0 and m["per_sector_n"] == 4 and m["pbr_sector_base"] == 1.0
+    assert m["per_sector_src"] == "同業" and m["sector_base_month"] is None     # 東証の基準が無いので、取得銘柄どうしの中央値
     assert m["per_vs_sector"] == round(8 / 11.0, 2)
     small = stocks[4]["metrics"]                              # 同業が少ない業種は、基準も出さない
-    assert small["per_sector_median"] is None and small["per_sector_n"] is None
+    assert small["per_sector_base"] is None and small["per_sector_n"] is None and small["per_sector_src"] is None
+
+
+JPX = {"month": "2026/11", "rows": {"プライム": {"銀行業": {"per": 15.4, "pbr": 0.9, "n": 69}, "空運業": {"per": 10.4, "pbr": 1.2, "n": 2},
+                                                  "保険業": {"per": None, "pbr": 1.4, "n": 11}}}}
+
+
+def jstock(code, sector, per, pbr, market="プライム"):
+    return {**stock(code, sector, per, pbr), "market": market}
+
+
+def test_annotate_prefers_the_jpx_industry_average():
+    stocks = [jstock(str(i), "銀行業", p, 0.9) for i, p in enumerate([8, 10, 12, 14])]
+    annotate(stocks, JPX)
+    m = stocks[0]["metrics"]
+    assert m["per_sector_base"] == 15.4 and m["per_sector_n"] == 69 and m["per_sector_src"] == "東証" and m["sector_base_month"] == "2026/11"
+    assert m["per_vs_sector"] == round(8 / 15.4, 2) and m["pbr_vs_sector"] == 1.0
+    assert any("業種平均比" in r["text"] for r in stocks[0]["signal"]["reasons"])
+
+
+def test_annotate_falls_back_to_peers_when_the_jpx_row_is_unusable():
+    air = [jstock(str(i), "空運業", 9 + i, 1.0) for i in range(4)]          # 東証の会社数が2社 → 基準にしない。同業は4銘柄あるので、中央値
+    annotate(air, JPX)
+    assert air[0]["metrics"]["per_sector_src"] == "同業" and air[0]["metrics"]["per_sector_base"] == 10.5
+    other = [jstock("a", "銀行業", 10, 1.0, market="スタンダード"), jstock("b", None, 10, 1.0), {**jstock("c", "銀行業", 10, 1.0), "market": None}]
+    annotate(other, JPX)                                                   # 市場が表に無い・業種不明・市場不明 → 基準なし(同業も足りない)
+    assert all(s["metrics"]["per_vs_sector"] is None and s["metrics"]["sector_base_month"] is None for s in other)
+
+
+def test_annotate_mixes_sources_per_metric_and_records_the_month_only_when_jpx_is_used():
+    ins = [jstock(str(i), "保険業", 10 + i, 1.4 + i / 10) for i in range(4)]    # 東証のPERは無い(マイナス平均など)→ PERは同業の中央値、PBRは東証
+    annotate(ins, JPX)
+    m = ins[0]["metrics"]
+    assert m["per_sector_src"] == "同業" and m["pbr_sector_src"] == "東証" and m["sector_base_month"] == "2026/11"

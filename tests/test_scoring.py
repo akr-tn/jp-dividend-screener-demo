@@ -350,3 +350,17 @@ def test_opcf_cover_tiers_and_exclusions():
 def test_quarterly_trend_is_not_scored():
     q = {"period_end": "2026-09-30", "stale": False, "items": {"op_income": {"kind": "pct", "pct": -50.0}, "net_income": {"kind": "赤字転落", "pct": None}}}
     assert buy_signal({**GOOD, "quarter_yoy": q})["score"] == buy_signal(GOOD)["score"]     # 四半期の前年比は、表示・記録だけで、点数に入れない
+
+
+def test_sector_relative_rule_with_the_jpx_baseline_uses_lower_tiers():
+    """東証の業種平均は、高配当株の中央値より高いので、同じ倍率でも、点を取りにくくする(0.6倍以下で満点、0.8倍以下でOK)"""
+    def rule(m):
+        return next(r for r in buy_signal(m)["reasons"] if "業種平均比" in r["text"] or "同業中央値比" in r["text"])
+    peers = {**GOOD, "per_vs_sector": 0.7, "pbr_vs_sector": 0.7, "per_sector_src": "同業", "pbr_sector_src": "同業"}
+    jpx = {**peers, "per_sector_src": "東証", "pbr_sector_src": "東証"}
+    a, b = rule(peers), rule(jpx)
+    assert "同業中央値比" in a["text"] and "業種平均比" in b["text"]
+    assert a["pts"] == a["max"] and b["pts"] == b["max"] * 3 / 4 and a["ok"] and b["ok"]          # 0.7倍: 同業の中央値なら満点、東証の平均なら、一段下
+    r = rule({**jpx, "per_vs_sector": 0.5, "pbr_vs_sector": 0.5})
+    assert r["pts"] == r["max"]
+    assert not rule({**jpx, "per_vs_sector": 0.9, "pbr_vs_sector": 0.9})["ok"]   # 0.9倍は、東証の平均では、割安とみなさない
