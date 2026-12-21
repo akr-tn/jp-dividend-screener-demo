@@ -189,6 +189,15 @@ const COLUMNS: Record<SortKey, Column> = {
     render: (s) => s.checklist ? <><b>{passCount(s)}</b><span className="sub"> / 10</span></> : "-",
   },
   /** 総合点(参考) = 判定点×70% + チェックの達成率×30%。表示用(判定には使わない) */
+  cutrisk: {
+    label: "減配|リスク", numeric: false,
+    title: "減配リスク(低・中・高)。配当性向・赤字・営業CFの配当カバー・会社予想の配当・直近の四半期・自己資本比率などを、決まったルールで足し引きした目安です(買い時の点数とは別)。見出しを押すと、リスクの低い順に並べ替え(判定不可は末尾)。理由は、詳細の「減配リスク」",
+    render: (s) => {
+      const r = s.cut_risk;
+      if (!r?.level) return <span className="sub" title="判定に使える観点が少なく、判定不可です">-</span>;
+      return <span className={`c-badge ${r.level === "低" ? "c-increase" : r.level === "中" ? "c-check" : "c-drop"}`} title={`危険の点 ${r.pts}(1以下=低・2〜3=中・4以上=高)`}>{r.level}</span>;
+    },
+  },
   final: {
     label: "総合点|(参考)", numeric: true,
     title: "総合点(参考) = 判定点 × 70% + チェックの達成率 × 30%(0〜100)。表示用で、判定(候補・注目など)には使いません。70:30は、仮の初期値です(毎日の記録で、あとから見直します)。チェックが判定できない銘柄は「-」",
@@ -231,7 +240,7 @@ export const WIDE_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["size", "style"
 
 /** かんたん表示で、幅600px以上のときだけ出す列(チェック・総合点(参考))。スマホ(縦)では、銘柄名が読めなくなり、横にスクロールするため、隠す */
 /** くわしく表示で、画面が広いとき(1900px以上)だけ出す列。1900px未満は、銘柄の列が狭くなりすぎるので、隠す */
-export const XWIDE_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["policy"]);
+export const XWIDE_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["policy", "cutrisk"]);
 
 export const MID_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["pass", "final"]);
 
@@ -246,7 +255,7 @@ export const MID_ONLY: ReadonlySet<SortKey> = new Set<SortKey>(["pass", "final"]
  */
 export const VIEW_COLUMNS: Record<Layout, SortKey[]> = {
   simple: ["fav", "code", "stock", "size", "style", "price", "yield", "inc", "nocut", "buy", "pass", "final"],
-  full: ["fav", "code", "stock", "sector", "market", "size", "style", "price", "yield", "reach", "avg", "yieldDev", "inc", "nocut", "policy", "payout", "per", "pbr", "mix", "valueScore", "stability", "growth", "buy", "pass", "final", "lastBuy"],     // 配当性向・PER・PBRは、くわしくだけ(かんたんは、詳細画面で見る
+  full: ["fav", "code", "stock", "sector", "market", "size", "style", "price", "yield", "reach", "avg", "yieldDev", "inc", "nocut", "cutrisk", "policy", "payout", "per", "pbr", "mix", "valueScore", "stability", "growth", "buy", "pass", "final", "lastBuy"],     // 配当性向・PER・PBRは、くわしくだけ(かんたんは、詳細画面で見る
 };
 
 /** 切り替えたときの初期の並び順(どちらのタブも、買い時スコア) */

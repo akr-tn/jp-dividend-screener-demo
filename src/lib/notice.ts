@@ -1,9 +1,11 @@
 import type { Label } from "../types";
 
-export type NoticeKind = "buy" | "target" | "warning" | "label";
+export type NoticeKind = "buy" | "target" | "warning" | "label" | "risk";
 export interface NoticeEvent {
   code: string; name: string | null; kind: NoticeKind;
   from?: Label; to?: Label; up?: boolean; warnings?: string[]; yield?: number | null; buy_yield?: number | null;
+  /** 減配リスクの変化(kind が risk のとき)。risk_from/risk_to は 低・中・高、worse は危険が増えたか、risk_pts は [前, いま] の危険の点 */
+  risk_from?: string; risk_to?: string; worse?: boolean; risk_pts?: [number | null, number | null];
   why?: string[];       // なぜ、そうなったか(前回との数字の違い)。古い通知には、ない
 }
 /** 配当の発表(適時開示)。kind: up=増配・復配 / down=減配・無配 / revise=予想修正 / decide=配当決定 / policy=方針 / other */
@@ -28,7 +30,7 @@ export function filterEvents(events: NoticeEvent[], scope: "mine" | "all", mine:
 /** 画面の「新着」の数: 最新の更新で、自分の銘柄に起きた、良い知らせ(候補への到達・目安利回りへの到達)と警告 */
 export function countNew(data: NoticeData | null, mine: Set<string>): number {
   const run = data?.runs[0];
-  return run ? run.events.filter((e) => mine.has(e.code) && (e.kind === "buy" || e.kind === "target" || e.kind === "warning")).length : 0;
+  return run ? run.events.filter((e) => mine.has(e.code) && (e.kind === "buy" || e.kind === "target" || e.kind === "warning" || (e.kind === "risk" && e.worse))).length : 0;
 }
 
 /**

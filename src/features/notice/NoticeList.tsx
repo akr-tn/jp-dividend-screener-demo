@@ -13,6 +13,7 @@ const KINDS: { key: NoticeKind; text: string; title: string; mark: string; cls: 
   { key: "buy", text: "候補に到達", title: "総合判定が、候補(スコア70以上で、重要な条件を満たす)になった", mark: "▲", cls: "nt-k-buy" },
   { key: "target", text: "目安利回りに到達", title: "株価が下がるなどして、利回りが、目安利回り(買い時の利回り)以上になった", mark: "▲", cls: "nt-k-target" },
   { key: "warning", text: "新しい警告", title: "前の更新にはなかった警告(減配・赤字・配当性向・営業CF・FCFなど)が付いた", mark: "!", cls: "nt-k-warning" },
+  { key: "risk", text: "減配リスクの変化", title: "減配リスク(低・中・高)が変わった。▼は危険が増えた(赤)・▲は減った(緑)。理由は、詳細の「減配リスク」", mark: "▲▼", cls: "nt-k-label" },
   { key: "label", text: "判定の変化", title: "総合判定(注目・様子見・見送りなど)が変わった。▲は上がった(緑)・▼は下がった(赤)", mark: "▲▼", cls: "nt-k-label" },
 ];
 
@@ -25,10 +26,19 @@ function LabelChange({ e }: { e: NoticeEvent }) {
 /** タグ(種類の文字と、印・色)。判定の変化は、上がったか下がったかで、印と色が変わる */
 function kindTag(e: NoticeEvent) {
   const k = KINDS.find((x) => x.key === e.kind)!;
-  const down = e.kind === "label" && !e.up;
-  const mark = e.kind === "label" ? (e.up ? "▲" : "▼") : k.mark;
-  const cls = e.kind === "label" ? (e.up ? "nt-k-up" : "nt-k-down") : k.cls;
-  return <span className={`nt-kind ${cls}`} title={k.title}><b aria-hidden="true">{mark}</b> {k.text}{down ? "(低下)" : e.kind === "label" ? "(上昇)" : ""}</span>;
+  const dirKind = e.kind === "label" || e.kind === "risk";       // 判定の変化・減配リスクの変化は、良くなったか悪くなったかで、印と色が変わる
+  const good = e.kind === "label" ? !!e.up : !e.worse;           // 判定は、上がったら良い。減配リスクは、危険が増えたら悪い
+  const mark = dirKind ? (good ? "▲" : "▼") : k.mark;
+  const cls = dirKind ? (good ? "nt-k-up" : "nt-k-down") : k.cls;
+  const suffix = e.kind === "label" ? (e.up ? "(上昇)" : "(低下)") : e.kind === "risk" ? (e.worse ? "(悪化)" : "(改善)") : "";
+  return <span className={`nt-kind ${cls}`} title={k.title}><b aria-hidden="true">{mark}</b> {k.text}{suffix}</span>;
+}
+
+/** 減配リスクの変化: 「低 → 中」(危険の点 1→3)。一覧の「減配リスク」のバッジと、同じ色 */
+function RiskChange({ e }: { e: NoticeEvent }) {
+  const tag = (l: string) => <span className={`c-badge ${l === "低" ? "c-increase" : l === "中" ? "c-check" : "c-drop"}`}>{l}</span>;
+  const p = e.risk_pts;
+  return <>{tag(e.risk_from ?? "-")} → {tag(e.risk_to ?? "-")}{p && p[0] != null && p[1] != null ? <span className="sub"> (危険の点 {p[0]}→{p[1]})</span> : null}</>;
 }
 
 function describe(e: NoticeEvent): string {
@@ -77,7 +87,7 @@ export default function NoticeList({ changes, loaded, live, disclosures, mine, o
                   {kindTag(e)}
                   <button type="button" className="nt-name" onClick={() => onOpen(e.code)}>{e.code} {e.name}</button>
                   {mine.has(e.code) && <span className="nt-mine" title="ウォッチ・保有・お気に入りの銘柄">★</span>}
-                  <span className="nt-text">{e.kind === "buy" || e.kind === "label" ? <LabelChange e={e} /> : describe(e)}</span>
+                  <span className="nt-text">{e.kind === "buy" || e.kind === "label" ? <LabelChange e={e} /> : e.kind === "risk" ? <RiskChange e={e} /> : describe(e)}</span>
                   {e.why && e.why.length > 0 && <span className="nt-why" title="前回の更新との、数字の違い">理由: {e.why.join(" / ")}</span>}
                 </li>
               ))}

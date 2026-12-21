@@ -84,3 +84,20 @@ def test_every_event_carries_the_reason_from_the_numbers_that_moved():
         assert "株価 -10.0%(1,000→900円)" in e["why"]
         assert "年間配当 +10.0%(40→44円)" in e["why"] and "優良銘柄に追加" in e["why"]
     assert diff_stock(st(), st()) == []                                         # 変化がなければ、通知も、理由もない
+
+
+def test_cut_risk_changes_are_noticed_with_direction():
+    def r(level, pts):
+        d = st(); d["cut_risk"] = {"level": level, "pts": pts, "checks": 6}; return d
+    e = diff_stock(r("低", 1), r("中", 3))
+    assert kinds(e) == ["risk"] and e[0]["risk_from"] == "低" and e[0]["risk_to"] == "中" and e[0]["worse"] is True and e[0]["risk_pts"] == [1, 3]
+    assert diff_stock(r("高", 5), r("中", 3))[0]["worse"] is False
+    assert diff_stock(r("低", 0), r("低", 1)) == []                              # 同じレベルのまま(点だけ動いた)は、通知しない
+    assert diff_stock(r(None, 0), r("高", 5)) == [] and diff_stock(r("低", 0), r(None, 0)) == []   # 判定不可との行き来は、変化に数えない
+    assert diff_stock(st(), r("高", 5)) == []                                    # 前回に、減配リスクがない(古いデータ)
+
+
+def test_risk_events_sort_after_warnings_and_before_label_changes():
+    a, b = st(code="1111", label="様子見"), st(code="1111", label="検討", warnings=["W"])
+    a["cut_risk"] = {"level": "低", "pts": 0, "checks": 5}; b["cut_risk"] = {"level": "高", "pts": 5, "checks": 5}
+    assert kinds(diff_all([a], [b])) == ["warning", "risk", "label"]

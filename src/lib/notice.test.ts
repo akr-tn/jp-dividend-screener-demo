@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { countNew, filterEvents, type NoticeData, type NoticeEvent } from "./notice";
 
 const ev = (code: string, kind: NoticeEvent["kind"]): NoticeEvent => ({ code, name: "x", kind });
-const ALL = new Set<NoticeEvent["kind"]>(["buy", "target", "warning", "label"]);
+const ALL = new Set<NoticeEvent["kind"]>(["buy", "target", "warning", "label", "risk"]);
 
 describe("通知の絞り込み", () => {
   const events = [ev("1", "buy"), ev("2", "warning"), ev("3", "label"), ev("1", "target")];
@@ -24,5 +24,9 @@ describe("新着の数", () => {
     expect(countNew(data, new Set())).toBe(0);
     expect(countNew(null, new Set(["1"]))).toBe(0);
     expect(countNew({ runs: [] }, new Set(["1"]))).toBe(0);
+  });
+  it("減配リスクは、悪化したときだけ数える(改善は数えない)", () => {
+    const d: NoticeData = { runs: [{ at: "t", prev_at: null, events: [{ ...ev("1", "risk"), worse: true }, { ...ev("2", "risk"), worse: false }] }] };
+    expect(countNew(d, new Set(["1", "2"]))).toBe(1);
   });
 });
