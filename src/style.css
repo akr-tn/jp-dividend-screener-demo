@@ -1,4 +1,4 @@
-:root{color-scheme:light dark;--mix2:#1d4ed8;--mix3:#7c3aed;--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--mut:#6b7585;--line:#e3e6eb;--acc:#2563eb;--good:#15803d;--warn:#b45309;--bad:#b91c1c;--on-acc:#fff;
+:root{color-scheme:light dark;--lt:#0f766e;--mix2:#1d4ed8;--mix3:#7c3aed;--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--mut:#6b7585;--line:#e3e6eb;--acc:#2563eb;--good:#15803d;--warn:#b45309;--bad:#b91c1c;--on-acc:#fff;
   /* バッジ・帯の色(背景/文字/枠)。明るい・暗い、どちらの画面でも、同じ意味の色にそろえる */
   --tag-bg:#eef1f5;--tag-fg:#445;
   --ok-bg:#e3f3e8;--ok-fg:#1f6b3a;--ok-bd:#7fc79a;
@@ -7,7 +7,7 @@
   --info-bg:#e4eefb;--info-fg:#1e4f8a;--info-bd:#8db3e6;
   --fear-bg:#fde8e8;--fear-fg:#9b1c1c;--fear-bd:#e59a9a;
   --note-bg:#fef3c7;--note-fg:#78350f}
-@media(prefers-color-scheme:dark){:root{--mix2:#7db0ff;--mix3:#c4a7ff;--bg:#12161d;--card:#1b212b;--fg:#e6e9ef;--mut:#9aa4b4;--line:#2b3340;--acc:#6ea0ff;--good:#4ade80;--warn:#fbbf24;--bad:#f87171;--on-acc:#0b1220;
+@media(prefers-color-scheme:dark){:root{--lt:#2dd4bf;--mix2:#7db0ff;--mix3:#c4a7ff;--bg:#12161d;--card:#1b212b;--fg:#e6e9ef;--mut:#9aa4b4;--line:#2b3340;--acc:#6ea0ff;--good:#4ade80;--warn:#fbbf24;--bad:#f87171;--on-acc:#0b1220;
   --tag-bg:#2a3340;--tag-fg:#c4ccd8;
   --ok-bg:#15301f;--ok-fg:#86e3a6;--ok-bd:#2f7a4c;
   --ng-bg:#3a1c1f;--ng-fg:#fca5a5;--ng-bd:#7d3a3f;
@@ -214,7 +214,7 @@ table.simple td.n,table.simple th.n{white-space:nowrap}
   table.full .badges{display:contents;min-height:0}
   .name-text{max-width:none;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}
   table.simple td .sub.sector-part{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}   /* スマホでも、業種を、銘柄名の下に1行で出す(長いときは…で省略) */
-  .name-line:has(.c-badge + .c-badge) .name-text,.name-line:has(.q-badge + .c-badge) .name-text{-webkit-line-clamp:1}   /* バッジが2つ以上ある銘柄は、銘柄名を1行にして、行の高さを揃える */
+  .name-line:has(.c-badge + .c-badge) .name-text,.name-line:has(.q-badge + .c-badge) .name-text,.name-line:has(.q-badge + .lt-badge) .name-text,.name-line:has(.lt-badge + .c-badge) .name-text{-webkit-line-clamp:1}   /* バッジが2つ以上ある銘柄は、銘柄名を1行にして、行の高さを揃える */
   .col-fav{width:32px}
   table.simple .col-code,table.full .col-code{width:42px}
   table.simple .col-price,table.simple .col-yield{width:66px}
@@ -276,6 +276,9 @@ table.simple td.n,table.simple th.n{white-space:nowrap}
 @media (max-width:600px){.vix-levels li{grid-template-columns:auto 1fr}.vix-levels li .sub{grid-column:1 / -1}}
 .parts-note{margin:8px 0 0;line-height:1.6}
 .q-badge{white-space:nowrap;margin-left:6px;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600;color:var(--card);background:var(--good);vertical-align:1px}
+
+.lt-badge{white-space:nowrap;margin-left:6px;padding:0 6px;border-radius:8px;font-size:11px;font-weight:600;color:var(--card);background:var(--lt);vertical-align:1px}
+.name-line .lt-badge{flex:none;margin-left:0}
 
 .biz-ind{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 8px;font-size:13px;color:var(--muted)}
 .biz{margin:0 0 8px;font-size:14px;line-height:1.7}

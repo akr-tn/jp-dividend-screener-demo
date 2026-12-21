@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Stock } from "../types";
-import { daysToEarnings, daysToLastBuy, defaultDir, defaultFilters, filterStocks, groupScore, inBuyZone, isHighDev, isStalePrice, latestPriceDate, reachPct, sortStocks, yieldInZone } from "./stocks";
+import { daysToEarnings, daysToLastBuy, defaultDir, defaultFilters, filterStocks, groupScore, inBuyZone, isHighDev, isLongTerm, isStalePrice, latestPriceDate, reachPct, sortStocks, yieldInZone } from "./stocks";
 
 function stock(code: string, name: string, over: { yield?: number | null; nocut?: number; score?: number; label?: Stock["signal"]["label"]; size?: Stock["size"]; style?: Stock["style"]; quality?: boolean } = {}): Stock {
   return {
@@ -288,5 +288,23 @@ describe("到達率・市場・決算月・決算日", () => {
     expect(filterStocks([a, b, c], { ...defaultFilters, earnDays: 14 }, none, none, today)).toEqual([a]);
     expect(filterStocks([a, b, c], { ...defaultFilters, earnDays: 90 }, none, none, today)).toEqual([a, b]);
     expect(filterStocks([a, b, c], defaultFilters, none, none, today)).toHaveLength(3);
+  });
+});
+
+describe("長期保有向き(実績が長い王道)", () => {
+  const mk = (nocut: number, inc: number, capOku: number | null): Stock =>
+    ({ code: "x", name: "x", metrics: { nocut_years: nocut, increase_years: inc, market_cap: capOku == null ? null : capOku * 1e8 } } as unknown as Stock);
+  it("非減配15年以上・連続増配10年以上・時価総額1000億円以上の、3つがそろうと付く(利回りは問わない)", () => {
+    expect(isLongTerm(mk(25, 25, 80000))).toBe(true);        // 花王のような、利回りの低い王道
+    expect(isLongTerm(mk(15, 10, 1000))).toBe(true);         // 境目は含む
+    expect(isLongTerm(mk(14, 25, 80000))).toBe(false);       // 非減配が足りない
+    expect(isLongTerm(mk(25, 9, 80000))).toBe(false);        // 増配が足りない
+    expect(isLongTerm(mk(25, 25, 999))).toBe(false);         // 小さい
+    expect(isLongTerm(mk(25, 25, null))).toBe(false);        // 時価総額が不明
+  });
+  it("「長期保有向きのみ」で絞り込める", () => {
+    const xs = [mk(25, 25, 5000), mk(5, 5, 5000)];
+    expect(filterStocks(xs, { ...defaultFilters, onlyLongTerm: true }, new Set())).toHaveLength(1);
+    expect(filterStocks(xs, defaultFilters, new Set())).toHaveLength(2);
   });
 });
