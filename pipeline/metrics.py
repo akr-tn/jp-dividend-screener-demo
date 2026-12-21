@@ -11,6 +11,7 @@ from .more import build_more
 from .config import quality_criteria
 from .checklist import build_checklist
 from .cutrisk import cut_risk
+from .dataquality import data_quality
 from .extras import build_extras
 from .risk import risk_warnings
 from .trends import build_trends
@@ -630,6 +631,7 @@ def build(raw, today=None, quality=None):
     technical, tech_flat = build_technical(prices, [p[0] for p in price_hist], px)
     m.update({"ma25_dev": None, "ma75_dev": None, "macd_pct": None, "macd_hist_pct": None, "macd_cross": None, **tech_flat})
     size, size_basis = resolve_size(raw.get("size"), m.get("market_cap"))
+    more = build_more(raw)
     return {
         "code": raw["code"], "name": raw["name"], "sector": raw.get("sector"),
         "size": size, "size_basis": size_basis,                       # 大型/中型/小型 とその根拠(TOPIX or 時価総額)
@@ -644,6 +646,7 @@ def build(raw, today=None, quality=None):
         **profile_fields(raw.get("profile")),
         "extras": extras,
         "checklist": build_checklist(raw, m),
+        "data_quality": data_quality(m, annual, dv["check"], more, today),   # データの質(取れていない項目・ずれ・特別配当の影響・古さ)。判定には使わない
         "cut_risk": cut_risk(m, raw.get("policy_type")),   # 減配リスク(低・中・高)と、その理由。買い時の点数とは別の軸
         "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],
@@ -651,7 +654,7 @@ def build(raw, today=None, quality=None):
         "yield_history": yh, "price_history": price_hist,
         "technical": technical,   # 移動平均線からの乖離・MACD・トレンドの並び(詳細の「テクニカル」)。判定には使わない
         "trends": trends,   # 決算期ごとの推移(詳細の「財務の推移」のグラフ用)
-        "more": build_more(raw),   # ほかの指標(Yahooの値のうち、画面・採点に使っていなかったもの)。判定には使わない
+        "more": more,   # ほかの指標(Yahooの値のうち、画面・採点に使っていなかったもの)。判定には使わない
         "financials": [{k: v for k, v in f.items() if k != "period_end"} for f in fin_eps],   # EPSは、補った値(取れない期は 純利益÷株式数)
         "quarters": (raw.get("quarterly") or [])[-5:],
         "updated": today.isoformat(),

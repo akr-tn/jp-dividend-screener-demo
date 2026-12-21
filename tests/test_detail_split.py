@@ -84,3 +84,11 @@ def test_split_detail_keeps_only_the_level_in_the_list_and_moves_the_reasons_to_
     lite, detail = config.split_detail(s)
     assert lite["cut_risk"] == {"level": "中", "pts": 2, "checks": 5}
     assert detail["cut_risk_factors"] == [{"id": "payout", "text": "配当性向が85%と高い", "pts": 2}]
+
+
+def test_split_detail_moves_the_data_quality_items_to_the_detail():
+    s = stock("8058")
+    s["data_quality"] = {"level": "注意", "warns": 1, "missing": 0, "items": [{"id": "drift", "text": "ずれ", "sev": "warn"}]}
+    lite, detail = config.split_detail(s)
+    assert lite["data_quality"] == {"level": "注意", "warns": 1, "missing": 0}
+    assert detail["data_quality_items"] == [{"id": "drift", "text": "ずれ", "sev": "warn"}]
