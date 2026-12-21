@@ -1,11 +1,12 @@
 """前回の更新からの変化(通知)。更新のたびに、前の stocks.json と新しい結果を比べて、public/data/changes.json に残す。
 
-見つけるもの: 「候補」(買い時)への到達・判定の変化・新しい警告・目安利回り(買い時の利回り)への到達。
+見つけるもの: 「候補」(買い時)への到達・判定の変化・新しい警告・目安利回り(買い時の利回り)への到達・減配リスクの変化(低・中・高)。
 アプリ内で見るだけ。外部へのメール・Slack 通知はしない。直近 KEEP_RUNS 回の更新分を残す(同じ日に何度更新しても、前の通知が消えない)。
 """
 import json
 
 KEEP_RUNS = 10
+RISK_RANK = {"低": 0, "中": 1, "高": 2}                               # 減配リスク。大きいほど、危険
 LABEL_RANK = {"見送り": 0, "様子見": 1, "検討": 2, "買い時": 3}   # 内部のラベル。画面では 候補/注目/様子見/見送り
 
 
@@ -47,7 +48,7 @@ def why_changed(prev: dict, new: dict) -> list[str]:
 
 
 def diff_stock(prev: dict, new: dict) -> list[dict]:
-    """1銘柄の、前回との違い。kind: buy(候補に到達)/ label(判定が変わった)/ warning(新しい警告)/ target(目安利回りに到達)"""
+    """1銘柄の、前回との違い。kind: buy(候補に到達)/ label(判定が変わった)/ warning(新しい警告)/ target(目安利回りに到達)/ risk(減配リスクが変わった)"""
     ev = []
     base = {"code": new["code"], "name": new.get("name")}
     lp, ln = _label(prev), _label(new)
@@ -60,6 +61,10 @@ def diff_stock(prev: dict, new: dict) -> list[dict]:
     added = [w for w in (new.get("signal") or {}).get("warnings") or [] if w not in wp]
     if added:
         ev.append({**base, "kind": "warning", "warnings": added})
+    rp, rn = (prev.get("cut_risk") or {}).get("level"), (new.get("cut_risk") or {}).get("level")
+    if rp in RISK_RANK and rn in RISK_RANK and rp != rn:      # どちらかが判定不可(None)のときは、変化に数えない
+        ev.append({**base, "kind": "risk", "risk_from": rp, "risk_to": rn, "worse": RISK_RANK[rn] > RISK_RANK[rp],
+                   "risk_pts": [(prev.get("cut_risk") or {}).get("pts"), (new.get("cut_risk") or {}).get("pts")]})
     tp = (prev.get("metrics") or {}).get("to_buy_pct")
     tn = (new.get("metrics") or {}).get("to_buy_pct")
     if tp is not None and tn is not None and tp > 0 >= tn:      # 目安の株価まで下がる必要があった(正)のが、届いた(0以下)
@@ -79,7 +84,7 @@ def diff_all(prev_stocks: list[dict], new_stocks: list[dict]) -> list[dict]:
         p = old.get(s["code"])
         if p is not None:
             out.extend(diff_stock(p, s))
-    order = {"buy": 0, "target": 1, "warning": 2, "label": 3}
+    order = {"buy": 0, "target": 1, "warning": 2, "risk": 3, "label": 4}
     out.sort(key=lambda e: (order[e["kind"]], e["code"]))
     return out
 

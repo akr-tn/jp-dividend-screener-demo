@@ -11,7 +11,7 @@ export type SortKey =
   | "fav" | "code" | "name" | "sector" | "size" | "style" | "price" | "yield" | "avg" | "yieldDev" | "cagr" | "roe"
   | "buyYield" | "toBuy" | "inc" | "nocut" | "payout" | "per" | "pbr" | "mix" | "cap" | "score"
   | "valueScore" | "stability" | "growth"   // 3つの点数
-  | "reach" | "market" | "lastBuy" | "policy"   // 配当方針の種類(累進配当が先頭)・ 到達率(現在の利回り÷目安利回り)・市場区分・配当をもらう期限(権利付き最終日)
+  | "reach" | "market" | "lastBuy" | "policy" | "cutrisk"   // 配当方針の種類(累進配当が先頭)・ 到達率(現在の利回り÷目安利回り)・市場区分・配当をもらう期限(権利付き最終日)
   | "pass"   // チェックリスト(10項目)の○の数
   | "final"  // 総合点(参考)(判定点×70% + チェックの達成率×30%)
   | "stock" | "buy";   // 複数の情報をまとめた列(銘柄=銘柄名、買い時=スコアで並べ替え)
@@ -36,6 +36,8 @@ export interface Filters {
   onlyLongTerm: boolean;
   /** 減配リスクが「低」の銘柄のみ(判定できない銘柄は出ない) */
   onlyLowRisk: boolean;
+  /** 減配リスクが「高」の銘柄を除く(中・低・判定不可は残る) */
+  noHighRisk: boolean;
   /** "" = すべて */
   size: Size | "";
   style: Style | "";
@@ -57,7 +59,7 @@ export interface Filters {
   preset: PresetId | "";
 }
 
-export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, minFinal: 0, onlyBuy: false, onlyFav: false, onlyHeld: false, onlyQuality: false, onlyLongTerm: false, onlyLowRisk: false, market: "", sector: "", policyType: "", debtFree: "", fyMonth: 0, earnDays: 0, size: "", style: "", cause: "", preset: "" };
+export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, minFinal: 0, onlyBuy: false, onlyFav: false, onlyHeld: false, onlyQuality: false, onlyLongTerm: false, onlyLowRisk: false, noHighRisk: false, market: "", sector: "", policyType: "", debtFree: "", fyMonth: 0, earnDays: 0, size: "", style: "", cause: "", preset: "" };
 
 /** 初期値から変わっている絞り込みの数(検索の文字も1つと数える)。0 なら、リセットする必要がない */
 export function changedFilterCount(f: Filters): number {
@@ -130,6 +132,7 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
   buy: (s) => s.signal.score,
   reach: reachPct,
   market: (s) => (s.market ? MARKET_ORDER[s.market] : null),
+  cutrisk: (s) => (s.cut_risk?.level ? s.cut_risk.pts : null),     // 減配リスクの危険の点(小さい=安全が先。判定不可の銘柄は、いつも末尾)
   policy: (s) => policyRank(s.policy_type),     // 累進配当 → 安定配当 → … の順(種類のない銘柄は、いつも末尾)
   lastBuy: (s) => daysToLastBuy(s),     // 期限が近い順(権利落ち日がない銘柄は、いつでも末尾)
 };
@@ -137,7 +140,7 @@ const accessors: Record<SortKey, (s: Stock, fav: boolean) => Value> = {
 /** 文字列の列と「買い時まで」(小さい=買い時に近い)は昇順、それ以外の数値の列は降順を初期の並び順にする */
 export const defaultDir = (key: SortKey): SortDir =>
   key === "code" || key === "name" || key === "stock" || key === "sector" || key === "style" || key === "toBuy"
-  || key === "market" || key === "lastBuy" || key === "policy" || key === "per" || key === "pbr" || key === "mix" ? 1 : -1;   // PER・PBR・MIXは、低い(割安)順が初期
+  || key === "market" || key === "lastBuy" || key === "policy" || key === "cutrisk" || key === "per" || key === "pbr" || key === "mix" ? 1 : -1;   // PER・PBR・MIXは、低い(割安)順が初期
 
 /** 利回り偏差値が60以上(過去平均より1標準偏差以上高い)なら割安寄りとして強調する */
 export const isHighDev = (s: Stock): boolean => (s.metrics.yield_dev ?? 0) >= 60;
@@ -176,6 +179,7 @@ export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<stri
       (!f.onlyQuality || s.quality) &&
       (!f.onlyLongTerm || isLongTerm(s)) &&
       (!f.onlyLowRisk || s.cut_risk?.level === "低") &&
+      (!f.noHighRisk || s.cut_risk?.level !== "高") &&
       (!f.size || s.size === f.size) &&
       (!f.style || s.style === f.style) &&
       (!f.market || s.market === f.market) &&

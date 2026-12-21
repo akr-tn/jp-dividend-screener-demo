@@ -3,7 +3,7 @@ import { changedFilterCount, defaultFilters, type Filters } from "../../lib/stoc
 import { withCurrentSector, type SectorOption } from "../../lib/sectors";
 import { POLICY_TYPES } from "../../lib/policy";
 import type { Market, PolicyType, QualityCriteria, Size, Style } from "../../types";
-import { TIP_BUY, TIP_CAUSE, TIP_FAV, tipHeld, tipLongTerm, tipQuality, TIP_LOW_RISK } from "../../lib/filterTips";
+import { TIP_BUY, TIP_CAUSE, TIP_FAV, tipHeld, tipLongTerm, tipQuality, TIP_LOW_RISK, TIP_NO_HIGH_RISK } from "../../lib/filterTips";
 
 const SIZES: Size[] = ["大型", "中型", "小型"];
 const STYLES: Style[] = ["ディフェンシブ", "中間", "景気敏感"];
@@ -19,6 +19,7 @@ interface Props {
   longTermCount?: number;
   /** 減配リスクが「低」の数(「減配リスク低のみ」の横に出す) */
   lowRiskCount?: number;
+  highRiskCount?: number;
   /** 読み込んだ保有銘柄(日本株)の数。0 のときは「保有のみ」を選べない */
   heldCount?: number;
   /** 優良の基準(「優良のみ」の吹き出しに出す) */
@@ -31,7 +32,7 @@ interface Props {
   debtCounts?: { free: number; net: number };
 }
 
-export default function FilterBar({ filters: f, onChange, qualityCount, longTermCount, lowRiskCount, heldCount = 0, criteria, sectors = [], policyCounts, debtCounts }: Props) {
+export default function FilterBar({ filters: f, onChange, qualityCount, longTermCount, lowRiskCount, highRiskCount, heldCount = 0, criteria, sectors = [], policyCounts, debtCounts }: Props) {
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => onChange({ ...f, [k]: v });
   // 狭い画面では、よく使う条件だけを出し、残りは「もっと絞り込む」にたたむ(表を、すぐ見えるようにするため)
   const [open, setOpen] = useState(() => typeof window === "undefined" || !window.matchMedia("(max-width: 700px)").matches);
@@ -46,6 +47,7 @@ export default function FilterBar({ filters: f, onChange, qualityCount, longTerm
       <label className="tip" data-tip={tipQuality(criteria)}><input type="checkbox" checked={f.onlyQuality} onChange={(e) => set("onlyQuality", e.target.checked)} /> 優良のみ{qualityCount !== undefined && <span className="cnt">({qualityCount})</span>}</label>
       <label className="tip" data-tip={tipLongTerm()}><input type="checkbox" checked={f.onlyLongTerm} onChange={(e) => set("onlyLongTerm", e.target.checked)} /> 長期保有向きのみ{longTermCount !== undefined && <span className="cnt">({longTermCount})</span>}</label>
       <label className="tip" data-tip={TIP_LOW_RISK}><input type="checkbox" checked={f.onlyLowRisk} onChange={(e) => set("onlyLowRisk", e.target.checked)} /> 減配リスク低のみ{lowRiskCount !== undefined && <span className="cnt">({lowRiskCount})</span>}</label>
+      <label className="tip" data-tip={TIP_NO_HIGH_RISK}><input type="checkbox" checked={f.noHighRisk} onChange={(e) => set("noHighRisk", e.target.checked)} /> 減配リスク高を除く{highRiskCount !== undefined && <span className="cnt">({highRiskCount})</span>}</label>
       <label className="tip" data-tip={TIP_CAUSE}>利回りの背景 <select value={f.cause} onChange={(e) => set("cause", e.target.value as Filters["cause"])}>
         <option value="">すべて</option><option value="increase">増配</option><option value="drop">株価の下落</option>
       </select></label>

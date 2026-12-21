@@ -308,3 +308,19 @@ describe("長期保有向き(実績が長い王道)", () => {
     expect(filterStocks(xs, defaultFilters, new Set())).toHaveLength(2);
   });
 });
+
+
+describe("減配リスク(列・絞り込み)", () => {
+  const risk = (code: string, level: "低" | "中" | "高" | null, pts: number): Stock => ({ ...stock(code, `銘柄${code}`, {}), cut_risk: { level, pts, checks: level ? 6 : 1 } } as Stock);
+  const lo = risk("1", "低", 0), mid = risk("2", "中", 3), hi = risk("3", "高", 6), na = risk("4", null, 0), none_ = stock("5", "古いデータ", {});
+  it("減配リスクの列は、危険の点の小さい順(安全が先)が初期。判定不可・データなしは、いつも末尾", () => {
+    expect(defaultDir("cutrisk")).toBe(1);
+    expect(sortStocks([hi, na, lo, none_, mid], "cutrisk", 1, none).map((s) => s.code)).toEqual(["1", "2", "3", "4", "5"]);
+    expect(sortStocks([hi, na, lo, none_, mid], "cutrisk", -1, none).map((s) => s.code).slice(0, 3)).toEqual(["3", "2", "1"]);
+  });
+  it("「減配リスク高を除く」は、高だけを除く(中・低・判定不可・データなしは残る)", () => {
+    const all = [lo, mid, hi, na, none_];
+    expect(filterStocks(all, { ...defaultFilters, noHighRisk: true }, none).map((s) => s.code)).toEqual(["1", "2", "4", "5"]);
+    expect(filterStocks(all, defaultFilters, none)).toHaveLength(5);
+  });
+});
