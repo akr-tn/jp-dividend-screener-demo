@@ -27,6 +27,10 @@ SECTOR_JA = {"realestate": "不動産", "consumer_cyclical": "一般消費財", 
              "industrials": "資本財", "energy": "エネルギー", "healthcare": "ヘルスケア"}
 
 
+def is_stock(meta) -> bool:
+    return (meta or {}).get("kind") == "stock"
+
+
 def _num(v):
     try:
         f = float(v)
@@ -37,6 +41,14 @@ def _num(v):
 
 INFO_KEYS = ("longName", "shortName", "category", "fundFamily", "legalType", "currency", "totalAssets", "navPrice", "yield",
              "netExpenseRatio", "annualReportExpenseRatio", "beta3Year", "fundInceptionDate", "ytdReturn")
+# 米国の個別株(etfs.json で kind が "stock" のもの)。ETFと同じ取り方で、会社の指標(PER・PBR・ROE・配当性向など)も、infoから取る
+STOCK_INFO_KEYS = INFO_KEYS + ("sector", "industry", "marketCap", "trailingPE", "priceToBook", "returnOnEquity", "payoutRatio",
+                               "trailingEps", "dividendRate", "fiveYearAvgDividendYield", "longBusinessSummary")
+# Yahoo の個別株の業種(sector。英語) → 日本語
+STOCK_SECTOR_JA = {"Technology": "情報技術", "Healthcare": "ヘルスケア", "Financial Services": "金融", "Consumer Defensive": "生活必需品",
+                   "Consumer Cyclical": "一般消費財", "Energy": "エネルギー", "Utilities": "公益事業", "Industrials": "資本財・サービス",
+                   "Basic Materials": "素材", "Communication Services": "通信サービス", "Real Estate": "不動産"}
+
 
 
 def fetch(symbol, meta, info_keys=INFO_KEYS, with_fund=True, fin=None):
@@ -223,7 +235,8 @@ def ret_parts(prices, adj, fx, today, years):
 
 
 def fetch_retry(symbol, meta, tries=3):
-    return parallel.with_retry(lambda: fetch(symbol, meta), symbol, tries)
+    opts = {"info_keys": STOCK_INFO_KEYS, "with_fund": False} if is_stock(meta) else {}      # 個別株は、ファンドの情報(組入・業種配分)が無い
+    return parallel.with_retry(lambda: fetch(symbol, meta, **opts), symbol, tries)
 
 
 # ---------- 計算 ----------
@@ -242,6 +255,12 @@ def full_year_dividends(divs, today):
     typical = rest[len(rest) // 2]
     if cnt.get(ys[0], 0) < typical:     # 最初の年は、途中から分配が始まっただけ(増配に見えてしまう)
         annual.pop(ys[0])
+    # 支払日のずれで、その年だけ回数が1回多い・少ない年は、1回あたりの額を、通常の回数に直して比べる
+    # (直さないと、5回の年の翌年が、減配に見える。例: コカ・コーラ 2001年は5回、2002年は4回)
+    if typical >= 2:
+        for y in list(annual):
+            if abs(cnt.get(y, 0) - typical) == 1 and cnt.get(y, 0) >= 1:
+                annual[y] = annual[y] / cnt[y] * typical
     return annual
 
 
@@ -323,7 +342,7 @@ def build(raw, today=None, fx=None):
     technical = build_technical(prices, [d for d, _ in weekly_prices], price)[0]
     sectors = sorted(({"label": SECTOR_JA.get(k, k), "pct": round(v * 100, 1)} for k, v in (fund.get("sectors") or {}).items()),
                      key=lambda x: -x["pct"])
-    desc = (fund.get("description") or "").strip()
+    desc = (fund.get("description") or info.get("longBusinessSummary") or "").strip()      # 個別株は、会社の説明(英語)
     jpy = None
     if fx:
         ttm_jpy = sum(v * fx.at(ds) for ds, v in divs if today - timedelta(days=365) < _d(ds) <= _d(prices[-1][0]))
@@ -343,7 +362,7 @@ def build(raw, today=None, fx=None):
         }
     return {
         "symbol": raw["symbol"], "name": meta.get("name") or info.get("longName") or raw["symbol"], "name_en": info.get("longName") or info.get("shortName"),
-        "group": meta.get("group"), "category": info.get("category"), "family": info.get("fundFamily"), "currency": info.get("currency") or "USD",
+        "group": meta.get("group"), "kind": "stock" if is_stock(meta) else None, "category": info.get("category"), "family": info.get("fundFamily"), "currency": info.get("currency") or "USD",
         "inception": inception, "history_start": prices[0][0], "history_years": round((today - start).days / 365.25, 1),
         "description": desc[:DESC_MAX] + ("…" if len(desc) > DESC_MAX else "") if desc else None,
         "metrics": {
@@ -367,7 +386,24 @@ def build(raw, today=None, fx=None):
         "top_holdings": [{"symbol": h["symbol"], "name": h["name"], "pct": None if h["pct"] is None else round(h["pct"] * 100, 1)} for h in fund.get("top") or []],
         "sectors": sectors,
         "jpy": jpy,
+        **(stock_fields(info) if is_stock(meta) else {}),
     }
+
+
+def stock_fields(info: dict) -> dict:
+    """個別株だけの項目: 業種(日本語)と、会社の指標(時価総額・PER・PBR・ROE・配当性向・EPS・Yahooの予想の年間配当)。取れないものは None。
+    ROE・配当性向は、Yahooが割合(0.25)で返すので、%にする。配当性向がマイナス(赤字)や、極端に大きい値は、そのまま出す(画面で判断)"""
+    def pct(v):
+        n = _num(v)
+        return None if n is None else round(n * 100, 1)
+
+    def rnd(v, d):
+        n = _num(v)
+        return None if n is None else round(n, d)
+    return {"sector": STOCK_SECTOR_JA.get(info.get("sector"), info.get("sector")), "industry_en": info.get("industry"),
+            "company": {"market_cap": _num(info.get("marketCap")), "per": rnd(info.get("trailingPE"), 1), "pbr": rnd(info.get("priceToBook"), 2),
+                        "roe": pct(info.get("returnOnEquity")), "payout": pct(info.get("payoutRatio")), "eps": rnd(info.get("trailingEps"), 2),
+                        "fwd_dps": rnd(info.get("dividendRate"), 3), "yield5y_avg": rnd(info.get("fiveYearAvgDividendYield"), 2)}}
 
 
 # ---------- 取得と出力 ----------
@@ -477,7 +513,12 @@ def gen(symbol, meta, today):
     return {"symbol": symbol, "meta": meta, "prices": prices, "adj": adj, "dividends": divs, "avg_turnover": rnd.uniform(2e7, 4e9),
             "info": {"longName": f"{symbol} (synthetic sample)", "category": "Large Value", "fundFamily": "Sample", "currency": "USD",
                      "totalAssets": rnd.uniform(1e9, 1e11), "netExpenseRatio": round(rnd.uniform(0.03, 0.6), 2), "beta3Year": round(rnd.uniform(0.5, 1.1), 2),
-                     "fundInceptionDate": int(rnd.uniform(1.2e9, 1.6e9))},
+                     "fundInceptionDate": int(rnd.uniform(1.2e9, 1.6e9)),
+                     **({"sector": rnd.choice(list(STOCK_SECTOR_JA)), "industry": "Sample Industry", "marketCap": rnd.uniform(5e10, 3e12),
+                         "trailingPE": round(rnd.uniform(9, 32), 1), "priceToBook": round(rnd.uniform(1, 9), 2), "returnOnEquity": round(rnd.uniform(0.05, 0.4), 3),
+                         "payoutRatio": round(rnd.uniform(0.2, 0.8), 3), "trailingEps": round(rnd.uniform(2, 9), 2), "dividendRate": round(rate * px, 2),
+                         "fiveYearAvgDividendYield": round(rnd.uniform(1.5, 4.5), 2),
+                         "longBusinessSummary": "This is a synthetic sample company used only to check the screen."} if is_stock(meta) else {})},
             "fund": {"top": [{"symbol": s, "name": f"Sample Corp {s}", "pct": round(rnd.uniform(0.01, 0.06), 4)} for s in ("AAA", "BBB", "CCC", "DDD", "EEE")],
                      "sectors": {k: v / tot for k, v in sectors.items()}, "stock_pct": 0.99, "turnover_ratio": 0.2,
                      "description": "This is a synthetic sample fund used only to check the screen. It does not describe a real fund."}}
