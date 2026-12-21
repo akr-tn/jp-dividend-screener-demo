@@ -44,12 +44,20 @@ export const ETF_PREFS_KEY = "etf-prefs-v1";
 export const REIT_PREFS_KEY = "reit-prefs-v1";   // J-REITの一覧の絞り込み・並び順(ETFと同じ形で、別に保存する)
 export const defaultEtfPrefs: EtfPrefs = { query: "", group: "", minYield: 0, onlyZone: false, sortKey: "yield", sortDir: -1, ccy: "usd" };
 
+/** 利回り(%)。円を選んだときは、円建て = 円に換算した直近12か月の分配金(受け取った日の為替) ÷ 円に換算した今の株価(最新の為替)。
+ * 円安が進んだ分だけ、ドル建てより低く出る。円建ての分配金が取れていなければ、ドル建てのまま */
+export function etfYield(e: Etf, ccy: Ccy = "usd", rate = 1): number | null {
+  const ttm = e.jpy?.ttm_dividend, px = e.metrics.price;
+  if (ccy === "jpy" && ttm != null && px > 0 && rate > 0 && e.metrics.yield != null) return (ttm / (px * rate)) * 100;
+  return e.metrics.yield;
+}
+
 type Value = number | string | null;
-const accessors: Record<EtfSortKey, (e: Etf, ccy: Ccy) => Value> = {
+const accessors: Record<EtfSortKey, (e: Etf, ccy: Ccy, rate: number) => Value> = {
   symbol: (e) => e.symbol,
   name: (e) => e.name,
   price: (e) => e.metrics.price,
-  yield: (e) => e.metrics.yield,
+  yield: (e, ccy, rate) => etfYield(e, ccy, rate),
   buyYield: (e) => e.metrics.buy_yield,
   expense: (e) => e.metrics.expense_ratio,
   cagr: (e) => e.metrics.div_cagr_5y ?? e.metrics.div_cagr_3y,
@@ -124,22 +132,22 @@ export function vixLevel(vix: Pick<EtfVix, "value"> | null | undefined): VixLeve
 export type EtfBuy = "buy" | "check" | null;
 export const etfBuy = (e: Etf): EtfBuy => (!etfInZone(e) || noDividends(e) ? null : e.metrics.nocut_years >= 1 ? "buy" : "check");
 
-export function filterEtfs(etfs: Etf[], f: EtfFilters): Etf[] {
+export function filterEtfs(etfs: Etf[], f: EtfFilters, ccy: Ccy = "usd", rate = 1): Etf[] {
   const needle = f.query.trim().toLowerCase();
   return etfs.filter(
     (e) =>
       (!needle || e.symbol.toLowerCase().includes(needle) || e.name.toLowerCase().includes(needle) || (e.name_en ?? "").toLowerCase().includes(needle)) &&
       (!f.group || e.group === f.group) &&
-      (e.metrics.yield ?? 0) >= f.minYield &&
+      (etfYield(e, ccy, rate) ?? 0) >= f.minYield &&
       (!f.onlyZone || etfInZone(e)),
   );
 }
 
 /** 値が取れていないETFは、昇順・降順のどちらでも最後。同じ値のときは、ティッカー順 */
-export function sortEtfs(etfs: Etf[], key: EtfSortKey, dir: EtfSortDir, ccy: Ccy = "usd"): Etf[] {
+export function sortEtfs(etfs: Etf[], key: EtfSortKey, dir: EtfSortDir, ccy: Ccy = "usd", rate = 1): Etf[] {
   const get = accessors[key];
   return [...etfs].sort((a, b) => {
-    const x = get(a, ccy), y = get(b, ccy);
+    const x = get(a, ccy, rate), y = get(b, ccy, rate);
     if (x == null || y == null) return x == null && y == null ? a.symbol.localeCompare(b.symbol) : x == null ? 1 : -1;
     return (x > y ? 1 : x < y ? -1 : 0) * dir || a.symbol.localeCompare(b.symbol);
   });
