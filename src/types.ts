@@ -80,6 +80,11 @@ export interface Metrics {
   /** 同業(取得銘柄内)の中央値に対する倍率。1未満は同業より割安 */
   per_vs_sector: number | null;
   pbr_vs_sector: number | null;
+  /** 同業比の基準の中身(同じ業種の、今回取得した銘柄の中央値と、その銘柄数)。古いデータには無い */
+  per_sector_median?: number | null;
+  pbr_sector_median?: number | null;
+  per_sector_n?: number | null;
+  pbr_sector_n?: number | null;
   /** 現在のPER・PBR ÷ その銘柄の過去(決算期末)の中央値。1未満は自身の過去より割安。過去が3期未満ならnull */
   per_vs_self: number | null;
   per_median: number | null;
