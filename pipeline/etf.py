@@ -345,7 +345,10 @@ def build(raw, today=None, fx=None):
     desc = (fund.get("description") or info.get("longBusinessSummary") or "").strip()      # 個別株は、会社の説明(英語)
     jpy = None
     if fx:
-        ttm_jpy = sum(v * fx.at(ds) for ds, v in divs if today - timedelta(days=365) < _d(ds) <= _d(prices[-1][0]))
+        # 直近12か月の窓は、ドル建て(metrics.ttm_at)と同じ、最新の株価の日を基準にする。
+        # today を基準にすると、株価の日と today が数日ずれるときに、その間に払われた分配が、円建てだけ抜ける(VYMなどで1回分が欠けた)
+        at = _d(prices[-1][0])
+        ttm_jpy = sum(v * fx.at(ds) for ds, v in divs if at - timedelta(days=365) < _d(ds) <= at)
         adj_jpy = [(ds, p * fx.at(ds)) for ds, p in adj]
         yen_px = [(ds, p * fx.at(ds)) for ds, p in prices]
         by_year = {}
