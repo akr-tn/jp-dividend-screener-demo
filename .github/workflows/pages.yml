@@ -77,6 +77,8 @@ jobs:
           # ライブ検証: 毎日の記録(data/live。3年分。古いものの削除も含む)と、月別の集計(live_check.json)
           [ -f public/data/live_check.json ] && git add public/data/live_check.json
           [ -d data/live ] && git add -A data/live
+          # 同業比の基準(東証の業種別PER・PBR)。次の更新で取れなかったときに、前回の値を使うため
+          [ -f data/jpx_sector.json ] && git add data/jpx_sector.json
           git rm -q --cached --ignore-unmatch public/data/live_log.json
           real public/data/etfs.json && git add public/data/etfs.json
           real public/data/reits.json && git add public/data/reits.json

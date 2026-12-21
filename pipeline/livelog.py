@@ -30,8 +30,8 @@ METRIC_KEYS = [
     "w52_high", "w52_low", "w52_pos", "w52_from_high",
     # テクニカル(参考の表示。買い時の点数には入れていない。効くかを、あとで確かめるために記録する)
     "ma25_dev", "ma75_dev", "macd_pct", "macd_hist_pct", "macd_cross",
-    # 同業比の、基準の中身(同業の中央値と、その銘柄数)。業種全体の基準に替えたとき、効き方を比べるため
-    "per_sector_median", "pbr_sector_median", "per_sector_n", "pbr_sector_n",
+    # 同業比の、基準の中身(基準の値と、その会社数・銘柄数。出どころは、EXTRA_KEYS の *_sector_src)。東証の業種平均と、取得銘柄どうしの中央値の、効き方を比べるため
+    "per_sector_base", "pbr_sector_base", "per_sector_n", "pbr_sector_n",
 ]
 # 区分けに使う(業種・市場・規模・景気区分・決算月・金融かどうか)。「景気敏感株には効くか」など、区分ごとに結果を比べるため
 CTX_KEYS = ["sector", "market", "size", "style", "fy_month", "is_financial"]
@@ -47,6 +47,7 @@ EXTRA_KEYS = [
     "fwd_warn", "cf_year", "yield_avg5_yahoo",                        # 会社予想の警告(実績と大きく違う)・営業CFの決算年・Yahooの5年平均利回り
     "yield_cause", "drop_weak", "financial_end", "quarter_end", "dividend_last",   # 利回りの背景(増配・株価下落)・データの基準日
     "policy_type", "policy_target", "risk_count",                     # 配当方針の種類・目標(ウォッチ銘柄)・配当の兆しの警告の数
+    "per_sector_src", "pbr_sector_src", "sector_base_month",   # 同業比の基準の出どころ(東証=業種の平均 / 同業=取得銘柄の中央値)と、東証の月
     "debt_status", "debt_amt", "cash_amt",   # 借金の状態(無借金・実質無借金・有借金。判定には、まだ使っていない)と、その材料。あとで、効くかを比べるため
 ]
 GROUP_KEYS = ["value", "stability", "growth"]
@@ -88,6 +89,7 @@ def extras_values(s: dict, extras: dict) -> list:
         "fcf_cover_ratio": multi.get("ratio"), "fcf_cover_years": multi.get("years"), "fcf_negative_years": multi.get("negative_years"),
         "rev_yoy": _quarter_pct(m, "revenue"), "op_yoy": _quarter_pct(m, "op_income"), "ni_yoy": _quarter_pct(m, "net_income"),
         "earnings_stable": m.get("earnings_stable"), "latest_loss": m.get("latest_loss"),
+        "per_sector_src": m.get("per_sector_src"), "pbr_sector_src": m.get("pbr_sector_src"), "sector_base_month": m.get("sector_base_month"),
         "debt_status": m.get("debt_status"), "debt_amt": m.get("debt_amt"), "cash_amt": m.get("cash_amt"),
         "fwd_warn": m.get("fwd_warn"), "yield_cause": m.get("yield_cause"), "drop_weak": m.get("drop_weak"),
         "financial_end": m.get("financial_end"), "quarter_end": m.get("quarter_end"), "dividend_last": m.get("dividend_last"),
