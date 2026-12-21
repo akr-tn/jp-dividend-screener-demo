@@ -66,6 +66,10 @@ def split_detail(stock: dict) -> tuple[dict, dict]:
     if cr:       # 一覧には、低・中・高と点だけ。理由(文)は、詳細に出す
         lite["cut_risk"] = {"level": cr.get("level"), "pts": cr.get("pts"), "checks": cr.get("checks")}
         detail["cut_risk_factors"] = cr.get("factors") or []
+    dq = stock.get("data_quality")
+    if dq:       # 一覧には、良好・注意・不足と件数だけ。項目の文は、詳細に出す
+        lite["data_quality"] = {"level": dq.get("level"), "warns": dq.get("warns"), "missing": dq.get("missing")}
+        detail["data_quality_items"] = dq.get("items") or []
     detail["reasons"] = signal.get("reasons", [])
     return lite, detail
 

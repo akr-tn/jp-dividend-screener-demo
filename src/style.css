@@ -73,7 +73,7 @@ footer{max-width:var(--page);margin:0 auto;padding:8px 16px 32px;color:var(--mut
 .cat{display:grid;grid-template-columns:130px 1fr 48px;gap:8px;align-items:center;font-size:12px}
 .cat-d{margin-bottom:6px}
 .cat-note{font-size:11px;color:var(--mut);margin:2px 0}.cat-reasons{margin:2px 0 8px}
-.pts{color:var(--mut);font-size:11px;margin-left:6px;font-variant-numeric:tabular-nums}.reasons li.miss::before{content:"– ";color:var(--mut)}.miss{color:var(--mut);font-style:italic}
+.pts{color:var(--mut);font-size:11px;margin-left:6px;font-variant-numeric:tabular-nums}.reasons li.miss::before{content:"– ";color:var(--mut)}.miss{color:var(--mut);font-style:italic}.reasons li.miss{font-style:normal}
 .cats-block{margin-bottom:8px}.cats-h{font-size:12px;font-weight:600;margin:6px 0 3px}
 .cat-l{color:var(--mut)}.cat-v{text-align:right;font-variant-numeric:tabular-nums}
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
@@ -523,6 +523,7 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .nt-k-target{background:var(--info-bg);color:var(--info-fg);border-color:var(--info-bd)}           /* 目安利回りに到達: 青 */
 .nt-k-warning{background:var(--amber-bg);color:var(--amber-fg);border-color:var(--amber-bd)}       /* 新しい警告: 橙(赤は、悪化だけ) */
 .nt-k-up{background:transparent;color:var(--good);border-color:var(--good)}                          /* 判定が上がった: 緑の枠 */
+.dq-short{background:transparent;color:var(--mut);border:1px solid var(--line)}                       /* データ不足: 目立たせない灰色の枠 */
 .nt-k-neutral{background:transparent;color:var(--mut);border-color:var(--line)}                       /* 配当の発表のうち、方向のないもの(予想修正・配当決定など) */
 .nt-k-down{background:transparent;color:var(--bad);border-color:var(--bad)}                          /* 判定が下がった: 赤の枠 */
 .nt-k-label{background:transparent;color:var(--mut);border-color:var(--line)}                        /* 絞り込みの印(上がる・下がるの両方) */
