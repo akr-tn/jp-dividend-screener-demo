@@ -449,3 +449,18 @@ def test_configured_us_stocks_are_marked_and_unique():
     syms = [e["symbol"] for e in cfg["etfs"]]
     assert len(syms) == len(set(syms))
     assert {e["group"] for e in stocks} <= {g["name"] for g in cfg["groups"]}
+
+
+def test_full_year_dividends_normalizes_a_year_with_one_extra_payment():
+    """支払日のずれで5回払った年の翌年が、減配に見えてはいけない(KO・PGで起きた)。"""
+    divs = []
+    for y in range(2015, 2024):
+        n = 5 if y == 2019 else 4
+        months = [1, 4, 7, 10, 12][:n]
+        for m in months:
+            divs.append((f"{y}-{m:02d}-15", 1.0 + (y - 2015) * 0.1))
+    today = date(2024, 6, 1)
+    annual = etf.full_year_dividends(divs, today)
+    from pipeline.metrics import streaks
+    inc, nocut = streaks(annual)
+    assert inc >= 8 and nocut >= 8, (inc, nocut, annual)

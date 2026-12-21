@@ -255,6 +255,12 @@ def full_year_dividends(divs, today):
     typical = rest[len(rest) // 2]
     if cnt.get(ys[0], 0) < typical:     # 最初の年は、途中から分配が始まっただけ(増配に見えてしまう)
         annual.pop(ys[0])
+    # 支払日のずれで、その年だけ回数が1回多い・少ない年は、1回あたりの額を、通常の回数に直して比べる
+    # (直さないと、5回の年の翌年が、減配に見える。例: コカ・コーラ 2001年は5回、2002年は4回)
+    if typical >= 2:
+        for y in list(annual):
+            if abs(cnt.get(y, 0) - typical) == 1 and cnt.get(y, 0) >= 1:
+                annual[y] = annual[y] / cnt[y] * typical
     return annual
 
 
