@@ -21,6 +21,9 @@ export function tipQuality(c?: QualityCriteria): string {
 export const tipLongTerm = (): string =>
   `長期保有向きの印が付いた銘柄だけ。非減配${LONGTERM.minNocut}年以上・連続増配${LONGTERM.minIncrease}年以上・時価総額${LONGTERM.minCapOku}億円以上、の3つを満たすもの。\n利回りの高さ・ROE・配当性向は問いません(それらを見る「優良」とは別の印です)。長く増やしてきた王道を探すのに使えます。`;
 
+/** 「減配リスク低のみ」 */
+export const TIP_LOW_RISK = "減配リスクが「低」の銘柄だけ。配当性向・赤字・営業CFの配当カバー・会社予想の配当・直近の四半期・自己資本比率などを、決まったルールで足し引きした目安です(買い時の点数とは別)。判定に使える観点が少ない銘柄は、「判定不可」として、出ません。詳しくは、詳細の「減配リスク」へ。";
+
 export const TIP_FAV = "★(お気に入り)を付けた銘柄だけ。一覧の左端の★を押すと、付け外しできます(このブラウザに保存されます)。";
 
 export const tipHeld = (heldCount: number): string => heldCount > 0

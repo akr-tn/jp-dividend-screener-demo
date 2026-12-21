@@ -76,3 +76,11 @@ def test_the_list_is_much_lighter_than_the_full_data(out):
     config.write_dataset(stocks, date(2026, 12, 14), sample=False, failed=[])
     full = len(json.dumps({"stocks": stocks}, ensure_ascii=False, separators=(",", ":")))
     assert (out / "stocks.json").stat().st_size < full / 3
+
+
+def test_split_detail_keeps_only_the_level_in_the_list_and_moves_the_reasons_to_the_detail():
+    s = stock("8058")
+    s["cut_risk"] = {"level": "中", "pts": 2, "checks": 5, "factors": [{"id": "payout", "text": "配当性向が85%と高い", "pts": 2}]}
+    lite, detail = config.split_detail(s)
+    assert lite["cut_risk"] == {"level": "中", "pts": 2, "checks": 5}
+    assert detail["cut_risk_factors"] == [{"id": "payout", "text": "配当性向が85%と高い", "pts": 2}]

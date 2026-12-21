@@ -70,6 +70,7 @@ const COLUMNS: Record<SortKey, Column> = {
               <span className="badges">
                 {held.has(s.code) && <HeldBadge />}
                 {s.quality && <span className="q-badge" title="優良銘柄(非減配・連続増配が基準以上で、警告なし)">優良</span>}
+                {s.cut_risk?.level === "高" && <span className="c-badge c-drop" title="減配リスクが「高」(配当性向・赤字・営業CF・会社予想などの目安。詳しくは詳細の「減配リスク」)">減配注意</span>}
                 {isLongTerm(s) && <span className="lt-badge" title={`長期保有向き(非減配${LONGTERM.minNocut}年以上・連続増配${LONGTERM.minIncrease}年以上・時価総額${LONGTERM.minCapOku}億円以上。利回りは問わない)`}>長期</span>}
                 {causeBadges(s.metrics).map((b) => <span key={b.key} className={`c-badge c-${b.key}${b.weak ? " weak" : ""}`} title={b.title}>{b.text}</span>)}
               </span>

@@ -16,6 +16,7 @@ import FinancialsTable from "./FinancialsTable";
 import QuarterlyCard from "./QuarterlyCard";
 import SignalCard from "./SignalCard";
 import ChecklistCard from "./ChecklistCard";
+import CutRiskCard from "./CutRiskCard";
 import PolicyCard from "./PolicyCard";
 import MoreCard from "./MoreCard";
 
@@ -154,6 +155,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
         <SignalCard signal={g} reasons={d?.reasons} metrics={m} />
         <Card title="配当方針"><PolicyCard s={s} /></Card>
       </div>
+      <CutRiskCard stock={s} factors={d?.cut_risk_factors} />
       <ChecklistCard stock={s} />
 
       {!d && <Pending error={error} retry={retry} label="事業の概要・業績" />}
