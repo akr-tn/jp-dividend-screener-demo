@@ -2,22 +2,19 @@ import { pickLabels } from "../../lib/barLabels";
 import type { AnnualDividend } from "../../types";
 import { H, PAD as P, W } from "./layout";
 
-const SIDE = 8;          // 左右の余白。縦軸の目盛りが無いので、折れ線グラフの左余白(P.l)は使わず、左右をそろえる
+const SIDE = 2;          // 左右の余白。縦軸の目盛りが無いので、折れ線グラフの左余白(P.l=40)は使わず、棒を、カードのタイトルの端までそろえる
 const CHAR = 6.8;        // 文字1つの幅(12pxの数字)。ラベルの幅の見積もりに使う
 
 /** 年間配当。前年より減った年は赤で表示する。digits は、金額の小数の桁数。
- * 棒が多いと、ラベルが重なるので、重ならない分だけ出す(年は、新しい側から1つおきなど。金額は、最新・最大・減配の年を先に残す) */
+ * 棒が多くて、4桁の年(2026)が入らないときは、下2桁(26)にする。それでも入らないときだけ、新しい側から間引く。金額は、全部出す */
 export default function BarChart({ rows, digits = 1 }: { rows: AnnualDividend[]; digits?: number }) {
   if (!rows.length) return <span className="sub">データなし</span>;
   const top = 14, hi = Math.max(...rows.map((r) => r.dividend)) * 1.1;
   const bw = (W - SIDE * 2) / rows.length;
   const centers = rows.map((_, i) => SIDE + i * bw + bw / 2);
-  const texts = rows.map((r) => r.dividend.toFixed(digits));
-  const maxLen = Math.max(...texts.map((t) => t.length));
-  const last = rows.length - 1, peak = rows.reduce((b, r, i) => (r.dividend > rows[b].dividend ? i : b), 0);
-  const drops = rows.map((_, i) => i).filter((i) => i > 0 && rows[i].dividend < rows[i - 1].dividend).reverse();   // 減配の年(新しい順)
-  const yearShown = pickLabels(centers, 4 * CHAR + 4, [last]);
-  const valueShown = pickLabels(centers, maxLen * CHAR + 3, [last, peak, ...drops]);
+  const full = pickLabels(centers, 4 * CHAR + 4);
+  const short = full.size < rows.length;                                   // 4桁が全部は入らない → 下2桁
+  const yearShown = short ? pickLabels(centers, 2 * CHAR + 4) : full;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="img">
       {rows.map((r, i) => {
@@ -27,8 +24,8 @@ export default function BarChart({ rows, digits = 1 }: { rows: AnnualDividend[];
         return (
           <g key={r.year}>
             <rect x={x + 3} y={H - P.b - h} width={Math.max(bw - 6, 1)} height={h} fill={fill} rx={2} />
-            {valueShown.has(i) && <text x={x + bw / 2} y={H - P.b - h - 3} textAnchor="middle">{texts[i]}</text>}
-            {yearShown.has(i) && <text x={x + bw / 2} y={H - 5} textAnchor="middle">{r.year}</text>}
+            <text x={x + bw / 2} y={H - P.b - h - 3} textAnchor="middle">{r.dividend.toFixed(digits)}</text>
+            {yearShown.has(i) && <text x={x + bw / 2} y={H - 5} textAnchor="middle">{short ? String(r.year).slice(-2) : r.year}</text>}
           </g>
         );
       })}
