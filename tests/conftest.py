@@ -1,6 +1,6 @@
 import pytest
 
-from pipeline import config, etf, fetch, jpx_sector, reit
+from pipeline import config, disclosure, etf, fetch, jpx_sector, reit
 
 
 @pytest.fixture(autouse=True)
@@ -14,6 +14,8 @@ def isolate_etf(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "LIVE_DIR", tmp_path / "live")
     monkeypatch.setattr(config, "LIVE_CHECK_PATH", tmp_path / "live_check.json")
     monkeypatch.setattr(config, "REIT_RAW_PATH", tmp_path / "reit_raw.json.gz")
+    monkeypatch.setattr(fetch, "DISCLOSURE_PATH", tmp_path / "disclosures.json")
+    monkeypatch.setattr(disclosure, "fetch_day", lambda *a, **k: None)     # 配当の発表(適時開示)も、ネットワークには繋がない
     monkeypatch.setattr(jpx_sector, "fetch", lambda *a, **k: None)         # 東証の業種別PER・PBRも、ネットワークには繋がない(基準なし)
     monkeypatch.setattr(fetch, "JPX_SECTOR_PATH", tmp_path / "jpx_sector.json")
     monkeypatch.setenv("FETCH_WORKERS", "1")     # 取得は、順番に(結果の並びと、呼ばれた順を、決まったものにする)

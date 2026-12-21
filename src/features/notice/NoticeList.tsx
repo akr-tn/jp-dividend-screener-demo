@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Label, Stock } from "../../types";
-import { filterEvents, LIVE_METRICS, liveTone, liveValue, type LiveCheck, type LiveMetricKey, type NoticeData, type NoticeEvent, type NoticeKind } from "../../lib/notice";
+import { DISCLOSURE_TEXT, filterDisclosures, filterEvents, LIVE_METRICS, liveTone, liveValue, type LiveCheck, type DisclosureData, type DisclosureKind, type LiveMetricKey, type NoticeData, type NoticeEvent, type NoticeKind } from "../../lib/notice";
 import { labelText } from "../../lib/wording";
 import { updatedAt } from "../../lib/format";
 
@@ -40,13 +40,14 @@ interface Props {
   changes: NoticeData | null;
   loaded: boolean;
   live: LiveCheck | null;
+  disclosures: DisclosureData | null;
   stocks: Stock[];
   mine: Set<string>;        // ウォッチ・保有・お気に入りの銘柄コード
   onOpen: (code: string) => void;
 }
 
 /** 通知: 前回の更新からの変化(アプリ内だけ。外部への通知はしない)。直近の更新ごとにまとめ、初期は、自分の銘柄(ウォッチ・保有・お気に入り)だけ */
-export default function NoticeList({ changes, loaded, live, mine, onOpen }: Props) {
+export default function NoticeList({ changes, loaded, live, disclosures, mine, onOpen }: Props) {
   const [scope, setScope] = useState<"mine" | "all">("mine");
   const [kinds, setKinds] = useState<Set<NoticeKind>>(new Set(KINDS.map((k) => k.key)));
   const runs = useMemo(() => (changes?.runs ?? []).map((r) => ({ ...r, shown: filterEvents(r.events, scope, mine, kinds) })), [changes, scope, mine, kinds]);
@@ -84,8 +85,39 @@ export default function NoticeList({ changes, loaded, live, mine, onOpen }: Prop
           )}
         </section>
       ))}
+      <DisclosureList data={disclosures} scope={scope} mine={mine} onOpen={onOpen} />
       <LiveCheckTable live={live} />
     </div>
+  );
+}
+
+/** 配当の発表の、タグの色。増配・復配は緑の枠、減配・無配は赤の枠、方針は青、そのほかは目立たせない */
+const DISC_CLS: Record<DisclosureKind, string> = { up: "nt-k-up", down: "nt-k-down", policy: "nt-k-target", revise: "nt-k-neutral", decide: "nt-k-neutral", other: "nt-k-neutral" };
+const DISC_MARK: Record<DisclosureKind, string> = { up: "▲", down: "▼", policy: "", revise: "", decide: "", other: "" };
+const DISC_MAX = 60;
+
+/** 配当の発表(適時開示)。東証の開示のうち、配当に関する件名を、このアプリにある銘柄だけ、新しい順に出す。上の範囲の切り替えに従う */
+function DisclosureList({ data, scope, mine, onOpen }: { data: DisclosureData | null; scope: "mine" | "all"; mine: Set<string>; onOpen: (code: string) => void }) {
+  const all = data ? filterDisclosures(data.items, scope, mine) : [];
+  const shown = all.slice(0, DISC_MAX);
+  return (
+    <section className="notice-run">
+      <h3>配当の発表(適時開示)<span className="sub">{data ? `直近60日の、配当に関する開示 ${all.length}件` : ""}</span></h3>
+      <p className="sub">東証の適時開示(TDnet)のうち、配当の増額・減額・予想の修正・配当の決定・還元方針に関する件名を、更新のたびに拾います。件名だけを使い、中身(金額)は、リンク先の開示で確かめてください。</p>
+      {!data ? <p className="sub">まだ取得できていません(次の更新から表示します)。</p> : shown.length === 0 ? <p className="sub">該当する開示は、ありません。</p> : (
+        <ul className="notice-list">
+          {shown.map((x) => (
+            <li key={x.id} className={`nt-${x.kind}`}>
+              <span className={`nt-kind ${DISC_CLS[x.kind]}`}>{DISC_MARK[x.kind] && <b aria-hidden="true">{DISC_MARK[x.kind]} </b>}{DISCLOSURE_TEXT[x.kind]}</span>
+              <button type="button" className="nt-name" onClick={() => onOpen(x.code)}>{x.code} {x.name}</button>
+              {mine.has(x.code) && <span className="nt-mine" title="ウォッチ・保有・お気に入りの銘柄">★</span>}
+              <span className="nt-text">{x.url ? <a href={x.url} target="_blank" rel="noopener noreferrer">{x.title}</a> : x.title}<span className="sub"> ({x.t})</span></span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {all.length > shown.length && <p className="sub">新しい順に、{DISC_MAX}件まで表示しています(全{all.length}件)。</p>}
+    </section>
   );
 }
 

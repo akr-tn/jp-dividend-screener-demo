@@ -17,7 +17,7 @@ import EtfList from "../etf/EtfList";
 import ReitList from "../reit/ReitList";
 import MyPortfolio from "../portfolio/MyPortfolio";
 import NoticeList from "../notice/NoticeList";
-import { countNew, type LiveCheck, type NoticeData } from "../../lib/notice";
+import { countNew, type DisclosureData, type LiveCheck, type NoticeData } from "../../lib/notice";
 import Glossary from "../glossary/Glossary";
 import type { Layout } from "./columns";
 
@@ -27,6 +27,8 @@ interface Props {
   changes: NoticeData | null;
   changesLoaded: boolean;
   live: LiveCheck | null;
+  /** 配当の発表(適時開示)。まだなければ null */
+  disclosures: DisclosureData | null;
   /** 優良銘柄の基準(「優良のみ」の説明用) */
   criteria: QualityCriteria;
   /** 最新の株価の日付(テーブルの注記用) */
@@ -56,7 +58,7 @@ interface Props {
   onOpenReit: (code: string) => void;
 }
 
-export default function StockList({ stocks, changes, changesLoaded, live, criteria, priceDate, prefs, onPrefs, favs, onToggleFav, held, holdings, onHoldings, onOpen, etfs, etfError, etfPrefs, onEtfPrefs, onOpenEtf, reits, reitError, reitPrefs, onReitPrefs, onOpenReit }: Props) {
+export default function StockList({ stocks, changes, changesLoaded, live, disclosures, criteria, priceDate, prefs, onPrefs, favs, onToggleFav, held, holdings, onHoldings, onOpen, etfs, etfError, etfPrefs, onEtfPrefs, onOpenEtf, reits, reitError, reitPrefs, onReitPrefs, onOpenReit }: Props) {
   const { layout, filters, sortKey, sortDir, view, divBasis } = prefs;
   const watching = view === "watch";
   const etfView = view === "etf";
@@ -124,7 +126,7 @@ export default function StockList({ stocks, changes, changesLoaded, live, criter
             title="すべての指標を並べて見る(横にスクロールしても、銘柄は左に固定)">くわしく</button>
         </div>}
       </div>
-      {guideView ? <Glossary criteria={criteria} /> : noticeView ? <NoticeList changes={changes} loaded={changesLoaded} live={live} stocks={stocks} mine={mine} onOpen={onOpen} /> : pfView ? <MyPortfolio basis={divBasis} saved={holdings} onSaved={onHoldings} stocks={stocks} etfs={etfs} etfError={etfError} reits={reits} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} /> : etfView ? <EtfList etfs={etfs} error={etfError} prefs={etfPrefs} onPrefs={onEtfPrefs} onOpen={onOpenEtf} /> : reitView ? <ReitList reits={reits} error={reitError} prefs={reitPrefs} onPrefs={onReitPrefs} onOpen={onOpenReit} /> : <>
+      {guideView ? <Glossary criteria={criteria} /> : noticeView ? <NoticeList changes={changes} loaded={changesLoaded} live={live} disclosures={disclosures} stocks={stocks} mine={mine} onOpen={onOpen} /> : pfView ? <MyPortfolio basis={divBasis} saved={holdings} onSaved={onHoldings} stocks={stocks} etfs={etfs} etfError={etfError} reits={reits} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} /> : etfView ? <EtfList etfs={etfs} error={etfError} prefs={etfPrefs} onPrefs={onEtfPrefs} onOpen={onOpenEtf} /> : reitView ? <ReitList reits={reits} error={reitError} prefs={reitPrefs} onPrefs={onReitPrefs} onOpen={onOpenReit} /> : <>
       <PresetBar stocks={presetBase} active={filters.preset} onPick={pickPreset} onClear={() => onPrefs({ ...prefs, filters: { ...filters, preset: "" } })} />
       <FilterBar filters={filters} onChange={(f) => onPrefs({ ...prefs, filters: f })} qualityCount={qualityCount} longTermCount={longTermCount} lowRiskCount={lowRiskCount} heldCount={held.size} criteria={criteria} sectors={sectors} policyCounts={policyCnt} debtCounts={debtCnt} />
       {/* 基準の説明は、いつも同じ場所に置く(「優良のみ」を押しても、表の位置がずれないように)。ウォッチも「すべて」と同じ */}
