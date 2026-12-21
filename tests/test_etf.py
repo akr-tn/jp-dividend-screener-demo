@@ -464,3 +464,15 @@ def test_full_year_dividends_normalizes_a_year_with_one_extra_payment():
     from pipeline.metrics import streaks
     inc, nocut = streaks(annual)
     assert inc >= 8 and nocut >= 8, (inc, nocut, annual)
+
+
+def test_yen_ttm_uses_the_same_12_month_window_as_the_dollar_ttm():
+    """株価の最終日が today より数日前のとき、その間に払われた分配が、円建てだけ抜けてはいけない(VYMで1回分が欠けた)。"""
+    raw = raw_etf(price=100.0, quarterly=1.0)
+    last = TODAY - timedelta(days=3)                                            # 株価の最終日(月曜)
+    raw["prices"] = [p for p in raw["prices"] if p[0] <= last.isoformat()]
+    gap = (last - timedelta(days=364)).isoformat()                              # 窓の、いちばん古い日(株価の日から数えると入り、today から数えると外れる)
+    raw["dividends"] = sorted(raw["dividends"] + [(gap, 0.5)])
+    out = etf.build(raw, TODAY, etf.Fx([("2000-01-01", 100.0)]))
+    assert out["metrics"]["ttm_dividend"] == pytest.approx(sum(v for ds, v in raw["dividends"] if (last - timedelta(days=365)).isoformat() < ds <= last.isoformat()))
+    assert out["jpy"]["ttm_dividend"] == pytest.approx(out["metrics"]["ttm_dividend"] * 100, rel=1e-3)
