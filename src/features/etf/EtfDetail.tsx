@@ -52,13 +52,16 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
   const unit = yen ? "円" : "ドル";
   const group = data.groups.find((g) => g.name === e.group);
   const sectorMax = Math.max(1, ...e.sectors.map((s) => s.pct));
+  const stock = e.kind === "stock";                                // 米国の個別株(ETFではない)。会社の指標を出し、ETF専用の項目は隠す
+  const co = e.company;
   return (
     <>
-      {data.sample && !data.mock && <p className="etf-sample">⚠ このETFのデータは合成サンプルです(実在のETFの実績ではありません)。</p>}
+      {data.sample && !data.mock && <p className="etf-sample">⚠ この{stock ? "銘柄" : "ETF"}のデータは合成サンプルです(実在の{stock ? "銘柄" : "ETF"}の実績ではありません)。</p>}
       <div className="head">
         <h2>{e.name} <span className="sub">{e.symbol} {e.currency}</span></h2>
         <div className="tags">
           <span className="tag">{e.group}</span>
+          {stock && e.sector && <span className="tag" title={e.industry_en ? `業種(Yahoo Finance): ${e.industry_en}` : "業種(Yahoo Finance)"}>{e.sector}</span>}
           {e.category && <span className="tag" title="Yahoo Financeの分類(英語)">{e.category}</span>}
           {e.family && <span className="tag" title="運用会社">{e.family}</span>}
           {noDividends(e) && <span className="tag" title="金の現物など、分配金(配当・利息)を出さないETFです。利回り・目安・分配の成長は出せません">分配金なし</span>}
@@ -113,12 +116,28 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
         <Kpi label="最大下落(5年)">{fmt(m.max_drawdown_5y, 1, "%")}</Kpi>
         <Kpi label="株価位置(10年レンジ)">{m.price_pos == null ? "-" : `下から${m.price_pos}%`}</Kpi>
         <Kpi label="ベータ(3年)">{fmt(m.beta, 2)}</Kpi>
-        <Kpi label="経費率">{fmt(m.expense_ratio, 2, "%")}</Kpi>
-        <Kpi label="純資産">{money.big(m.aum)}</Kpi>
-        <Kpi label="1日平均売買代金">{money.big(m.avg_turnover)}</Kpi>
-        <Kpi label="株式の比率">{fmt(m.stock_pct, 1, "%")}</Kpi>
-        <Kpi label="保有銘柄の入れ替え(年)">{fmt(m.turnover_ratio, 0, "%")}</Kpi>
-        <Kpi label="運用開始">{ymd(e.inception)}</Kpi>
+        {stock ? (
+          <>
+            <Kpi label="時価総額">{money.big(co?.market_cap)}</Kpi>
+            <Kpi label="PER(実績)">{co?.per == null ? "-" : `${co.per.toFixed(1)}倍`}</Kpi>
+            <Kpi label="PBR">{co?.pbr == null ? "-" : `${co.pbr.toFixed(2)}倍`}</Kpi>
+            <Kpi label="ROE">{fmt(co?.roe, 1, "%")}</Kpi>
+            <Kpi label="配当性向">{fmt(co?.payout, 1, "%")}</Kpi>
+            <Kpi label="EPS(1株利益・実績)">{co?.eps == null ? "-" : money.price(co.eps)}</Kpi>
+            <Kpi label="予想の年間配当(Yahoo)">{co?.fwd_dps == null ? "-" : money.price(co.fwd_dps)}</Kpi>
+            <Kpi label="5年平均の利回り(Yahoo)">{fmt(co?.yield5y_avg, 2, "%")}</Kpi>
+            <Kpi label="1日平均売買代金">{money.big(m.avg_turnover)}</Kpi>
+          </>
+        ) : (
+          <>
+            <Kpi label="経費率">{fmt(m.expense_ratio, 2, "%")}</Kpi>
+            <Kpi label="純資産">{money.big(m.aum)}</Kpi>
+            <Kpi label="1日平均売買代金">{money.big(m.avg_turnover)}</Kpi>
+            <Kpi label="株式の比率">{fmt(m.stock_pct, 1, "%")}</Kpi>
+            <Kpi label="保有銘柄の入れ替え(年)">{fmt(m.turnover_ratio, 0, "%")}</Kpi>
+            <Kpi label="運用開始">{ymd(e.inception)}</Kpi>
+          </>
+        )}
         <Kpi label={`株価の履歴(${ymd(e.history_start)}〜)`}>{`${e.history_years}年`}</Kpi>
       </div>
 
@@ -146,7 +165,7 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
         </Card>
       )}
 
-      <div className="two">
+      {!stock && <div className="two">
         <Card title="業種の比率">
           {e.sectors.length === 0 ? <span className="sub">データなし</span> : (
             <div className="cats">
@@ -170,18 +189,20 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
             </table>
           )}
         </Card>
-      </div>
+      </div>}
       {tech && <TechnicalCard t={tech} points={yen ? yen.price_history : e.price_history} unit={yen ? "円" : "ドル"} />}
       {e.description && (
         <div className="two">
-          <Card title="ファンドの概要(英語)">
+          <Card title={stock ? "事業の概要(英語)" : "ファンドの概要(英語)"}>
             <p className="biz" lang="en" translate="yes">{e.description}</p>
             <p className="biz-note">Yahoo Financeの英文の説明です(日本語の説明は取得できません)。日本語で読むには、ブラウザの翻訳機能が使えます。</p>
           </Card>
         </div>
       )}
       <p className="sub">
-        ETFには決算がないので、総合スコアや優良の判定は付けていません。利回りは、直近12か月の分配金 ÷ 株価(ドル建て・税引前)です。
+        {stock
+          ? "米国の個別株は、日本株のような総合スコアや優良の判定は、まだ付けていません(決算の数字を、日本株と同じ形では取っていないため)。利回りは"
+          : "ETFには決算がないので、総合スコアや優良の判定は付けていません。利回りは"}、直近12か月の分配金 ÷ 株価(ドル建て・税引前)です。
         リターンは、分配金を再投資したとして計算した過去の実績で、将来を保証しません。ドル表示のリターンは為替の変動を含みません(円を選ぶと、円建てのリターンを出します)。米国の源泉税(通常10%)は、どちらも含みません。投資は自己責任で。
       </p>
     </>
