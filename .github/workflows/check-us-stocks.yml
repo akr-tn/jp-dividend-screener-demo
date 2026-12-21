@@ -10,4 +10,4 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -r requirements.txt
-      - run: PYTHONPATH=. FETCH_WORKERS=2 python scripts_tmp/us_stock_check.py
+      - run: PYTHONPATH=. FETCH_WORKERS=2 python scripts_tmp/us_div_check.py
