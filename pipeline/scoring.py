@@ -170,7 +170,7 @@ def _sector_relative(m) -> Optional[Rule]:
     per, pbr = m.get("per_vs_sector"), m.get("pbr_vs_sector")
     parts = " / ".join(f"{n} {v:.2f}倍" for n, v in (("PER", per), ("PBR", pbr)) if v is not None)
     return Rule(VALUATION, 4, _tier(avg, [(0.8, 4), (1.0, 3), (1.2, 1)], reverse=True), avg <= 1.0,
-                f"同業中央値比 {parts}(1倍未満は同業より割安)")
+                f"同業中央値比 {parts}(同じ業種の高配当株の中央値と比べて。1倍未満は同業より割安)")
 
 
 # --- 配当の安定性(13) ---

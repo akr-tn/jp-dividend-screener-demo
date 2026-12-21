@@ -30,6 +30,8 @@ METRIC_KEYS = [
     "w52_high", "w52_low", "w52_pos", "w52_from_high",
     # テクニカル(参考の表示。買い時の点数には入れていない。効くかを、あとで確かめるために記録する)
     "ma25_dev", "ma75_dev", "macd_pct", "macd_hist_pct", "macd_cross",
+    # 同業比の、基準の中身(同業の中央値と、その銘柄数)。業種全体の基準に替えたとき、効き方を比べるため
+    "per_sector_median", "pbr_sector_median", "per_sector_n", "pbr_sector_n",
 ]
 # 区分けに使う(業種・市場・規模・景気区分・決算月・金融かどうか)。「景気敏感株には効くか」など、区分ごとに結果を比べるため
 CTX_KEYS = ["sector", "market", "size", "style", "fy_month", "is_financial"]

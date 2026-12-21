@@ -134,9 +134,14 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
         <Kpi label="52週レンジ内の位置">{m.w52_pos == null ? "-" : `下から${fmt(m.w52_pos, 0)}%`}</Kpi>
         <Kpi label="52週高値からの下落">{fmt(m.w52_from_high, 1, "%")}</Kpi>
         <Kpi label="ベータ(市場との連動)">{fmt(m.beta, 2)}</Kpi>
-        <Kpi label="PER(同業比)">{fmt(m.per_vs_sector, 2, "倍")}</Kpi>
-        <Kpi label="PBR(同業比)">{fmt(m.pbr_vs_sector, 2, "倍")}</Kpi>
+        <Kpi label="PER(同業比)">{fmt(m.per_vs_sector, 2, "倍")}{m.per_sector_median != null && <span className="v-sub">(同業の中央値 {fmt(m.per_sector_median, 1, "倍")}・{m.per_sector_n}銘柄)</span>}</Kpi>
+        <Kpi label="PBR(同業比)">{fmt(m.pbr_vs_sector, 2, "倍")}{m.pbr_sector_median != null && <span className="v-sub">(同業の中央値 {fmt(m.pbr_sector_median, 2, "倍")}・{m.pbr_sector_n}銘柄)</span>}</Kpi>
       </div>
+      {(m.per_vs_sector != null || m.pbr_vs_sector != null) && (
+        <p className="sub yl-note">
+          「同業比」は、同じ業種の、今回取得した銘柄(利回りなどで絞った高配当株)の中央値との比べ方です。業種全体の平均ではなく、高配当株どうしの比較なので、基準は、業種全体より低めです。1倍未満は、同じ業種の高配当株より割安という意味です。
+        </p>
+      )}
 
       <div className="two">
         <SignalCard signal={g} reasons={d?.reasons} metrics={m} />
