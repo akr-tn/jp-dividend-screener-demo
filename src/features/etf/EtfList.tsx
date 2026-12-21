@@ -17,8 +17,8 @@ interface Props {
 export default function EtfList({ etfs, error, prefs, onPrefs, onOpen }: Props) {
   const money = makeMoney(etfs, prefs.ccy);       // 為替が取れていなければ、円を選んでいてもドルで出る
   const rows = useMemo(
-    () => (etfs ? sortEtfs(filterEtfs(etfs.etfs, prefs), prefs.sortKey, prefs.sortDir, money.ccy) : []),
-    [etfs, prefs, money.ccy],
+    () => (etfs ? sortEtfs(filterEtfs(etfs.etfs, prefs, money.ccy, money.rate), prefs.sortKey, prefs.sortDir, money.ccy, money.rate) : []),
+    [etfs, prefs, money.ccy, money.rate],
   );
   if (error) return <p className="empty">{error}</p>;
   if (!etfs) return <p className="empty">読み込み中…</p>;

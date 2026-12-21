@@ -3,7 +3,7 @@ import type { Etf } from "../../types";
 import { fmt } from "../../lib/format";
 import { useDragScroll } from "../../hooks/useDragScroll";
 import { useStickyHeader } from "../../hooks/useStickyHeader";
-import { etfBuy, etfInZone, noDividends, type EtfSortDir, type EtfSortKey, type Money } from "../../lib/etf";
+import { etfBuy, etfInZone, etfYield, noDividends, type EtfSortDir, type EtfSortKey, type Money } from "../../lib/etf";
 
 /** 円のときは、円建てのリターン(為替を含む)。為替が取れていなければ、ドル建て */
 const ret = (e: Etf, m: Money, k: "ret_1y" | "ret_3y"): number | null => (m.ccy === "jpy" && e.jpy ? e.jpy[k] : e.metrics[k]);
@@ -38,9 +38,10 @@ const COLS: Col[] = [
   ) },
   { key: "price", label: "株価", title: "ドル建ての株価(終値)", titleJpy: "円に換算した株価(終値 × 最新の円/ドル)", numeric: true, render: (e, m) => m.price(e.metrics.price) },
   { key: "yield", label: "利回り", numeric: true,
-    title: "直近12か月の分配金の合計 ÷ 株価(税引前)。下段の「目安」は、過去10年の月末利回りの上位20%ライン。現在の利回りが目安以上なら、緑で表示します",
+    title: "直近12か月の分配金の合計 ÷ 株価(税引前)。下段の「目安」は、過去10年の月末利回り(ドル建て)の上位20%ライン。ドル建ての利回りが目安以上なら、緑で表示します",
+    titleJpy: "円建ての利回り = 円に換算した直近12か月の分配金(受け取った日の為替) ÷ 円に換算した今の株価(最新の為替)。円安が進んだ分だけ、ドル建てより低く出ます。下段の「目安」は、過去10年の月末利回り(ドル建て)の上位20%ラインで、緑の表示も、ドル建ての利回りで決めます",
     rowCls: (e) => (etfInZone(e) ? "in-zone" : ""),
-    render: (e) => (noDividends(e) ? <><b>-</b><div className="sub">分配金なし</div></> : <><b>{fmt(e.metrics.yield, 2, "%")}</b><div className="sub">目安 {fmt(e.metrics.buy_yield, 2, "%")}</div></>) },
+    render: (e, m) => (noDividends(e) ? <><b>-</b><div className="sub">分配金なし</div></> : <><b>{fmt(etfYield(e, m.ccy, m.rate), 2, "%")}</b><div className="sub">目安 {fmt(e.metrics.buy_yield, 2, "%")}{m.ccy === "jpy" && "(ドル)"}</div></>) },
   { key: "expense", label: "経費率", title: "保有にかかる年間の費用(信託報酬など)。低いほど有利", numeric: true, render: (e) => fmt(e.metrics.expense_ratio, 2, "%") },
   { key: "cagr", label: "分配の成長", numeric: true,
     title: "分配金(暦年の合計)の年平均成長率。5年分がなければ3年。下段は、何年分か",

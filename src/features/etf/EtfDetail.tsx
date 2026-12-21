@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Etf, EtfDataset } from "../../types";
 import { fmt, md, ymd } from "../../lib/format";
-import { etfBuy, etfInZone, fxLevel, makeMoney, noDividends, type Ccy } from "../../lib/etf";
+import { etfBuy, etfInZone, etfYield, fxLevel, makeMoney, noDividends, type Ccy } from "../../lib/etf";
 import BarChart from "../../components/charts/BarChart";
 import PriceChart from "../../components/charts/PriceChart";
 import YieldChart from "../../components/charts/YieldChart";
@@ -93,7 +93,7 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
 
       <div className="grid" style={{ margin: "12px 0" }}>
         <Kpi label={`株価(${md(m.price_date)}時点)`}>{money.price(m.price)}</Kpi>
-        <Kpi label="利回り(直近12か月)">{fmt(m.yield, 2, "%")}</Kpi>
+        <Kpi label={`利回り(直近12か月${yen ? "・円建て" : ""})`}>{fmt(etfYield(e, money.ccy, money.rate), 2, "%")}{yen && <span className="v-sub">(ドル建て {fmt(m.yield, 2, "%")})</span>}</Kpi>
         <Kpi label="年間の分配金(直近12か月)">{yen ? (yen.ttm_dividend == null ? "-" : money.price(yen.ttm_dividend / money.rate)) : money.price(m.ttm_dividend)}</Kpi>
         <Kpi label="目安利回り">{fmt(m.buy_yield, 2, "%")}</Kpi>
         <Kpi label="目安株価">{money.price(m.buy_price)}</Kpi>

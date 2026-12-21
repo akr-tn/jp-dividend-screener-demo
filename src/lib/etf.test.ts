@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Etf, EtfMetrics } from "../types";
-import { defaultEtfDir, defaultEtfPrefs, etfBuy, etfInZone, filterEtfs, fxLevel, makeMoney, noDividends, normalizeEtfPrefs, sortEtfs, VIX_LEVELS, vixLevel } from "./etf";
+import { defaultEtfDir, defaultEtfPrefs, etfBuy, etfInZone, etfYield, filterEtfs, fxLevel, makeMoney, noDividends, normalizeEtfPrefs, sortEtfs, VIX_LEVELS, vixLevel } from "./etf";
 
 const mk = (symbol: string, group: string, m: Partial<EtfMetrics>, name = symbol): Etf => ({
   symbol, name, name_en: `${symbol} Fund`, group, category: null, family: null, currency: "USD", inception: null,
@@ -157,5 +157,27 @@ describe("J-REITの並べ替え(時価総額・PBR)", () => {
   });
   it("グループ(住宅など)で絞り込める", () => {
     expect(filterEtfs([a, b, c], { ...defaultEtfPrefs, group: "住宅" }).map((e) => e.symbol)).toEqual(["A", "C"]);
+  });
+});
+
+describe("円建ての利回り", () => {
+  const e = (sym: string, usd: number, price: number, ttmJpy: number | null): Etf =>
+    ({ symbol: sym, name: sym, group: "g", metrics: { yield: usd, price, buy_yield: 4 }, jpy: ttmJpy == null ? null : { ttm_dividend: ttmJpy } } as unknown as Etf);
+  it("円を選ぶと、円に換算した分配金 ÷ 円に換算した株価。ドルのままなら、ドル建ての値", () => {
+    const a = e("A", 3.0, 100, 440);          // 年3ドル。分配を受け取った日の為替の平均が146.7円
+    expect(etfYield(a)).toBe(3.0);
+    expect(etfYield(a, "usd", 160)).toBe(3.0);
+    expect(etfYield(a, "jpy", 160)).toBeCloseTo((440 / (100 * 160)) * 100, 6);     // 2.75%。円安が進んだ分だけ、低い
+  });
+  it("円建ての分配金が取れていなければ、ドル建てのまま", () => {
+    expect(etfYield(e("B", 3.0, 100, null), "jpy", 160)).toBe(3.0);
+    expect(etfYield(e("C", 3.0, 100, 440), "jpy", 0)).toBe(3.0);
+  });
+  it("並べ替えと「最低利回り」の絞り込みも、円を選んだときは、円建ての利回りで行う", () => {
+    const x = e("X", 3.2, 100, 480 * 0.9), y = e("Y", 3.0, 100, 480);     // ドルは X が高いが、円建ては Y が高い
+    expect(sortEtfs([x, y], "yield", -1).map((t) => t.symbol)).toEqual(["X", "Y"]);
+    expect(sortEtfs([x, y], "yield", -1, "jpy", 160).map((t) => t.symbol)).toEqual(["Y", "X"]);
+    expect(filterEtfs([x, y], { ...defaultEtfPrefs, minYield: 3 }).map((t) => t.symbol)).toEqual(["X", "Y"]);
+    expect(filterEtfs([x, y], { ...defaultEtfPrefs, minYield: 3 }, "jpy", 160).map((t) => t.symbol)).toEqual(["Y"]);
   });
 });
