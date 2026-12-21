@@ -64,9 +64,9 @@ function Extras({ s, x }: { s: Stock; x: ExtrasData }) {
 
 /** 詳細の重い項目(グラフ・業績など)を読み込んでいる間の、場所取り。読み込めなかったときは、やり直しのボタンを出す */
 /** 同業比の、比べている基準の中身。東証の業種平均か、取得銘柄どうしの中央値か */
-function baseNote(src: string | null | undefined, v: number | null | undefined, n: number | null | undefined, digits: number, market?: string | null, sector?: string | null) {
+function baseNote(src: string | null | undefined, v: number | null | undefined, n: number | null | undefined, digits: number) {
   if (v == null) return null;
-  const label = src === "東証" ? `東証 ${market ?? ""}・${sector ?? ""}の平均 ${fmt(v, digits, "倍")}・${n}社` : `同業の中央値 ${fmt(v, digits, "倍")}・${n}銘柄`;
+  const label = src === "東証" ? `東証の業種平均 ${fmt(v, digits, "倍")}・${n}社` : `同業の中央値 ${fmt(v, digits, "倍")}・${n}銘柄`;
   return <span className="v-sub">({label})</span>;
 }
 
@@ -141,8 +141,8 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
         <Kpi label="52週レンジ内の位置">{m.w52_pos == null ? "-" : `下から${fmt(m.w52_pos, 0)}%`}</Kpi>
         <Kpi label="52週高値からの下落">{fmt(m.w52_from_high, 1, "%")}</Kpi>
         <Kpi label="ベータ(市場との連動)">{fmt(m.beta, 2)}</Kpi>
-        <Kpi label="PER(同業比)">{fmt(m.per_vs_sector, 2, "倍")}{baseNote(m.per_sector_src, m.per_sector_base, m.per_sector_n, 1, s.market, s.sector)}</Kpi>
-        <Kpi label="PBR(同業比)">{fmt(m.pbr_vs_sector, 2, "倍")}{baseNote(m.pbr_sector_src, m.pbr_sector_base, m.pbr_sector_n, 2, s.market, s.sector)}</Kpi>
+        <Kpi label="PER(同業比)">{fmt(m.per_vs_sector, 2, "倍")}{baseNote(m.per_sector_src, m.per_sector_base, m.per_sector_n, 1)}</Kpi>
+        <Kpi label="PBR(同業比)">{fmt(m.pbr_vs_sector, 2, "倍")}{baseNote(m.pbr_sector_src, m.pbr_sector_base, m.pbr_sector_n, 2)}</Kpi>
       </div>
       {(m.per_vs_sector != null || m.pbr_vs_sector != null) && (
         <p className="sub yl-note">
