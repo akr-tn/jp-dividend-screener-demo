@@ -19,13 +19,15 @@ WINDOW = 5                  # 30日後の日に記録がなければ、その日
 DIV_CHANGE = 3.0            # 直近12か月の配当額が、これ(%)以上、減った・増えた銘柄を、減配・増配と数える(支払い月のずれや、端数の誤差を、数えないため)
 MAX_ABS_RETURN = 300.0      # 分割などで、株価の基準がずれた疑いのある値(±300%超)は、集計から外す
 TIERS = ("q", "b", "c", "w", "x")      # 厳選 / 候補 / 注目 / 様子見 / 見送り
-GROUPS = [("q", "厳選"), ("b", "候補"), ("qb", "候補以上"), ("c", "注目"), ("w", "様子見"), ("x", "見送り"), ("all", "全体")]
-MEMBERS = {"q": ("q",), "b": ("b",), "qb": ("q", "b"), "c": ("c",), "w": ("w",), "x": ("x",), "all": TIERS}
+RISKS = ("rl", "rm", "rh")             # 減配リスク 低 / 中 / 高(判定の区分とは別の分け方。同じ銘柄が、両方に入る)
+GROUPS = [("q", "厳選"), ("b", "候補"), ("qb", "候補以上"), ("c", "注目"), ("w", "様子見"), ("x", "見送り"), ("all", "全体"),
+          ("rl", "減配リスク低"), ("rm", "減配リスク中"), ("rh", "減配リスク高")]
+MEMBERS = {"q": ("q",), "b": ("b",), "qb": ("q", "b"), "c": ("c",), "w": ("w",), "x": ("x",), "all": TIERS, "rl": ("rl",), "rm": ("rm",), "rh": ("rh",)}
 
 
-def _day_cells(old: dict, new: dict, days: int) -> dict[str, tuple]:
+def _day_cells(old: dict, new: dict, days: int, keys: tuple = TIERS) -> dict[str, tuple]:
     """1日分の記録 old と、days日あとの記録 new を比べ、区分ごとに (件数, 株価の変化の合計, 配当込みの合計, 減配の件数, 配当額を比べられた件数, 増配の件数) を返す(平均は、あとで出す)"""
-    acc = {t: [0, 0.0, 0.0, 0, 0, 0] for t in TIERS}
+    acc = {t: [0, 0.0, 0.0, 0, 0, 0] for t in keys}
     for code, (tier, p0, ttm0) in old.items():
         v = new.get(code)
         if not v or not v[1]:
@@ -59,11 +61,12 @@ def _merge(cells: dict[str, tuple], members: tuple) -> tuple | None:
 
 def evaluate(live_dir: Path, today: str) -> dict:
     days = livelog.list_days(live_dir)
-    recs = {}
+    recs, risks = {}, {}
     for d in days:
         r = livelog.read_day(live_dir, d)
         if r:
             recs[d] = livelog.summary(r)
+            risks[d] = livelog.risk_keys(r)
     dates = sorted(recs)
     ords = [date.fromisoformat(d).toordinal() for d in dates]
     # (月, 区分のグループ, k) → 日ごとの値の一覧
@@ -77,6 +80,8 @@ def evaluate(live_dir: Path, today: str) -> dict:
             if j >= len(ords) or ords[j] - target > WINDOW:
                 continue
             cells = _day_cells(recs[d], recs[dates[j]], ords[j] - ords[i])
+            rold = {c: (risks[d][c], v[1], v[2]) for c, v in recs[d].items() if c in risks[d]}      # 減配リスクで分けたもの
+            cells.update(_day_cells(rold, recs[dates[j]], ords[j] - ords[i], RISKS))
             allv = _merge(cells, MEMBERS["all"])
             if not allv:
                 continue

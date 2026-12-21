@@ -61,6 +61,10 @@ def split_detail(stock: dict) -> tuple[dict, dict]:
     lite = {k: v for k, v in stock.items() if k not in DETAIL_FIELDS}
     lite["signal"] = {k: v for k, v in signal.items() if k != "reasons"}
     detail = {k: stock[k] for k in DETAIL_FIELDS if k in stock}
+    cr = stock.get("cut_risk")
+    if cr:       # 一覧には、低・中・高と点だけ。理由(文)は、詳細に出す
+        lite["cut_risk"] = {"level": cr.get("level"), "pts": cr.get("pts"), "checks": cr.get("checks")}
+        detail["cut_risk_factors"] = cr.get("factors") or []
     detail["reasons"] = signal.get("reasons", [])
     return lite, detail
 

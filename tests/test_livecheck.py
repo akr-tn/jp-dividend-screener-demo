@@ -156,3 +156,31 @@ def test_write_dataset_records_a_day_and_writes_the_summary(tmp_path, monkeypatc
         p.unlink()
     config.write_dataset([s], date(2026, 12, 18), sample=True, failed=[], generated_at="c")      # サンプルでは、記録しない
     assert livelog.list_days(config.LIVE_DIR) == []
+
+
+def _risk(level, **kw):
+    s = st(kw.pop("code"), **kw)
+    s["cut_risk"] = {"level": level, "pts": 0, "factors": []}
+    return s
+
+
+def test_risk_keys_reads_the_level_by_the_files_header():
+    r = rec("2026-12-01", [_risk("低", code="1"), _risk("高", code="2"), _risk(None, code="3"), st("4")])
+    assert livelog.risk_keys(r) == {"1": "rl", "2": "rh"}              # 判定不可と、減配リスクのない銘柄は、入らない
+    old = {k: v for k, v in r.items() if k != "x"}
+    assert livelog.risk_keys(old) == {}                                # この項目が入る前の、古い記録は、空
+
+
+def test_evaluate_also_groups_by_cut_risk_level_and_counts_real_cuts(tmp_path):
+    live = tmp_path / "live"
+    put(live, "2026-01-01", [_risk("高", code="1", price=100, ttm=4.0), _risk("低", code="2", price=100, ttm=4.0),
+                             _risk("低", code="3", price=100, ttm=4.0)])
+    put(live, "2026-01-31", [_risk("高", code="1", price=90, ttm=2.0), _risk("低", code="2", price=110, ttm=4.0),
+                             _risk("低", code="3", price=110, ttm=4.0)])      # 高リスクの1銘柄だけ、配当が半分になった
+    r = livecheck.evaluate(live, "2026-02-01")
+    assert {"rl", "rm", "rh"} <= {g["key"] for g in r["groups"]}
+    cells = r["months"][0]["cells"]
+    high, low = cells["rh"][0], cells["rl"][0]
+    assert high[1] == 1 and low[1] == 2                                # 件数
+    assert high[5] == 100.0 and low[5] == 0.0                          # 減配の割合
+    assert high[2] == -10.0 and low[2] == 10.0                         # 株価の変化

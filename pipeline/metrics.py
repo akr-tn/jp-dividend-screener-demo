@@ -10,6 +10,7 @@ from . import dividends as dividend_calc
 from .more import build_more
 from .config import quality_criteria
 from .checklist import build_checklist
+from .cutrisk import cut_risk
 from .extras import build_extras
 from .risk import risk_warnings
 from .trends import build_trends
@@ -643,6 +644,7 @@ def build(raw, today=None, quality=None):
         **profile_fields(raw.get("profile")),
         "extras": extras,
         "checklist": build_checklist(raw, m),
+        "cut_risk": cut_risk(m, raw.get("policy_type")),   # 減配リスク(低・中・高)と、その理由。買い時の点数とは別の軸
         "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],
         "dividend_check": dv["check"],

@@ -34,6 +34,8 @@ export interface Filters {
   onlyQuality: boolean;
   /** 長期保有向き(実績が長い王道)のみ */
   onlyLongTerm: boolean;
+  /** 減配リスクが「低」の銘柄のみ(判定できない銘柄は出ない) */
+  onlyLowRisk: boolean;
   /** "" = すべて */
   size: Size | "";
   style: Style | "";
@@ -55,7 +57,7 @@ export interface Filters {
   preset: PresetId | "";
 }
 
-export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, minFinal: 0, onlyBuy: false, onlyFav: false, onlyHeld: false, onlyQuality: false, onlyLongTerm: false, market: "", sector: "", policyType: "", debtFree: "", fyMonth: 0, earnDays: 0, size: "", style: "", cause: "", preset: "" };
+export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, minFinal: 0, onlyBuy: false, onlyFav: false, onlyHeld: false, onlyQuality: false, onlyLongTerm: false, onlyLowRisk: false, market: "", sector: "", policyType: "", debtFree: "", fyMonth: 0, earnDays: 0, size: "", style: "", cause: "", preset: "" };
 
 /** 初期値から変わっている絞り込みの数(検索の文字も1つと数える)。0 なら、リセットする必要がない */
 export function changedFilterCount(f: Filters): number {
@@ -173,6 +175,7 @@ export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<stri
       (!f.onlyHeld || held.has(s.code)) &&
       (!f.onlyQuality || s.quality) &&
       (!f.onlyLongTerm || isLongTerm(s)) &&
+      (!f.onlyLowRisk || s.cut_risk?.level === "低") &&
       (!f.size || s.size === f.size) &&
       (!f.style || s.style === f.style) &&
       (!f.market || s.market === f.market) &&

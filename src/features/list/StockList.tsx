@@ -71,6 +71,7 @@ export default function StockList({ stocks, changes, changesLoaded, live, criter
   );
   const qualityCount = useMemo(() => stocks.filter((s) => s.quality).length, [stocks]);
   const longTermCount = useMemo(() => stocks.filter(isLongTerm).length, [stocks]);
+  const lowRiskCount = useMemo(() => stocks.filter((s) => s.cut_risk?.level === "低").length, [stocks]);
   const sectors = useMemo(() => sectorOptions(stocks), [stocks]);
   const policyCnt = useMemo(() => policyCounts(stocks), [stocks]);
   const debtCnt = useMemo(() => {
@@ -125,7 +126,7 @@ export default function StockList({ stocks, changes, changesLoaded, live, criter
       </div>
       {guideView ? <Glossary criteria={criteria} /> : noticeView ? <NoticeList changes={changes} loaded={changesLoaded} live={live} stocks={stocks} mine={mine} onOpen={onOpen} /> : pfView ? <MyPortfolio basis={divBasis} saved={holdings} onSaved={onHoldings} stocks={stocks} etfs={etfs} etfError={etfError} reits={reits} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} /> : etfView ? <EtfList etfs={etfs} error={etfError} prefs={etfPrefs} onPrefs={onEtfPrefs} onOpen={onOpenEtf} /> : reitView ? <ReitList reits={reits} error={reitError} prefs={reitPrefs} onPrefs={onReitPrefs} onOpen={onOpenReit} /> : <>
       <PresetBar stocks={presetBase} active={filters.preset} onPick={pickPreset} onClear={() => onPrefs({ ...prefs, filters: { ...filters, preset: "" } })} />
-      <FilterBar filters={filters} onChange={(f) => onPrefs({ ...prefs, filters: f })} qualityCount={qualityCount} longTermCount={longTermCount} heldCount={held.size} criteria={criteria} sectors={sectors} policyCounts={policyCnt} debtCounts={debtCnt} />
+      <FilterBar filters={filters} onChange={(f) => onPrefs({ ...prefs, filters: f })} qualityCount={qualityCount} longTermCount={longTermCount} lowRiskCount={lowRiskCount} heldCount={held.size} criteria={criteria} sectors={sectors} policyCounts={policyCnt} debtCounts={debtCnt} />
       {/* 基準の説明は、いつも同じ場所に置く(「優良のみ」を押しても、表の位置がずれないように)。ウォッチも「すべて」と同じ */}
       <CriteriaNotes criteria={criteria} stocks={stocks} />
       {watching ? <>

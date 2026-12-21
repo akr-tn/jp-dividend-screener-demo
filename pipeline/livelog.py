@@ -48,6 +48,7 @@ EXTRA_KEYS = [
     "yield_cause", "drop_weak", "financial_end", "quarter_end", "dividend_last",   # 利回りの背景(増配・株価下落)・データの基準日
     "policy_type", "policy_target", "risk_count",                     # 配当方針の種類・目標(ウォッチ銘柄)・配当の兆しの警告の数
     "per_sector_src", "pbr_sector_src", "sector_base_month",   # 同業比の基準の出どころ(東証=業種の平均 / 同業=取得銘柄の中央値)と、東証の月
+    "cut_risk_pts", "cut_risk_level", "cut_risk_ids",   # 減配リスクの点・低中高・当てはまった理由(コンマ区切り)。あとで、実際の減配と、突き合わせる
     "debt_status", "debt_amt", "cash_amt",   # 借金の状態(無借金・実質無借金・有借金。判定には、まだ使っていない)と、その材料。あとで、効くかを比べるため
 ]
 GROUP_KEYS = ["value", "stability", "growth"]
@@ -94,6 +95,8 @@ def extras_values(s: dict, extras: dict) -> list:
         "fwd_warn": m.get("fwd_warn"), "yield_cause": m.get("yield_cause"), "drop_weak": m.get("drop_weak"),
         "financial_end": m.get("financial_end"), "quarter_end": m.get("quarter_end"), "dividend_last": m.get("dividend_last"),
         "policy_type": s.get("policy_type"), "policy_target": s.get("policy_target"), "risk_count": len(m.get("risk_warnings") or []),
+        "cut_risk_pts": (s.get("cut_risk") or {}).get("pts"), "cut_risk_level": (s.get("cut_risk") or {}).get("level"),
+        "cut_risk_ids": ",".join(f.get("id", "") for f in (s.get("cut_risk") or {}).get("factors") or []) or None,
     }
     out = []
     for k in EXTRA_KEYS:
@@ -188,6 +191,24 @@ def read_day(live_dir: Path, day: str) -> Optional[dict]:
             return json.load(f)
     except (OSError, ValueError):
         return None
+
+
+RISK_KEY = {"低": "rl", "中": "rm", "高": "rh"}      # 減配リスクの区分(livecheck の、区分とは別の分け方)
+
+
+def risk_keys(record: dict) -> dict[str, str]:
+    """{コード: rl / rm / rh}。減配リスクが判定できた銘柄だけ。ファイルごとの見出し(x)で探すので、この項目がない古いファイルは、空になる"""
+    xs = record.get("x") or []
+    if "cut_risk_level" not in xs:
+        return {}
+    i = xs.index("cut_risk_level")
+    out = {}
+    for code, row in (record.get("rows") or {}).items():
+        ev = row[14] if len(row) > 14 else []
+        k = RISK_KEY.get(ev[i]) if i < len(ev) else None
+        if k:
+            out[code] = k
+    return out
 
 
 def summary(record: dict) -> dict[str, tuple]:

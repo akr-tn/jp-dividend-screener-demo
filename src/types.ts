@@ -278,6 +278,8 @@ export interface Stock {
   watch?: boolean;
   /** ウォッチ銘柄の分析用チェックリスト(10項目)。採点には使わない。古いデータには無い */
   checklist?: ChecklistItem[];
+  /** 減配リスク(低・中・高)。買い時の点数とは別の軸。判定に使えた観点が少ないと level は null。古いデータには、ない */
+  cut_risk?: CutRisk;
   policy: string;
   /** 配当方針の種類・目標・出典・確認日(tickers.json で手動管理。調べていない銘柄には無い) */
   policy_type?: PolicyType;
@@ -329,7 +331,12 @@ export interface Technical {
   macd: { n: number; macd: (number | null)[]; signal: (number | null)[]; hist: (number | null)[] };
 }
 
+/** 減配リスク。pts が大きいほど、危険(0〜)。理由の文は、詳細(StockDetailData.cut_risk_factors)にある */
+export interface CutRisk { level: "低" | "中" | "高" | null; pts: number; checks: number }
+/** 減配リスクの理由。pts がプラスは危険、マイナスは安心の材料 */
+export interface CutRiskFactor { id: string; text: string; pts: number }
 export interface StockDetailData {
+  cut_risk_factors?: CutRiskFactor[];
   /** テクニカル指標。履歴が35日に満たないときや、古いデータには無い */
   technical?: Technical | null;
   /** 事業の説明(英語。Yahooは日本語を返さない)。古いデータには無い */
