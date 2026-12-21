@@ -2,7 +2,7 @@ import { yieldFor, type DivBasis } from "../../lib/dividend";
 import type { ReactNode } from "react";
 import type { Stock } from "../../types";
 import { finalScore } from "../../lib/finalScore";
-import { daysToLastBuy, groupScore, inBuyZone, isHighDev, isStalePrice, reachPct, yieldInZone, type SortKey } from "../../lib/stocks";
+import { daysToLastBuy, groupScore, inBuyZone, isHighDev, isLongTerm, isStalePrice, LONGTERM, reachPct, yieldInZone, type SortKey } from "../../lib/stocks";
 import { passCount } from "../../lib/watch";
 import { dividendDates } from "../../lib/exDividend";
 import { fmt, md, price, yen, yenShort } from "../../lib/format";
@@ -70,6 +70,7 @@ const COLUMNS: Record<SortKey, Column> = {
               <span className="badges">
                 {held.has(s.code) && <HeldBadge />}
                 {s.quality && <span className="q-badge" title="優良銘柄(非減配・連続増配が基準以上で、警告なし)">優良</span>}
+                {isLongTerm(s) && <span className="lt-badge" title={`長期保有向き(非減配${LONGTERM.minNocut}年以上・連続増配${LONGTERM.minIncrease}年以上・時価総額${LONGTERM.minCapOku}億円以上。利回りは問わない)`}>長期</span>}
                 {causeBadges(s.metrics).map((b) => <span key={b.key} className={`c-badge c-${b.key}${b.weak ? " weak" : ""}`} title={b.title}>{b.text}</span>)}
               </span>
             </div>

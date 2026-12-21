@@ -32,6 +32,8 @@ export interface Filters {
   minFinal: number;
   /** 優良銘柄のみ */
   onlyQuality: boolean;
+  /** 長期保有向き(実績が長い王道)のみ */
+  onlyLongTerm: boolean;
   /** "" = すべて */
   size: Size | "";
   style: Style | "";
@@ -53,7 +55,7 @@ export interface Filters {
   preset: PresetId | "";
 }
 
-export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, minFinal: 0, onlyBuy: false, onlyFav: false, onlyHeld: false, onlyQuality: false, market: "", sector: "", policyType: "", debtFree: "", fyMonth: 0, earnDays: 0, size: "", style: "", cause: "", preset: "" };
+export const defaultFilters: Filters = { query: "", minYield: 0, minNocut: 0, minCap: 0, minPass: 0, minFinal: 0, onlyBuy: false, onlyFav: false, onlyHeld: false, onlyQuality: false, onlyLongTerm: false, market: "", sector: "", policyType: "", debtFree: "", fyMonth: 0, earnDays: 0, size: "", style: "", cause: "", preset: "" };
 
 /** 初期値から変わっている絞り込みの数(検索の文字も1つと数える)。0 なら、リセットする必要がない */
 export function changedFilterCount(f: Filters): number {
@@ -151,6 +153,11 @@ export const yieldInZone = (s: Stock, basis: DivBasis): boolean => {
   return y != null && b != null && !s.metrics.fwd_warn && y >= b;
 };
 
+/** 「長期保有向き」の基準。実績(配当を減らさず、増やし続けた年数)と、会社の大きさだけで決める。利回りの高さ・ROE・配当性向は問わない(優良とは別の印) */
+export const LONGTERM = { minNocut: 15, minIncrease: 10, minCapOku: 1000 } as const;
+export const isLongTerm = (s: Stock): boolean =>
+  s.metrics.nocut_years >= LONGTERM.minNocut && s.metrics.increase_years >= LONGTERM.minIncrease && (s.metrics.market_cap ?? 0) >= LONGTERM.minCapOku * 1e8;
+
 export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<string>, held: ReadonlySet<string> = new Set(), today: Date = new Date(), basis: DivBasis = "actual"): Stock[] {
   const needle = f.query.trim().toLowerCase();
   return stocks.filter(
@@ -165,6 +172,7 @@ export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<stri
       (!f.onlyFav || favs.has(s.code)) &&
       (!f.onlyHeld || held.has(s.code)) &&
       (!f.onlyQuality || s.quality) &&
+      (!f.onlyLongTerm || isLongTerm(s)) &&
       (!f.size || s.size === f.size) &&
       (!f.style || s.style === f.style) &&
       (!f.market || s.market === f.market) &&

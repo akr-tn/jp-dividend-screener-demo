@@ -1,4 +1,5 @@
 import type { QualityCriteria } from "../types";
+import { LONGTERM } from "./stocks";
 
 /** 絞り込み欄の、各チェックの意味(マウスを載せると出る吹き出し)。判定の基準は、pipeline/scoring.py・screening.json と同じ値 */
 
@@ -15,6 +16,10 @@ export function tipQuality(c?: QualityCriteria): string {
   return head + `非減配${c.min_nocut_years}年以上${inc}・利回り${c.min_yield}%以上・配当性向${c.max_payout}%以下・ROE${c.min_roe}%以上・時価総額${c.min_market_cap_oku}億円以上・1日の売買代金${c.min_turnover_man}万円以上(取れない項目は除きません)。\n` +
     "かつ、警告(直近の決算期の赤字・直近3年以内の減配など)がないこと。詳しくは、下の「優良銘柄の基準」へ。";
 }
+
+/** 「長期保有向きのみ」: 実績(非減配・連続増配の年数)と、会社の大きさだけで決める印。利回りは問わない */
+export const tipLongTerm = (): string =>
+  `長期保有向きの印が付いた銘柄だけ。非減配${LONGTERM.minNocut}年以上・連続増配${LONGTERM.minIncrease}年以上・時価総額${LONGTERM.minCapOku}億円以上、の3つを満たすもの。\n利回りの高さ・ROE・配当性向は問いません(それらを見る「優良」とは別の印です)。長く増やしてきた王道を探すのに使えます。`;
 
 export const TIP_FAV = "★(お気に入り)を付けた銘柄だけ。一覧の左端の★を押すと、付け外しできます(このブラウザに保存されます)。";
 
