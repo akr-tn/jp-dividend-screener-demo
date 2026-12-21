@@ -6,6 +6,7 @@ import { fmt, jpy } from "../../lib/format";
 import type { SavedHoldings } from "../../hooks/useMyHoldings";
 import Bars from "./Bars";
 import YieldPie from "./YieldPie";
+import { ConcentrationCard, TargetCard } from "./PortfolioChecks";
 import { DIV_BASIS_LABEL, type DivBasis } from "../../lib/dividend";
 import { useStickyHeader } from "../../hooks/useStickyHeader";
 
@@ -233,6 +234,12 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
           {shown !== "jp" && <DividendCard title="米国株・ETFの配当(円に直した額)" m={sum.byMarket.us} tax={`約${(US_TAX_EFFECTIVE * 100).toFixed(1)}%(米国10%+日本)`} note="配当を計算できる米国ETFが、ありません。" />}
         </div>
       </>}
+
+      <h3 className="pf-h">目標と集中リスク</h3>
+      <div className="two">
+        <TargetCard sum={sum} />
+        <ConcentrationCard positions={filtered} />
+      </div>
 
       <h3 className="pf-h">保有の一覧</h3>
       <HoldTable positions={positions} total={sum.value} arrow={arrow} onSort={onSort} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} onRemove={remove} />
