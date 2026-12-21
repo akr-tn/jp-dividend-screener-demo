@@ -14,6 +14,8 @@ export interface Metrics {
   is_financial?: boolean;
   yield: number | null;
   ttm_dividend: number;
+  /** 直近12か月の配当の、権利落ち月ごとの額(1株あたり)。[月, 額]。保有の配当カレンダー用。古いデータには無い */
+  div_cal?: [number, number][];
   /** 予想の年間配当(1株・円。Yahooの会社予想)と、それ÷株価の予想利回り(%)。取れない銘柄・古いデータは null / なし。一覧で、実績と切り替えて使う */
   fwd_dps?: number | null;
   fwd_yield?: number | null;
@@ -421,6 +423,8 @@ export interface EtfMetrics {
   price: number; price_date: string;
   /** 直近12か月の分配金の合計(ドル)と、それを株価で割った利回り(%) */
   ttm_dividend: number | null; yield: number | null;
+  /** 直近12か月の分配金の、権利落ち月ごとの額(ドル)。[月, 額]。古いデータには無い */
+  div_cal?: [number, number][];
   /** Yahooが出している利回り(%)。参考 */
   yield_yahoo: number | null;
   yield_avg: number | null; yield_years: number | null; yield_dev: number | null;

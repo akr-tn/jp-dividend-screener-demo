@@ -16,7 +16,7 @@ from datetime import date, timedelta
 from . import config, parallel, rawcache
 from .technical import build_technical
 from .metrics import (PRICE_CHART_YEARS, YIELD_YEARS, annual_dividends, buy_line, deviation_score, drawdown_from_high,
-                      price_on, price_position, streaks, ttm_at, volatility, weekly, yield_history, _d)
+                      price_on, price_position, streaks, ttm_at, volatility, weekly, yield_history, _d, div_cal)
 
 ADJ_YEARS = 6          # トータルリターン(最長5年)に使う、配当込みの株価の期間
 DESC_MAX = 700         # 説明文(英語)の最大文字数
@@ -369,7 +369,7 @@ def build(raw, today=None, fx=None):
         "inception": inception, "history_start": prices[0][0], "history_years": round((today - start).days / 365.25, 1),
         "description": desc[:DESC_MAX] + ("…" if len(desc) > DESC_MAX else "") if desc else None,
         "metrics": {
-            "price": price, "price_date": prices[-1][0], "ttm_dividend": ttm or None, "yield": cur_yield,
+            "price": price, "price_date": prices[-1][0], "ttm_dividend": ttm or None, "div_cal": div_cal(divs, _d(prices[-1][0])), "yield": cur_yield,
             "yield_yahoo": None if ymap is None else round(_num(ymap) * 100, 2) if _num(ymap) is not None and _num(ymap) < 1 else _num(ymap),
             "yield_avg": round(sum(vals) / len(vals), 2) if vals else None, "yield_years": YIELD_YEARS if len(vals) >= 24 else None,
             "yield_dev": deviation_score(vals, cur_yield), "buy_yield": by, "buy_price": bp, "to_buy_pct": to_buy,

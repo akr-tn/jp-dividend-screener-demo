@@ -112,6 +112,18 @@ def ttm_at(divs, at):
     return sum(a for ds, a in divs if lo < _d(ds) <= at)
 
 
+def div_cal(divs, at):
+    """直近12か月の配当を、権利落ち日の月ごとに合計する。[[月(1〜12), 1株あたりの額], ...](月の順)。
+    保有の「配当カレンダー」で、年間配当を、月に割り振る比率として使う(額そのものではなく、月ごとの割合)"""
+    lo = at - timedelta(days=365)
+    by: dict[int, float] = {}
+    for ds, a in divs:
+        d = _d(ds)
+        if lo < d <= at:
+            by[d.month] = by.get(d.month, 0.0) + a
+    return [[mo, round(v, 4)] for mo, v in sorted(by.items())]
+
+
 # 利回りが高く見える理由の見分け方。①増配で配当が増えた ②業績悪化・不祥事などで株価が大きく下がった
 CAUSE_RAISE_PCT = 10.0      # 直近の決算期の配当が、前の期より10%以上増えた → 増配
 CAUSE_DROP_1Y_PCT = -25.0   # 1年前より株価が25%以上下がった → 株価の大幅下落
@@ -587,6 +599,7 @@ def build(raw, today=None, quality=None):
         "price_date": prices[-1][0] if prices else None,   # 株価の時点(最終取引日)
         "yield": cur_yield,
         "ttm_dividend": round(ttm, 2),
+        "div_cal": div_cal(divs, today),   # 直近12か月の配当の、権利落ち月ごとの額(保有の配当カレンダー用)
         "yield_avg": round(sum(yv) / len(yv), 3) if yv else None,
         "yield_years": min(YIELD_YEARS, round(len(yv) / 12, 1)) if yv else None,   # 平均・パーセンタイル・買い時ラインの実際の対象年数
         "yield_percentile": percentile(yv, cur_yield) if cur_yield is not None else None,
