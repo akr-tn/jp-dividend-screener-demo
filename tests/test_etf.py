@@ -406,3 +406,46 @@ def test_technical_goes_to_a_file_per_symbol_not_to_the_list(tmp_path):
     # 置き直すと、外れた銘柄のファイルは消える
     config.write_etf_dataset([], TODAY, sample=False, failed=[], groups=[])
     assert list((config.ETF_DATA_PATH.parent / "etf-tech").glob("*.json")) == []
+
+
+STOCK_META = {"symbol": "KO", "name": "コカ・コーラ", "group": "個別株(定番の高配当・増配)", "kind": "stock"}
+STOCK_INFO = {"sector": "Consumer Defensive", "industry": "Beverages - Non-Alcoholic", "marketCap": 3.0e11, "trailingPE": 24.567, "priceToBook": 11.234,
+              "returnOnEquity": 0.4123, "payoutRatio": 0.6789, "trailingEps": 2.9, "dividendRate": 1.94, "fiveYearAvgDividendYield": 3.12,
+              "longBusinessSummary": "The Coca-Cola Company makes beverages."}
+
+
+def test_stock_build_adds_company_fields_and_keeps_the_etf_metrics():
+    raw = {**raw_etf(grow=0.05, info=STOCK_INFO), "meta": STOCK_META}
+    out = etf.build(raw, TODAY)
+    assert out["kind"] == "stock" and out["sector"] == "生活必需品" and out["industry_en"] == "Beverages - Non-Alcoholic"
+    assert out["company"] == {"market_cap": 3.0e11, "per": 24.6, "pbr": 11.23, "roe": 41.2, "payout": 67.9, "eps": 2.9, "fwd_dps": 1.94, "yield5y_avg": 3.12}
+    assert out["description"].startswith("The Coca-Cola")                     # ファンドの説明が無いので、会社の説明
+    assert out["metrics"]["increase_years"] >= 8 and out["metrics"]["yield"]
+
+
+def test_etf_build_has_no_stock_fields():
+    out = etf.build(raw_etf(grow=0.05), TODAY)
+    assert out["kind"] is None and "company" not in out and "sector" not in out
+
+
+def test_stock_company_fields_are_none_when_yahoo_has_nothing():
+    raw = {**raw_etf(info={"sector": "Mystery"}), "meta": STOCK_META}
+    out = etf.build(raw, TODAY)
+    assert out["sector"] == "Mystery" and all(v is None for v in out["company"].values())
+
+
+def test_fetch_retry_uses_stock_keys_and_skips_fund_data_only_for_stocks(monkeypatch):
+    seen = []
+    monkeypatch.setattr(etf, "fetch", lambda symbol, meta, **kw: seen.append((symbol, kw)) or {"symbol": symbol})
+    etf.fetch_retry("KO", STOCK_META)
+    etf.fetch_retry("VYM", {"symbol": "VYM", "group": "高配当"})
+    assert seen[0][1] == {"info_keys": etf.STOCK_INFO_KEYS, "with_fund": False} and seen[1][1] == {}
+
+
+def test_configured_us_stocks_are_marked_and_unique():
+    cfg = config.load_etfs()
+    stocks = [e for e in cfg["etfs"] if e.get("kind") == "stock"]
+    assert len(stocks) >= 50 and {"KO", "T", "VZ", "NVDA", "NDAQ"} <= {e["symbol"] for e in stocks}
+    syms = [e["symbol"] for e in cfg["etfs"]]
+    assert len(syms) == len(set(syms))
+    assert {e["group"] for e in stocks} <= {g["name"] for g in cfg["groups"]}

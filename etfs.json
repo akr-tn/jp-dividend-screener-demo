@@ -31,6 +31,14 @@
   {
    "name": "金(ゴールド)",
    "note": "金の現物に投資するETF。利息も配当も出ない(分配金なし)ので、利回り・目安・分配の成長は出さず、値上がり益(と為替)だけで見ます。配当ETFと見比べる、分散・比較用"
+  },
+  {
+   "name": "個別株(定番の高配当・増配)",
+   "note": "米国の個別株のうち、配当を出し続けてきた定番の銘柄。ETFと違って、1社の業績に左右されるので、配当の増え方・非減配の年数・配当性向(会社の指標)も見て選ぶ。配当は、米国で10%引かれたあと、日本の税もかかる"
+  },
+  {
+   "name": "個別株(その他)",
+   "note": "配当は小さい(または無い)が、保有などで見たい個別株"
   }
  ],
  "etfs": [
@@ -243,6 +251,342 @@
    "symbol": "SGOL",
    "name": "アバディーン・フィジカル・ゴールド・シェアーズETF",
    "group": "金(ゴールド)"
+  },
+  {
+   "symbol": "KO",
+   "name": "コカ・コーラ",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "PEP",
+   "name": "ペプシコ",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "PG",
+   "name": "プロクター・アンド・ギャンブル",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "CL",
+   "name": "コルゲート・パルモリブ",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "KMB",
+   "name": "キンバリー・クラーク",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "GIS",
+   "name": "ゼネラル・ミルズ",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "MO",
+   "name": "アルトリア・グループ",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "PM",
+   "name": "フィリップ・モリス・インターナショナル",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "MDLZ",
+   "name": "モンデリーズ・インターナショナル",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "WMT",
+   "name": "ウォルマート",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "JNJ",
+   "name": "ジョンソン・エンド・ジョンソン",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "ABBV",
+   "name": "アッヴィ",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "PFE",
+   "name": "ファイザー",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "MRK",
+   "name": "メルク",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "BMY",
+   "name": "ブリストル・マイヤーズ スクイブ",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "AMGN",
+   "name": "アムジェン",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "MDT",
+   "name": "メドトロニック",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "ABT",
+   "name": "アボット・ラボラトリーズ",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "GILD",
+   "name": "ギリアド・サイエンシズ",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "XOM",
+   "name": "エクソンモービル",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "CVX",
+   "name": "シェブロン",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "COP",
+   "name": "コノコフィリップス",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "KMI",
+   "name": "キンダー・モルガン",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "OKE",
+   "name": "オーケオク",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "T",
+   "name": "AT&T",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "VZ",
+   "name": "ベライゾン・コミュニケーションズ",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "NEE",
+   "name": "ネクステラ・エナジー",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "DUK",
+   "name": "デューク・エナジー",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "SO",
+   "name": "サザン・カンパニー",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "D",
+   "name": "ドミニオン・エナジー",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "O",
+   "name": "リアルティ・インカム",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "VICI",
+   "name": "VICIプロパティーズ",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "JPM",
+   "name": "JPモルガン・チェース",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "BAC",
+   "name": "バンク・オブ・アメリカ",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "USB",
+   "name": "USバンコープ",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "BLK",
+   "name": "ブラックロック",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "NDAQ",
+   "name": "ナスダック",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "MMM",
+   "name": "スリーエム",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "CAT",
+   "name": "キャタピラー",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "LMT",
+   "name": "ロッキード・マーチン",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "UPS",
+   "name": "ユナイテッド・パーセル・サービス",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "HON",
+   "name": "ハネウェル・インターナショナル",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "ITW",
+   "name": "イリノイ・ツール・ワークス",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "AAPL",
+   "name": "アップル",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "MSFT",
+   "name": "マイクロソフト",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "AVGO",
+   "name": "ブロードコム",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "TXN",
+   "name": "テキサス・インスツルメンツ",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "CSCO",
+   "name": "シスコシステムズ",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "IBM",
+   "name": "IBM",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "QCOM",
+   "name": "クアルコム",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "MCD",
+   "name": "マクドナルド",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "HD",
+   "name": "ホーム・デポ",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "LOW",
+   "name": "ロウズ",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "SBUX",
+   "name": "スターバックス",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "TGT",
+   "name": "ターゲット",
+   "group": "個別株(定番の高配当・増配)",
+   "kind": "stock"
+  },
+  {
+   "symbol": "NVDA",
+   "name": "エヌビディア",
+   "group": "個別株(その他)",
+   "kind": "stock"
   }
  ]
 }
