@@ -523,12 +523,13 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .nt-k-target{background:var(--info-bg);color:var(--info-fg);border-color:var(--info-bd)}           /* 目安利回りに到達: 青 */
 .nt-k-warning{background:var(--amber-bg);color:var(--amber-fg);border-color:var(--amber-bd)}       /* 新しい警告: 橙(赤は、悪化だけ) */
 .nt-k-up{background:transparent;color:var(--good);border-color:var(--good)}                          /* 判定が上がった: 緑の枠 */
+.nt-k-neutral{background:transparent;color:var(--mut);border-color:var(--line)}                       /* 配当の発表のうち、方向のないもの(予想修正・配当決定など) */
 .nt-k-down{background:transparent;color:var(--bad);border-color:var(--bad)}                          /* 判定が下がった: 赤の枠 */
 .nt-k-label{background:transparent;color:var(--mut);border-color:var(--line)}                        /* 絞り込みの印(上がる・下がるの両方) */
 .nt-text .badge{font-size:11px;padding:0 7px}
 .more h4{margin:12px 0 6px;font-size:13px;color:var(--mut)}.more h4:first-of-type{margin-top:4px}
 .nt-name{background:none;border:0;padding:0;color:var(--acc);cursor:pointer;font:inherit;font-weight:600;text-align:left}
-.nt-mine{color:var(--warn)}.nt-text{color:var(--mut)}
+.nt-mine{color:var(--warn)}.nt-text{color:var(--mut)}.nt-text a{color:var(--acc)}
 .nt-why{display:block;flex-basis:100%;font-size:12px;color:var(--mut);padding-left:2px}
 .notice .layout-toggle{margin-left:0}
 .notice .layout-toggle button{padding:3px 10px;font-size:13px;margin:0;border:0;border-radius:0;background:var(--card);color:var(--fg);cursor:pointer}

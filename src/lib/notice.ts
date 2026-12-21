@@ -6,6 +6,17 @@ export interface NoticeEvent {
   from?: Label; to?: Label; up?: boolean; warnings?: string[]; yield?: number | null; buy_yield?: number | null;
   why?: string[];       // なぜ、そうなったか(前回との数字の違い)。古い通知には、ない
 }
+/** 配当の発表(適時開示)。kind: up=増配・復配 / down=減配・無配 / revise=予想修正 / decide=配当決定 / policy=方針 / other */
+export type DisclosureKind = "up" | "down" | "revise" | "decide" | "policy" | "other";
+export interface Disclosure { id: string; t: string; code: string; name: string; title: string; kind: DisclosureKind; url: string | null }
+export interface DisclosureData { fetched_at: string; items: Disclosure[] }
+export const DISCLOSURE_TEXT: Record<DisclosureKind, string> = { up: "増配", down: "減配", revise: "予想修正", decide: "配当決定", policy: "方針", other: "配当" };
+
+/** 配当の発表を、範囲(自分の銘柄/すべて)で絞る */
+export function filterDisclosures(items: Disclosure[], scope: "mine" | "all", mine: Set<string>): Disclosure[] {
+  return scope === "all" ? items : items.filter((x) => mine.has(x.code));
+}
+
 export interface NoticeRun { at: string; prev_at: string | null; events: NoticeEvent[] }
 export interface NoticeData { runs: NoticeRun[] }
 

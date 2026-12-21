@@ -9,6 +9,7 @@ TICKERS_PATH = ROOT / "tickers.json"
 SCREENING_PATH = ROOT / "screening.json"
 ETFS_PATH = ROOT / "etfs.json"                       # 米国ETFの一覧(コード・名前・グループ)
 CHANGES_PATH = ROOT / "public" / "data" / "changes.json"
+DISCLOSURE_PATH = ROOT / "public" / "data" / "disclosures.json"   # 配当の発表(適時開示)
 LIVE_DIR = ROOT / "data" / "live"          # ライブ検証の毎日の記録(公開しない。3年分)
 LIVE_CHECK_PATH = ROOT / "public" / "data" / "live_check.json"
 ETF_DATA_PATH = ROOT / "public" / "data" / "etfs.json"

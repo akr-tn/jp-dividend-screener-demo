@@ -7,8 +7,8 @@ import time
 from collections import Counter
 from datetime import date
 
-from . import etf, jpx_sector, parallel, rawcache, reit, sample, screen, yahoo
-from .config import JPX_SECTOR_PATH, RAW_PATH, load_screening, load_tickers, now_jst, write_dataset
+from . import disclosure, etf, jpx_sector, parallel, rawcache, reit, sample, screen, yahoo
+from .config import DISCLOSURE_PATH, JPX_SECTOR_PATH, RAW_PATH, load_screening, load_tickers, now_jst, write_dataset
 from .metrics import build
 from .relative import annotate
 from .yahoo import fetch_retry
@@ -275,6 +275,11 @@ def main():
     stocks = [build(with_current_meta(r), fetched_on, quality=quality) for r in records]
     annotate(stocks, jpx_sector.get_baseline(JPX_SECTOR_PATH))  # 業種内の相対評価(全銘柄が揃ってから。基準は東証の業種別PER・PBR。取れなければ前回の値か、取得銘柄どうしの中央値)
     write_dataset(stocks, fetched_on, sample=False, failed=failed, quality=quality, generated_at=fetched_at, track_changes=changed)
+    try:   # 配当の発表(適時開示)。取れなくても、更新は止めない
+        r = disclosure.update(DISCLOSURE_PATH, {s["code"] for s in stocks}, fetched_on)
+        print(f"INFO DISCLOSURE: {r}")
+    except Exception as e:   # noqa: BLE001
+        print(f"WARN DISCLOSURE: skipped ({type(e).__name__}: {e})")
     set_output(save_cache=changed or etf_changed)
     print(f"ok {len(stocks)} stocks, failed {failed} (total {(time.monotonic() - t0) / 60:.1f} min)")
 
