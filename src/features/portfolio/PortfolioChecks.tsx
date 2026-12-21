@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { useDividendTarget } from "../../hooks/useDividendTarget";
 import { jpy } from "../../lib/format";
 import type { HoldingsSummary, Position } from "../../lib/holdings";
 import { concentration, CONC, targetProgress } from "../../lib/portfolioRisk";
+import { dividendCalendar, type CalMode } from "../../lib/divCalendar";
 
 const MARK = { strong: "強い注意", warn: "注意", info: "参考" } as const;
 
@@ -45,6 +47,41 @@ export function ConcentrationCard({ positions }: { positions: Position[] }) {
         </ul>
       )}
       <p className="sub">線の目安: 1銘柄 {CONC.top1Warn * 100}%(強い注意は{CONC.top1Strong * 100}%)・上位3銘柄 {CONC.top3 * 100}%・同じ業種 {CONC.group * 100}%・配当の1銘柄への依存 {CONC.divShare * 100}%・減配リスク「高」{CONC.highRisk * 100}%。偏りは、悪いとは限りません(高配当に絞るのは、意図したことでもあります)。気づくための目安で、投資の助言ではありません。</p>
+    </div>
+  );
+}
+
+/** 配当カレンダー: 保有の配当(税引後)を、月ごとに。各銘柄の、直近12か月の配当の月の割合で、いまの基準の年間配当を割り振る */
+export function CalendarCard({ positions }: { positions: Position[] }) {
+  const [mode, setMode] = useState<CalMode>("pay");
+  const cal = dividendCalendar(positions, mode);
+  const max = Math.max(...cal.months.map((c) => c.amount), 1);
+  const empty = cal.months.filter((c) => c.amount <= 0).length;
+  return (
+    <div className="card cal-card">
+      <h3>月ごとの配当(税引後)</h3>
+      <div className="ccy-switch pf-switch" role="group" aria-label="月の見方">
+        <button type="button" className={mode === "pay" ? "on" : ""} aria-pressed={mode === "pay"}
+          title="日本株・J-REITは権利落ちの約3か月後、米国株・ETFは同じ月として、受け取る月を目安で出す" onClick={() => setMode("pay")}>受け取りの月(目安)</button>
+        <button type="button" className={mode === "ex" ? "on" : ""} aria-pressed={mode === "ex"}
+          title="権利落ち日の月(その前に買って持っている必要がある月)" onClick={() => setMode("ex")}>権利落ちの月</button>
+      </div>
+      {cal.total <= 0 ? <p className="sub">月ごとの配当を出せる銘柄が、ありません(古いデータ・配当のない銘柄だけのときは、次の更新から出ます)。</p> : (
+        <>
+          <div className="cal-bars" role="img" aria-label="月ごとの配当(税引後)">
+            {cal.months.map((c) => (
+              <div key={c.month} className="cal-col" title={c.items.slice(0, 5).map((i) => `${i.name} ${jpy(i.amount)}`).join("\n") || "配当なし"}>
+                <span className="cal-amt">{c.amount > 0 ? jpy(c.amount).replace("¥", "") : ""}</span>
+                <span className="cal-bar" style={{ height: `${Math.max(c.amount > 0 ? 3 : 0, (c.amount / max) * 100)}%` }} />
+                <span className="cal-m">{c.month}月</span>
+              </div>
+            ))}
+          </div>
+          <p className="sub">{empty > 0 ? `配当のない月が${empty}か月あります。` : "すべての月に配当があります。"}棒に触れる(長押し)と、その月の主な銘柄が出ます。</p>
+        </>
+      )}
+      {cal.unknown.length > 0 && <p className="sub">月の情報がなく、割り振れていない銘柄: {cal.unknown.slice(0, 5).map((p) => p.name).join("・")}{cal.unknown.length > 5 ? ` ほか${cal.unknown.length - 5}銘柄` : ""}(次の更新で、月のデータが入ります)。</p>}
+      <p className="sub">各銘柄の、直近12か月の配当の「月ごとの割合」で、いまの基準(実績/予想)の年間配当を割り振った目安です。特別配当があった年は、その月に偏ります。受け取りの月は、権利落ちからのずらしの目安で、実際の支払日とは、ずれることがあります。</p>
     </div>
   );
 }

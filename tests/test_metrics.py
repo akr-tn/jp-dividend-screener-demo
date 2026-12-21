@@ -523,3 +523,13 @@ def test_trends_rows_have_roa_debt_and_cash():
            "balance": [{"period_end": "2026-03-31", "equity": 600.0, "assets": 1200.0, "shares": 10.0, "debt": 300.0, "cash": 150.0}], "cashflow": []}
     row = build_trends(raw, [], {})[0]
     assert row["roa"] == 5.0 and row["roe"] == 10.0 and row["debt"] == 300.0 and row["cash"] == 150.0
+
+
+def test_div_cal_groups_the_last_12_months_by_ex_month():
+    from datetime import date
+    from pipeline.metrics import div_cal
+    divs = [("2025-03-28", 40.0), ("2025-09-29", 40.0), ("2026-03-30", 45.0), ("2026-06-01", 10.0), ("2026-06-20", 5.0), ("2024-12-01", 99.0)]
+    # 2026-12-21 の1年前(2025-12-21)より後だけ。2025-03・2025-09 は含まれない。同じ月は、合計する
+    assert div_cal(divs, date(2026, 12, 21)) == [[3, 45.0], [6, 15.0]]
+    assert div_cal(divs, date(2026, 4, 1)) == [[3, 45.0], [9, 40.0]]   # 2025-03-28 は、1年より前
+    assert div_cal([], date(2026, 12, 21)) == []
