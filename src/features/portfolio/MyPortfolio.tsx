@@ -202,8 +202,8 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
       </div>
       {error && <p className="hold-error" role="alert">{error}</p>}
       {skipped.length > 0 && <p className="sub hold-error">数量が読み取れず、取り込めなかった行: {skipped.join("、")}</p>}
-      {etfError && <p className="hold-error">{etfError}(米国ETFの評価額・配当は、計算できません)</p>}
-      {usPending && <p className="sub">米国ETFのデータを読み込み中…</p>}
+      {etfError && <p className="hold-error">{etfError}(米国株・ETFの評価額・配当は、計算できません)</p>}
+      {usPending && <p className="sub">米国株・ETFのデータを読み込み中…</p>}
 
       <div className="ccy-switch pf-switch" role="group" aria-label="保有の種類">
         {([["all", "すべて"], ["jp", "日本株"], ["us", "米国株"], ["fund", "投資信託"]] as [AssetView, string][]).map(([k, label]) => (
@@ -220,17 +220,17 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
         <Kpi label="現在の利回り" sub={`評価額で見た、配当のある銘柄の利回り`}>{fmt(sum.yieldNow, 2, "%")}</Kpi>
         <Kpi label="取得利回り" sub="買ったときの金額で見た利回り">{fmt(sum.yieldCost, 2, "%")}</Kpi>
         <Kpi label={`年間配当(税引前・${DIV_BASIS_LABEL[basis]})`} sub={`日本株・Jリート ${jpy(sum.byMarket.jp.dividend)}・米国 ${jpy(sum.byMarket.us.dividend)}`}>{jpy(sum.dividend)}</Kpi>
-        <Kpi label="年間配当(税引後の目安)" sub={`税 日本株 ${(JP_TAX * 100).toFixed(3)}%${positions.some((p) => p.kind === "etf") ? `・米国ETF 約${(US_TAX_EFFECTIVE * 100).toFixed(1)}%` : ""}`}>{jpy(sum.dividendAfterTax)}</Kpi>
+        <Kpi label="年間配当(税引後の目安)" sub={`税 日本株 ${(JP_TAX * 100).toFixed(3)}%${positions.some((p) => p.kind === "etf" || p.kind === "ustock") ? `・米国株・ETF 約${(US_TAX_EFFECTIVE * 100).toFixed(1)}%` : ""}`}>{jpy(sum.dividendAfterTax)}</Kpi>
       </div>
       {sum.coverage < 0.999 && sum.value > 0 && (
-        <p className="sub hold-cover">利回り・配当は、評価額の {(sum.coverage * 100).toFixed(0)}% にあたる銘柄(日本株・米国ETF)だけで計算しています。投資信託や、データにない銘柄は含みません。{unknown > 0 && `評価額を出せなかった銘柄が${unknown}件あり、合計に含めていません。`}</p>
+        <p className="sub hold-cover">利回り・配当は、評価額の {(sum.coverage * 100).toFixed(0)}% にあたる銘柄(日本株・米国株・米国ETF)だけで計算しています。投資信託や、データにない銘柄は含みません。{unknown > 0 && `評価額を出せなかった銘柄が${unknown}件あり、合計に含めていません。`}</p>
       )}
 
       {shown !== "fund" && <>
         <h3 className="pf-h">配当の内訳{shown === "all" ? "(日本株・米国)" : ""}</h3>
         <div className="two">
           {shown !== "us" && <DividendCard title="日本株・Jリートの配当" m={sum.byMarket.jp} tax={`${(JP_TAX * 100).toFixed(3)}%`} note="配当を計算できる日本株が、ありません。" />}
-          {shown !== "jp" && <DividendCard title="米国ETFの配当(円に直した額)" m={sum.byMarket.us} tax={`約${(US_TAX_EFFECTIVE * 100).toFixed(1)}%(米国10%+日本)`} note="配当を計算できる米国ETFが、ありません。" />}
+          {shown !== "jp" && <DividendCard title="米国株・ETFの配当(円に直した額)" m={sum.byMarket.us} tax={`約${(US_TAX_EFFECTIVE * 100).toFixed(1)}%(米国10%+日本)`} note="配当を計算できる米国ETFが、ありません。" />}
         </div>
       </>}
 
@@ -249,7 +249,7 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
       <div className="two">
         {shown !== "fund" && <Bars title="資産の種類" rows={sum.byAsset} />}
         {(shown === "all" || shown === "jp") && <Bars title="銘柄の比率(日本株)" rows={sum.byPosition.jp} />}
-        {(shown === "all" || shown === "us") && <Bars title="銘柄の比率(米国ETF・米国株)" rows={sum.byPosition.us} />}
+        {(shown === "all" || shown === "us") && <Bars title="銘柄の比率(米国株・ETF)" rows={sum.byPosition.us} />}
         {(shown === "all" || shown === "fund") && <Bars title="銘柄の比率(投資信託)" rows={sum.byPosition.fund} />}
         {shown !== "fund" && <Bars title="業種・グループの比率" rows={sum.byGroup} />}
         {shown !== "fund" && shown !== "us" && <Bars title="規模の比率(日本株)" rows={sum.bySize} />}
@@ -262,7 +262,7 @@ export default function MyPortfolio({ saved, onSaved: setSaved, stocks, etfs, et
         <li>{basis === "forecast"
           ? `日本株の配当は、会社の予想(Yahoo)×株数です。予想が取れない銘柄は、実績で代わりにしています${usedActualCount > 0 ? `(いま${usedActualCount}銘柄)` : ""}。米国ETF・Jリートは、予想を持たないので、直近12か月の実績です。`
           : "配当は、直近12か月の実績です。"}将来は保証されません。税引後は概算で、NISAは考えていません。</li>
-        <li>米国ETFは、CSVの取得単価を、ドルと見なして、為替(最新)で円に直します。評価額も、アプリのデータの株価と為替で出します。</li>
+        <li>米国株・ETFは、CSVの取得単価を、ドルと見なして、為替(最新)で円に直します。評価額も、アプリのデータの株価と為替で出します。</li>
         <li>機械的な集計で、投資の助言ではありません。投資は、自己責任でお願いします。</li>
       </ul>
     </div>

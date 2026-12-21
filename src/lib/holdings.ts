@@ -9,7 +9,7 @@ export const JP_TAX = 0.20315;
 /** 米国ETFの分配金。米国で10%引かれたあと、日本の税がかかるとした、実効の税率の目安 */
 export const US_TAX_EFFECTIVE = 1 - (1 - 0.10) * (1 - JP_TAX);
 
-export type PosKind = "stock" | "reit" | "etf" | "fund" | "other";
+export type PosKind = "stock" | "reit" | "etf" | "ustock" | "fund" | "other";   // ustock = 米国の個別株(etf は米国ETF)
 
 export interface Position {
   key: string;
@@ -98,7 +98,7 @@ export function buildPositions(raw: RawHolding[], stocks: Stock[], etfs: EtfData
     } else if (first.section === "us") {
       const e = first.code ? bySymbol.get(first.code) : undefined;
       if (e && fx != null && e.metrics.price != null) {
-        pos.kind = "etf"; pos.etf = e; pos.group = e.group;
+        pos.kind = e.kind === "stock" ? "ustock" : "etf"; pos.etf = e; pos.group = e.kind === "stock" ? (e.sector ?? e.group) : e.group;
         pos.name = e.name;
         pos.price = e.metrics.price * fx;
         pos.value = qty * pos.price;
@@ -108,7 +108,7 @@ export function buildPositions(raw: RawHolding[], stocks: Stock[], etfs: EtfData
         pos.dividend = qty * dps;
         pos.dividendAfterTax = pos.dividend * (1 - US_TAX_EFFECTIVE);
       } else {
-        pos.note = e ? "為替のデータがなく、円に直せません" : "このアプリにない米国株・ETFです(評価額・配当は計算しません)";
+        pos.note = e ? "為替のデータがなく、円に直せません" : "このアプリにない米国株・ETFです(評価額・配当は計算しません。ティッカーを足せば、計算できます)";
       }
     } else {
       const s = first.code ? byCode.get(first.code) : undefined;
@@ -217,7 +217,7 @@ export interface HoldingsSummary {
   byYield: { now: YieldBand[]; cost: YieldBand[] };
 }
 
-const ASSET: Record<PosKind, string> = { stock: "日本株", reit: "Jリート", etf: "米国ETF", fund: "投資信託", other: "その他" };
+const ASSET: Record<PosKind, string> = { stock: "日本株", reit: "Jリート", etf: "米国ETF", ustock: "米国株", fund: "投資信託", other: "その他" };
 
 function shares(ps: Position[], label: (p: Position) => string | null): Share[] {
   const m = new Map<string, number>();
