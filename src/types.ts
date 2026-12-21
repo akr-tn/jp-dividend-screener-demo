@@ -456,6 +456,15 @@ export interface Etf {
   top_holdings: EtfHolding[]; sectors: EtfSector[];
   /** J-REITだけ: 決算の期ごとの財務の近似。古いデータには、ない */
   fin?: ReitFinPeriod[];
+  /** 米国の個別株だけ "stock"(ETFは null か、ない) */
+  kind?: "stock" | null;
+  /** 米国の個別株だけ: 業種(日本語)・業種(英語)・会社の指標 */
+  sector?: string | null; industry_en?: string | null; company?: UsCompany;
+}
+/** 米国の個別株の、会社の指標。時価総額はドル、PER・PBRは倍、ROE・配当性向・5年平均利回りは%、EPS・予想配当はドル */
+export interface UsCompany {
+  market_cap: number | null; per: number | null; pbr: number | null; roe: number | null; payout: number | null;
+  eps: number | null; fwd_dps: number | null; yield5y_avg: number | null;
 }
 export interface EtfGroup { name: string; note: string }
 /** 円建ての実績。株価・分配金は、その日(払った日)の円/ドルで換算している */
