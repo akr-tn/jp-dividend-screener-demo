@@ -90,6 +90,15 @@ describe("保有とデータの結びつけ(buildPositions)", () => {
     expect(p.dividendAfterTax).toBeCloseTo(4800 * (1 - US_TAX_EFFECTIVE), 6);
     expect(p.yieldNow).toBeCloseTo((4800 / 187500) * 100, 6);
   });
+  it("米国の個別株(kind: stock)は「米国株」として、業種ごとに数える。ETFは「米国ETF」のまま", () => {
+    const raw = { section: "us" as const, code: "KO", name: "KO", qty: 10, cost: 60, price: null, value: null };
+    const ko = { ...etf("KO", 70, 1.9), kind: "stock", sector: "生活必需品", group: "個別株(定番の高配当・増配)" } as unknown as Etf;
+    const [p] = buildPositions([raw], stocks, ds([ko, etf("VYM", 125, 3.2)], 150));
+    expect(p).toMatchObject({ kind: "ustock", group: "生活必需品", price: 10500, value: 105000, cost: 9000 });
+    expect(p.dividend).toBeCloseTo(10 * 1.9 * 150);
+    expect(p.dividendAfterTax).toBeCloseTo(10 * 1.9 * 150 * (1 - US_TAX_EFFECTIVE));
+  });
+
   it("米国で、為替がないときと、アプリにないティッカーは、円に直さない", () => {
     const raw: RawHolding = { section: "us", code: "VYM", name: "VYM", qty: 10, cost: 100, price: 120, value: 1200 };
     expect(buildPositions([raw], stocks, ds([etf("VYM", 125, 3.2)], null))[0]).toMatchObject({ kind: "other", value: null });
