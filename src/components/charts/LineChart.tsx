@@ -1,5 +1,6 @@
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { Point } from "../../types";
-import { H, PAD, W, yRange } from "./layout";
+import { H, PAD, W, nearestIndex, yRange } from "./layout";
 
 export interface RefLine {
   value: number;
@@ -49,9 +50,25 @@ interface Props {
   /** この日付の縦線(期間の始まりなど、任意)。線より左は、少し暗くする */
   startMark?: { date: string; label: string };
   unit?: string;
+  /** 触れた点の値の書き方(省略時は、unit があれば「1.23%」、なければ「1,234.5」)。株価なら「1,234円」など */
+  format?: (v: number) => string;
 }
 
-export default function LineChart({ points, lines = [], bands = [], envelope, overlays = [], startMark, unit = "" }: Props) {
+/** 触れた点の日付(2026-12-19 → 2026/12/19) */
+const dateText = (d: string) => d.slice(0, 10).replaceAll("-", "/");
+
+export default function LineChart({ points, lines = [], bands = [], envelope, overlays = [], startMark, unit = "", format }: Props) {
+  // 触れた点の番号。タッチでは、別の所に触れるまで残す。マウスでは、重ねている間だけ出す
+  const [sel, setSel] = useState<number | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    if (sel == null) return;
+    const away = (e: PointerEvent) => { if (!svgRef.current?.contains(e.target as Node)) setSel(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setSel(null); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [sel]);
   if (!points.length) return <span className="sub">データなし</span>;
   const ys = points.map((p) => p[1]);
   const ref = [
@@ -116,9 +133,21 @@ export default function LineChart({ points, lines = [], bands = [], envelope, ov
   }
 
   const yTop = P.t, yBottom = H - P.b;
+  const xs = points.map((p) => X(p[0]));
+  const pick = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    if (!r.width) return;
+    const i = nearestIndex(xs, ((e.clientX - r.left) / r.width) * W);
+    if (i >= 0) setSel(i);
+  };
+  const valueText = (v: number) => format ? format(v) : unit ? `${v.toFixed(2)}${unit}` : v.toLocaleString("ja-JP", { maximumFractionDigits: 2 });
   const clampY = (v: number) => Math.min(yBottom, Math.max(yTop, Y(v)));
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img">
+    <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="グラフ。触れると、その日の値を表示します"
+      style={{ touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTapHighlightColor: "transparent" }}
+      onPointerDown={pick}
+      onPointerMove={(e) => { if (e.pointerType === "mouse" || e.buttons > 0) pick(e); }}
+      onPointerLeave={(e) => { if (e.pointerType === "mouse") setSel(null); }}>
       {/* 背景の帯は、いちばん奥に(目盛りの線・基準線・推移の線は、その手前) */}
       {bands.map((b, i) => {
         const y0 = clampY(b.to), y1 = clampY(b.from);
@@ -168,6 +197,23 @@ export default function LineChart({ points, lines = [], bands = [], envelope, ov
         <text key={l.label} x={P.l + 4} y={labelY[i]} textAnchor="start"
           style={{ fill: l.color ?? "var(--warn)", stroke: "var(--card)", strokeWidth: 3, paintOrder: "stroke" }}>{l.label} {l.value.toFixed(2)}{unit}</text>
       ))}
+      {sel != null && points[sel] && (() => {
+        // 触れた点: 縦の線・点・日付と値の吹き出し。吹き出しは、点のすぐ横(右端に近ければ左)の、上に置く
+        const [d, v] = points[sel];
+        const x = xs[sel], y = Y(v);
+        const t1 = dateText(d), t2 = valueText(v);
+        const bw = Math.ceil(Math.max(textW(t1), textW(t2)) + 14), bh = 34;
+        const bx = Math.max(2, x + 8 + bw > W - P.r ? x - 8 - bw : x + 8), by = yTop + 2;
+        return (
+          <g pointerEvents="none">
+            <line x1={x} x2={x} y1={yTop} y2={yBottom} stroke="var(--fg)" strokeOpacity={0.45} strokeWidth={1} strokeDasharray="3 3" />
+            <circle cx={x} cy={y} r={3.5} fill="var(--acc)" stroke="var(--card)" strokeWidth={1.5} />
+            <rect x={bx} y={by} width={bw} height={bh} rx={5} fill="var(--card)" stroke="var(--mut)" strokeOpacity={0.6} />
+            <text x={bx + 7} y={by + 13} textAnchor="start">{t1}</text>
+            <text x={bx + 7} y={by + 28} textAnchor="start" style={{ fill: "var(--fg)", fontWeight: 700 }}>{t2}</text>
+          </g>
+        );
+      })()}
     </svg>
   );
 }

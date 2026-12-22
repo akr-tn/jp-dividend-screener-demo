@@ -27,7 +27,7 @@ function loadMa(): MaKey[] {
  * 日本株の詳細では、日足で計算した25日・75日・200日の移動平均線も、切り替えて重ねられる(ma を渡したとき)。
  * 参考の表示で、判定・点数には使わない。履歴が20週に満たないときは、帯を出さない。
  */
-export default function PriceChart({ points, ma }: { points: Point[]; ma?: Technical["ma"] | null }) {
+export default function PriceChart({ points, ma, unit = "円" }: { points: Point[]; ma?: Technical["ma"] | null; unit?: string }) {
   const bb = bollinger(points);
   const pos = bbPosition(points, bb);
   const [on, setOn] = useState<MaKey[]>(loadMa);
@@ -40,7 +40,8 @@ export default function PriceChart({ points, ma }: { points: Point[]; ma?: Techn
   const overlays: Overlay[] = usable ? usable.filter((l) => on.includes(l.key)).map((l) => ({ key: l.key, values: ma[l.key], color: l.color })) : [];
   return (
     <>
-      <LineChart points={points} envelope={bb.length > 1 ? { points: bb } : undefined} overlays={overlays} />
+      <LineChart points={points} envelope={bb.length > 1 ? { points: bb } : undefined} overlays={overlays}
+        format={(v) => `${v.toLocaleString("ja-JP", { maximumFractionDigits: 2 })}${unit}`} />
       {usable && usable.length > 0 && (
         <div className="ma-opts" role="group" aria-label="移動平均線">
           <span className="sub">移動平均線</span>
