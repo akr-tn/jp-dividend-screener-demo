@@ -5,7 +5,7 @@ from html import unescape
 API = "https://webapi.yanoshin.jp/webapi/tdnet/list/{ymd}.json?limit=3000"
 UA = "jp-dividend-screener (personal study)"
 WATCH = {x["code"] for x in json.load(open("tickers.json"))}
-DAYS = ["20261113", "20261112", "20260514", "20260213"]
+DAYS = ["20261218", "20261215", "20261211", "20261210", "20261114", "20261113"]
 
 
 def get(url, timeout=60, tries=3):
@@ -53,7 +53,9 @@ def main():
         if items and day == DAYS[0]:
             print("  項目のキー:", sorted(items[0].keys()))
             print("  例:", json.dumps({k: (str(v)[:80]) for k, v in (mine or tan)[0].items()}, ensure_ascii=False))
-        for d in withx[:5]:
+        annual = [d for d in tan if d.get("url_xbrl") and re.search(r"(8|9|10|11)月期\s*決算短信", unescape(d.get("title") or "").translate(str.maketrans("０１２３４５６７８９", "0123456789")))]
+        print(f"  通期(8〜11月期)の決算短信: {len(annual)}件")
+        for d in (annual[:2] if day != DAYS[0] else annual[:3]) + (withx[:1] if day == DAYS[-1] else []):
             code, title, url = code4(d["company_code"]), d["title"], d["url_xbrl"]
             blob = get(url)
             print(f"-- {code} {d.get('company_name')} | {title[:50]} | {url}")
@@ -72,7 +74,7 @@ def main():
                 htm = z.read(n).decode("utf-8", "ignore")
                 fs = facts(htm)
                 print(f"  {n}: 配当の事実 {len(fs)}件")
-                for f in fs[:24]:
+                for f in [x for x in fs if x[3] not in ("", "-")][:30]:
                     print("    ", f)
                 shown += 1
                 break
