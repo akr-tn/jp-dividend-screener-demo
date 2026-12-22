@@ -13,8 +13,18 @@ export function quantile(values: number[], q: number): number | null {
 /** 目安ライン(上位20%)のほかに、グラフへ出す、より厳しいライン。上位の割合が小さいほど、過去に高い利回りだった水準(より割安) */
 export const EXTRA_TOPS = [10, 5] as const;
 
-/** σの帯を出すのに必要な月数(偏差値と同じ) */
+/** σの帯を出すのに必要な点数(偏差値と同じ。月ごとなら24点=2年) */
 export const SIGMA_MIN_POINTS = 24;
+
+/** 点の間隔: 点と点の間の日数の中央値が10日以下なら、週ごと(1年に約52点)。そうでなければ、月ごと(12点)。
+ *  推移が月末ごと(日本株・J-REIT)か、週ごと(米国ETF・米国株)かで、「5年分」「2年分」の点数が変わるため */
+export function pointsPerYear(points: Point[]): number {
+  if (points.length < 3) return 12;
+  const gaps: number[] = [];
+  for (let i = 1; i < points.length; i++) gaps.push((+new Date(points[i][0]) - +new Date(points[i - 1][0])) / 86400000);
+  gaps.sort((a, b) => a - b);
+  return gaps[Math.floor(gaps.length / 2)] <= 10 ? 52 : 12;
+}
 
 /** 平均より上の、σごとの帯(背景に敷く)。濃いほど、平均から離れた、高い利回り */
 export const SIGMA_BANDS = [
@@ -38,7 +48,7 @@ export interface SigmaInfo {
 /** 推移の月末利回りの平均・標準偏差(母標準偏差。pipeline の偏差値と同じ)と、平均+1σ・2σ・3σの帯。点数が足りない、ばらつきがなければ null */
 export function sigmaInfo(points: Point[]): SigmaInfo | null {
   const ys = points.map((p) => p[1]);
-  if (ys.length < SIGMA_MIN_POINTS) return null;
+  if (ys.length < SIGMA_MIN_POINTS * (pointsPerYear(points) / 12)) return null;
   const mean = ys.reduce((a, b) => a + b, 0) / ys.length;
   const sd = Math.sqrt(ys.reduce((a, b) => a + (b - mean) ** 2, 0) / ys.length);
   if (!(sd > 0)) return null;
@@ -62,10 +72,14 @@ export function spanYears(points: Point[]): number {
   return Math.round((+new Date(points[points.length - 1][0]) - +new Date(points[0][0])) / (365.25 * 86400000));
 }
 
-/** 直近5年(60か月)の月末利回りの平均。履歴が5年以内なら null(全期間の平均と同じになるため) */
+/** 直近5年分の点の数(月ごとなら60、週ごとなら260) */
+export const avg5Count = (points: Point[]): number => Math.round(5 * pointsPerYear(points));
+
+/** 直近5年の利回りの平均。履歴が5年以内なら null(全期間の平均と同じになるため) */
 export function avg5y(points: Point[]): number | null {
-  if (points.length <= AVG5_MONTHS) return null;
-  const ys = points.slice(-AVG5_MONTHS).map((p) => p[1]);
+  const n5 = avg5Count(points);
+  if (points.length <= n5) return null;
+  const ys = points.slice(-n5).map((p) => p[1]);
   return ys.reduce((a, b) => a + b, 0) / ys.length;
 }
 
@@ -80,7 +94,7 @@ export function avg5y(points: Point[]): number | null {
 export function yieldGuideLines(points: Point[], avg: number | null | undefined, buyYield: number | null | undefined, period: LinePeriod = DEFAULT_LINE_PERIOD): RefLine[] {
   const lines: RefLine[] = [];
   const use5 = period === 5 && avg5y(points) != null;
-  const pts = use5 ? points.slice(-AVG5_MONTHS) : points;
+  const pts = use5 ? points.slice(-avg5Count(points)) : points;
   const ys = pts.map((p) => p[1]);
   let mean: number | null | undefined;
   if (use5) mean = ys.reduce((a, b) => a + b, 0) / ys.length;

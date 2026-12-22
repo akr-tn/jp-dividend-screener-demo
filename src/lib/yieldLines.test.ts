@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Point } from "../types";
-import { avg5y, quantile, sigmaInfo, spanYears, yieldGuideLines } from "./yieldLines";
+import { avg5y, pointsPerYear, quantile, sigmaInfo, spanYears, yieldGuideLines } from "./yieldLines";
 
 const pts = (vs: number[]): Point[] => vs.map((v, i) => [`2020-${String((i % 12) + 1).padStart(2, "0")}-28`, v]);
 
@@ -107,5 +107,29 @@ describe("5年平均・線の選択", () => {
   });
   it("目安ラインがない(履歴が短いなど)ときは、5年でも、平均だけ", () => {
     expect(yieldGuideLines(monthly(ys), 3, null, 5).map((l) => l.label)).toEqual(["5年平均"]);
+  });
+});
+
+describe("週ごとの推移(米国ETF・米国株)", () => {
+  // 2016-01-01 から、7日ごと(約10年=521点)。前半5年は2%、後半5年は4%
+  const weekly = (n: number, f: (i: number) => number): Point[] =>
+    Array.from({ length: n }, (_, i) => [new Date(Date.UTC(2016, 0, 1) + i * 7 * 86400000).toISOString().slice(0, 10), f(i)] as Point);
+  const pts521 = weekly(521, (i) => (i < 261 ? 2 : 4));
+  it("pointsPerYear: 点の間隔の中央値で、週ごと(52)と月ごと(12)を見分ける", () => {
+    expect(pointsPerYear(pts521)).toBe(52);
+    expect(pointsPerYear(pts([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]))).toBe(12);
+    expect(pointsPerYear([])).toBe(12);
+  });
+  it("avg5y: 直近5年(260点)の平均。履歴が5年以内なら null", () => {
+    expect(avg5y(pts521)).toBe(4);
+    expect(avg5y(weekly(260, () => 3))).toBeNull();
+  });
+  it("sigmaInfo: 2年(104点)に満たなければ出さない(月ごとの24点と同じ長さ)", () => {
+    expect(sigmaInfo(weekly(103, (i) => 3 + (i % 3)))).toBeNull();
+    expect(sigmaInfo(weekly(104, (i) => 3 + (i % 3)))).not.toBeNull();
+  });
+  it("yieldGuideLines: 5年を選ぶと、直近260点から、平均と目安ラインを出す", () => {
+    const lines = yieldGuideLines(pts521, 3, 3.9, 5);
+    expect(lines[0]).toEqual({ value: 4, label: "5年平均" });
   });
 });

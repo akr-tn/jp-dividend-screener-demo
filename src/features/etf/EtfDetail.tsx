@@ -46,6 +46,9 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
   const m = e.metrics;
   const money = makeMoney(data, ccy);
   const yen = money.ccy === "jpy" && e.jpy ? e.jpy : null;       // 円建ての実績(取れていなければ、ドル建てのまま)
+  // 利回りの推移・平均・偏差値・目安は、円のときは、円建ての履歴から出したもの(為替の動きで、ドル建てとは違う)。古いデータにはないので、そのときは、ドル建てのまま
+  const yy = yen && (yen.yield_history?.length ?? 0) > 0 ? yen : null;
+  const yShow = yy ?? { ...m, yield_history: e.yield_history };
   const techFile = useTech("etf", e.symbol);                     // テクニカルは、別のファイル(一覧に入れない)。表示の通貨に合わせる(円建ては、円に換算した日足から)
   const tech = (yen ? techFile?.jpy : techFile?.base) ?? null;
   const ret = (k: "ret_1y" | "ret_3y" | "ret_5y") => (yen ? yen[k] : m[k]);
@@ -65,9 +68,9 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
           {e.category && <span className="tag" title="Yahoo Financeの分類(英語)">{e.category}</span>}
           {e.family && <span className="tag" title="運用会社">{e.family}</span>}
           {noDividends(e) && <span className="tag" title="金の現物など、分配金(配当・利息)を出さないETFです。利回り・目安・分配の成長は出せません">分配金なし</span>}
-          {etfBuy(e) === "buy" && <span className="q-badge" title="利回りが、過去10年の月末利回りの上位20%ライン(目安)以上で、直近の通年の分配も減っていません。利回りの位置だけの簡易判定で、割安を保証しません">買い時</span>}
+          {etfBuy(e) === "buy" && <span className="q-badge" title="利回りが、過去10年の週ごとの利回りの上位20%ライン(目安)以上で、直近の通年の分配も減っていません。利回りの位置だけの簡易判定で、割安を保証しません">買い時</span>}
           {etfBuy(e) === "check" && <span className="c-badge c-check" title="利回りは目安以上ですが、直近の通年の分配が減っています。利回りが、株価の下落や、分配の不安定さで高く出ている可能性があります">要確認</span>}
-          {etfInZone(e) && <span className="c-badge c-increase" title="現在の利回りが、過去10年の月末利回りの上位20%ライン(目安)以上です。割安とは限りません">利回り 目安以上</span>}
+          {etfInZone(e) && <span className="c-badge c-increase" title="現在の利回りが、過去10年の週ごとの利回りの上位20%ライン(目安)以上です。割安とは限りません">利回り 目安以上</span>}
         </div>
       </div>
       {e.name_en && <p className="sub" lang="en">{e.name_en}</p>}
@@ -80,13 +83,13 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
               </button>
             ))}
           </span>
-          {money.ccy === "jpy" && <> {data.fx.date}時点の1ドル={data.fx.rate.toFixed(2)}円。株価の推移・分配金・リターンは、その日の為替で換算した円建ての実績(為替差損益を含む)です。利回り(%)は、ドルでも円でも同じ値です。</>}
+          {money.ccy === "jpy" && <> {data.fx.date}時点の1ドル={data.fx.rate.toFixed(2)}円。株価の推移・分配金・リターンは、その日の為替で換算した円建ての実績(為替差損益を含む)です。利回り(%)は、円のときは、円建て(分配金は受け取った日の為替、株価は月末の為替で換算)で、利回りの推移・平均・目安も、円建てで出し直しています。為替の動きの分だけ、ドル建てと違います。</>}
         </p>
       )}
 
       {/* 3つのグラフは、詳細の先頭に(広い画面では、横に3つ。スマホでは、縦に並ぶ) */}
       <div className="two charts">
-        <Card title={`利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}><YieldChart points={e.yield_history} avg={m.yield_avg} buyYield={m.buy_yield} /></Card>
+        <Card title={`利回りの推移(過去${yShow.yield_years ?? "-"}年・週ごと・${yy ? "円建て" : yen ? "ドル建て(円建ては、次の更新から)" : "ドル建て"})`}><YieldChart points={yShow.yield_history ?? []} avg={yShow.yield_avg} buyYield={yShow.buy_yield} /></Card>
         <Card title={`年間の分配金(暦年・${unit})`}><BarChart rows={yen ? yen.annual_dividends : e.annual_dividends} digits={yen ? 0 : 2} /></Card>
         <Card title={`株価推移(${unit})`}><PriceChart points={yen ? yen.price_history : e.price_history} ma={tech?.ma} unit={unit} /></Card>
       </div>
@@ -95,11 +98,11 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
         <Kpi label={`株価(${md(m.price_date)}時点)`}>{money.price(m.price)}</Kpi>
         <Kpi label={`利回り(直近12か月${yen ? "・円建て" : ""})`}>{fmt(etfYield(e, money.ccy, money.rate), 2, "%")}{yen && <span className="v-sub">(ドル建て {fmt(m.yield, 2, "%")})</span>}</Kpi>
         <Kpi label="年間の分配金(直近12か月)">{yen ? (yen.ttm_dividend == null ? "-" : money.price(yen.ttm_dividend / money.rate)) : money.price(m.ttm_dividend)}</Kpi>
-        <Kpi label="目安利回り">{fmt(m.buy_yield, 2, "%")}</Kpi>
-        <Kpi label="目安株価">{money.price(m.buy_price)}</Kpi>
-        <Kpi label="目安まで">{m.to_buy_pct == null ? "-" : m.to_buy_pct <= 0 ? "目安以上" : `あと▲${m.to_buy_pct.toFixed(1)}%`}</Kpi>
-        <Kpi label="利回り偏差値">{m.yield_dev == null ? "-" : <>{fmt(m.yield_dev, 0)}<span className="v-sub">(50=過去平均)</span></>}</Kpi>
-        <Kpi label={`平均利回り(${m.yield_years ?? "-"}年)`}>{fmt(m.yield_avg, 2, "%")}</Kpi>
+        <Kpi label="目安利回り">{fmt(yShow.buy_yield, 2, "%")}</Kpi>
+        <Kpi label="目安株価">{yy ? (yy.buy_price == null ? "-" : money.price(yy.buy_price / money.rate)) : money.price(m.buy_price)}</Kpi>
+        <Kpi label="目安まで">{yShow.to_buy_pct == null ? "-" : yShow.to_buy_pct <= 0 ? "目安以上" : `あと▲${yShow.to_buy_pct.toFixed(1)}%`}</Kpi>
+        <Kpi label="利回り偏差値">{yShow.yield_dev == null ? "-" : <>{fmt(yShow.yield_dev, 0)}<span className="v-sub">(50=過去平均)</span></>}</Kpi>
+        <Kpi label={`平均利回り(${yShow.yield_years ?? "-"}年)`}>{fmt(yShow.yield_avg, 2, "%")}</Kpi>
         <Kpi label="Yahooの利回り(参考)">{fmt(m.yield_yahoo, 2, "%")}</Kpi>
         <Kpi label="分配の成長(年率・5年)">{signed(m.div_cagr_5y)}</Kpi>
         <Kpi label="分配の成長(年率・3年)">{signed(m.div_cagr_3y)}</Kpi>

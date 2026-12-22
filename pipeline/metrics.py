@@ -107,9 +107,10 @@ def best_streaks(divs, today):
     return inc, nocut
 
 
-def ttm_at(divs, at):
+def ttm_at(divs, at, rate=None):
+    """直近12か月(at の365日前の翌日〜at)の配当の合計。rate(日付→円/ドル)を渡すと、受け取った日(権利落ち日)の為替で、円に換算して足す"""
     lo = at - timedelta(days=365)
-    return sum(a for ds, a in divs if lo < _d(ds) <= at)
+    return sum(a * (rate(ds) if rate else 1) for ds, a in divs if lo < _d(ds) <= at)
 
 
 def div_cal(divs, at):
@@ -169,21 +170,36 @@ YIELD_YEARS = 10   # 利回り推移・平均・買い時ライン・過去比�
 PRICE_CHART_YEARS = 6   # 画面の株価推移グラフに載せる期間(JSONの大きさを抑える)
 
 
-def yield_history(prices, divs, years=YIELD_YEARS):
-    """月末ごとの(日付, 配当利回り%)。"""
+def yield_history(prices, divs, years=YIELD_YEARS, rate=None, weekly=False):
+    """月末ごとの(日付, 配当利回り%)。weekly=True なら、週ごと(その週の最後の営業日)。
+    rate(日付→円/ドル)を渡すと、円建て: 直近12か月の配当は、受け取った日の為替で円に換算し、
+    株価は、その日の為替で円に換算する(ドル建ての利回りと、為替の動きの分だけ違う)。日付は、ドル建てと同じ。"""
     if not prices:
         return []
     dates = [p[0] for p in prices]
     last = _d(dates[-1])
     out = []
+    if weekly:
+        start = date(last.year - years, last.month, 1)
+        last_of_week = {}
+        for i, ds in enumerate(dates):
+            d = _d(ds)
+            if d >= start:
+                last_of_week[d.isocalendar()[:2]] = i          # 同じ週は、あとの日付で上書き(週の最後の営業日が残る)
+        for i in last_of_week.values():
+            px = prices[i][1] * (rate(dates[i]) if rate else 1)
+            t = ttm_at(divs, _d(dates[i]), rate)
+            if px > 0 and t > 0:
+                out.append((dates[i], round(t / px * 100, 3)))
+        return out
     y, m = last.year - years, last.month
     while (y, m) <= (last.year, last.month):
         ny, nm = (y + (m == 12), m % 12 + 1)
         end = min(date(ny, nm, 1) - timedelta(days=1), last)
         i = bisect_right(dates, end.isoformat()) - 1
         if i >= 0:
-            px = prices[i][1]
-            t = ttm_at(divs, end)
+            px = prices[i][1] * (rate(dates[i]) if rate else 1)
+            t = ttm_at(divs, end, rate)
             if px > 0 and t > 0:
                 out.append((end.isoformat(), round(t / px * 100, 3)))
         y, m = ny, nm
@@ -347,7 +363,7 @@ def quantile(values, q):
     return v[lo] + (v[hi] - v[lo]) * (pos - lo)
 
 
-def buy_line(yield_values, ttm_dividend, price):
+def buy_line(yield_values, ttm_dividend, price, min_points=None):
     """買い時の目安: (買い時利回り%, 買い時株価, 買い時まで下がる必要のある率%)。
 
     買い時利回り = その銘柄の過去10年(履歴が短ければ取得できた期間)の月末利回りの上位20%ライン(80パーセンタイル)。
@@ -355,7 +371,7 @@ def buy_line(yield_values, ttm_dividend, price):
     買い時まで   = (現在株価 ÷ 買い時株価 − 1)を「下がる必要がある率」にしたもの。0以下なら既に買い時圏。
     履歴が短い(24ヶ月未満)場合や配当がない場合は (None, None, None)。
     """
-    if len(yield_values) < MIN_BUY_LINE_POINTS or not ttm_dividend or not price:
+    if len(yield_values) < (min_points or MIN_BUY_LINE_POINTS) or not ttm_dividend or not price:
         return None, None, None
     y = quantile(yield_values, BUY_LINE_QUANTILE)
     if not y or y <= 0:
