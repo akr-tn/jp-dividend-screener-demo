@@ -21,6 +21,7 @@ from .disclosure import API, LIMIT, UA, code4
 LOOKBACK_DAYS = 7        # 毎回、さかのぼって見る日数(土日・取りこぼしを拾う)
 BACKFILL_DAYS = 45       # ファイルがないとき(初回)に、さかのぼる日数。TDnet のファイルは約40日で消える
 KEEP_SEEN_DAYS = 90      # 読み終えた開示の id を覚えておく日数(同じものを、二度読まないため)
+BUDGET = 600           # 1回の更新で、取り込みに使う時間の上限(秒)。初回の45日分は、これで区切り、残りは、次の更新で続ける
 PAUSE = 0.3              # zip を1件取るごとの休み(秒)。TDnet に負荷をかけない
 
 _CTX = re.compile(r"^(Current|Next|Prior)YearDuration_(.+?)Member(?:_NonConsolidatedMember)?_(Result|Forecast|Lower|Upper)Member$")
@@ -139,9 +140,9 @@ def fetch_list(day: date, timeout: int = 40, tries: int = 3):
 def load_raw(path) -> dict:
     try:
         d = json.loads(path.read_text())
-        return {"items": d.get("items") or {}, "seen": d.get("seen") or {}}
+        return {"items": d.get("items") or {}, "seen": d.get("seen") or {}, "backfill_done": d.get("backfill_done", True)}
     except (OSError, ValueError):
-        return {"items": {}, "seen": {}}
+        return {"items": {}, "seen": {}, "backfill_done": True}
 
 
 def load(path) -> dict:
@@ -149,18 +150,24 @@ def load(path) -> dict:
     return load_raw(path)["items"]
 
 
-def update(path, codes: set[str], today: date, get_list=None, get_zip=None, pause: float = PAUSE) -> dict:
-    """dividend_forecast.json を更新して書く。戻り値は、ログ用の集計"""
+def update(path, codes: set[str], today: date, get_list=None, get_zip=None, pause: float = PAUSE, budget: float = BUDGET) -> dict:
+    """dividend_forecast.json を更新して書く。戻り値は、ログ用の集計。
+    新しい日から順に読み、budget 秒を超えたら、そこで止めて書く。初回(45日分)が、budget で終わらなければ、
+    ファイルに backfill_done=false と書き、次の更新が、読み残しの日の続きから取る(読み終えた開示は seen にあるので、二度読まない)"""
     existed = path.exists()
     cur = load_raw(path)
     items, seen = cur["items"], cur["seen"]
     get_list, get_zip = get_list or fetch_list, get_zip or _get
-    days = BACKFILL_DAYS if not existed else LOOKBACK_DAYS
+    days = BACKFILL_DAYS if (not existed or not cur["backfill_done"]) else LOOKBACK_DAYS
+    t0, stopped = time.monotonic(), False
     ok = ng = read = nodata = fail = 0
     for k in range(days):
         day = today - timedelta(days=k)
         if day.weekday() >= 5:
             continue
+        if time.monotonic() - t0 > budget:
+            stopped = True
+            break
         got = get_list(day)
         if got is None:
             ng += 1
@@ -170,6 +177,9 @@ def update(path, codes: set[str], today: date, get_list=None, get_zip=None, paus
             code, doc_id = code4(d.get("company_code", "")), str(d.get("id"))
             if code not in codes or doc_id in seen:
                 continue
+            if time.monotonic() - t0 > budget:
+                stopped = True
+                break
             blob = get_zip(d["url_xbrl"])
             time.sleep(pause)
             if blob is None:
@@ -193,7 +203,8 @@ def update(path, codes: set[str], today: date, get_list=None, get_zip=None, paus
             del items[code]
     cut = (today - timedelta(days=KEEP_SEEN_DAYS)).isoformat()
     seen = {i: t for i, t in seen.items() if t >= cut}
-    path.write_text(json.dumps({"fetched_at": datetime.now().strftime("%Y-%m-%dT%H:%M"), "items": items, "seen": seen},
+    path.write_text(json.dumps({"fetched_at": datetime.now().strftime("%Y-%m-%dT%H:%M"), "items": items, "seen": seen,
+                                "backfill_done": not stopped},
                                ensure_ascii=False, separators=(",", ":"), sort_keys=True))
     return {"ok": ok, "failed_days": ng, "read": read, "no_dividend_data": nodata, "download_failed": fail,
-            "codes": len(items), "written": True}
+            "codes": len(items), "written": True, "stopped_by_budget": stopped}
