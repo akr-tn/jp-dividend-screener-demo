@@ -40,22 +40,29 @@ def fix_split_day(divs, splits):
     Yahooの配当は、分割より前の日付のものを、分割後の額に直してくれる(例: 3分割なら÷3)。ところが、分割と同じ日(権利落ち日が同じ)の配当は、
     直してくれず、分割前の額のまま入ることがある(例: 宝&CO 2026-11-27 は、会社の中間配当90円(分割前の額)が、そのまま90円。ほかの履歴は、分割後の額で20円など)。
     これを、そのまま使うと、直近12か月の配当・利回りが、2〜5倍に出てしまう。
-    直し方: 直前の配当(Yahooが分割後の額に直してある)に近いほうを選ぶ。Yahooの値 a と、a÷比率 のうち、直前の額との比(対数)が小さいほう。
-    直前の配当がなければ(比べられない)、直さない。Yahooが、あとで直したときは、a が直前の額に近いので、そのまま残る(二重に割らない)。
+    直し方: Yahooの値 a と、a÷比率 b のうち、**前後の配当(分割後の額)に近いほう**を選ぶ。近さは、前後の配当との比(対数)の絶対値の合計。
+    b のほうが、はっきり近いとき(合計が a の0.8倍未満)だけ直す。同じくらいのとき(分割の前後で、配当が実際に大きく変わった可能性)は、直さない。
+    前後の配当がなければ(比べられない)、直さない。Yahooが、あとで直したときは、a が前後に近いので、そのまま残る(二重に割らない)。
     splits は、[(日付, 比率)]。3分割は 3.0、株式併合(10株を1株)は 0.1。"""
     splits = {d: r for d, r in (splits or []) if r and r > 0 and abs(r - 1) > 1e-9}
+    ds = sorted(divs)
     if not splits:
-        return list(divs), []
+        return list(ds), []
     out, fixes, prev = [], [], None
-    for d, a in sorted(divs):
+    for i, (d, a) in enumerate(ds):
         r = splits.get(d[:10])
-        if r and prev and a > 0 and prev > 0:
-            b = a / r
-            if abs(math.log(b / prev)) < abs(math.log(a / prev)):
-                fixes.append([d[:10], round(a, 4), round(b, 4), r])
-                a = round(b, 4)
+        if r and a > 0:
+            nxt = next((x for _, x in ds[i + 1:] if x > 0), None)
+            nb = [n for n in (prev, nxt) if n]
+            if nb:
+                b = a / r
+                cost = lambda x: sum(abs(math.log(x / n)) for n in nb)   # noqa: E731
+                if cost(b) < 0.8 * cost(a):
+                    fixes.append([d[:10], round(a, 4), round(b, 4), r])
+                    a = round(b, 4)
         out.append((d, a))
-        prev = a if a > 0 else prev
+        if a > 0:
+            prev = a
     return out, fixes
 
 
