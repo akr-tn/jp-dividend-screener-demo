@@ -170,27 +170,52 @@ YIELD_YEARS = 10   # 利回り推移・平均・買い時ライン・過去比�
 PRICE_CHART_YEARS = 6   # 画面の株価推移グラフに載せる期間(JSONの大きさを抑える)
 
 
-def yield_history(prices, divs, years=YIELD_YEARS, rate=None, weekly=False):
-    """月末ごとの(日付, 配当利回り%)。weekly=True なら、週ごと(その週の最後の営業日)。
+def yield_history(prices, divs, years=YIELD_YEARS, rate=None, freq="month", skip_warmup=False):
+    """(日付, 配当利回り%)の推移。freq: "month"=月末ごと / "week"=週ごと(その週の最後の営業日) / "day"=営業日ごと。
     rate(日付→円/ドル)を渡すと、円建て: 直近12か月の配当は、受け取った日の為替で円に換算し、
-    株価は、その日の為替で円に換算する(ドル建ての利回りと、為替の動きの分だけ違う)。日付は、ドル建てと同じ。"""
+    株価は、その日の為替で円に換算する(ドル建ての利回りと、為替の動きの分だけ違う)。日付は、ドル建てと同じ。
+    skip_warmup=True: 最初の配当から12か月たつまでの点は、出さない。上場して1年たたないうちは、直近12か月の窓に、配当が
+    1回分しか入っていない(0.5%→5%と、階段状に立ち上がる)ので、利回りが実際より低く出るため。"""
     if not prices:
         return []
     dates = [p[0] for p in prices]
     last = _d(dates[-1])
+    # 直近12か月(lo < 配当の日 <= 計算の日)の配当は、日付の累積和の差で出す(日ごとに、全配当を足し直さない)
+    sd = sorted((ds, a * (rate(ds) if rate else 1)) for ds, a in divs)
+    ddates = [ds for ds, _ in sd]
+    cum = [0.0]
+    for _, a in sd:
+        cum.append(cum[-1] + a)
+
+    def ttm(end: date) -> float:
+        return cum[bisect_right(ddates, end.isoformat())] - cum[bisect_right(ddates, (end - timedelta(days=365)).isoformat())]
+
+    # 最初の配当の日から、12か月と1週間(1年後の次の配当が、休日や閏年で数日ずれても、窓に入ったあとから出す)
+    warm = _d(ddates[0]) + timedelta(days=372) if (skip_warmup and ddates) else None
+
+    def point(i, end):
+        if warm and end < warm:
+            return None
+        px = prices[i][1] * (rate(dates[i]) if rate else 1)
+        t = ttm(end)
+        return (end.isoformat() if freq == "month" else dates[i], round(t / px * 100, 3)) if px > 0 and t > 1e-9 else None
+
     out = []
-    if weekly:
+    if freq in ("week", "day"):
         start = date(last.year - years, last.month, 1)
-        last_of_week = {}
-        for i, ds in enumerate(dates):
-            d = _d(ds)
-            if d >= start:
-                last_of_week[d.isocalendar()[:2]] = i          # 同じ週は、あとの日付で上書き(週の最後の営業日が残る)
-        for i in last_of_week.values():
-            px = prices[i][1] * (rate(dates[i]) if rate else 1)
-            t = ttm_at(divs, _d(dates[i]), rate)
-            if px > 0 and t > 0:
-                out.append((dates[i], round(t / px * 100, 3)))
+        if freq == "day":
+            picks = [i for i, ds in enumerate(dates) if _d(ds) >= start]
+        else:
+            last_of_week = {}
+            for i, ds in enumerate(dates):
+                d = _d(ds)
+                if d >= start:
+                    last_of_week[d.isocalendar()[:2]] = i          # 同じ週は、あとの日付で上書き(週の最後の営業日が残る)
+            picks = list(last_of_week.values())
+        for i in picks:
+            p = point(i, _d(dates[i]))
+            if p:
+                out.append(p)
         return out
     y, m = last.year - years, last.month
     while (y, m) <= (last.year, last.month):
@@ -198,10 +223,9 @@ def yield_history(prices, divs, years=YIELD_YEARS, rate=None, weekly=False):
         end = min(date(ny, nm, 1) - timedelta(days=1), last)
         i = bisect_right(dates, end.isoformat()) - 1
         if i >= 0:
-            px = prices[i][1] * (rate(dates[i]) if rate else 1)
-            t = ttm_at(divs, end, rate)
-            if px > 0 and t > 0:
-                out.append((end.isoformat(), round(t / px * 100, 3)))
+            p = point(i, end)
+            if p:
+                out.append(p)
         y, m = ny, nm
     return out
 

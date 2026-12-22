@@ -552,11 +552,30 @@ def test_yield_history_weekly_takes_the_last_trading_day_of_each_week_over_the_s
     d0 = date(2024, 1, 1)                                                   # 月曜
     prices = [((d0 + timedelta(days=i)).isoformat(), 100.0) for i in range(0, 731) if (d0 + timedelta(days=i)).weekday() < 5]
     dv = [("2024-03-15", 2.0), ("2024-09-15", 2.0), ("2025-03-15", 2.0), ("2025-09-15", 2.0)]
-    wk = yield_history(prices, dv, years=3, weekly=True)
+    wk = yield_history(prices, dv, years=3, freq="week")
     assert all(date.fromisoformat(d).weekday() == 4 for d, _ in wk[:-1])    # 週の最後の営業日(金曜)。最後の1点だけは、最新の日
     assert wk[-1][0] == prices[-1][0]
     assert len({d for d, _ in wk}) == len(wk) and [d for d, _ in wk] == sorted(d for d, _ in wk)
     assert 90 <= len(wk) <= 100                                             # 最初の配当の日(2024-03-15)から約1年10か月ぶんの週(月末ごとなら、約22点)
-    assert yield_history(prices, dv, years=3, weekly=True)[-1][1] == pytest.approx(4.0)     # 直近12か月に払った4円 ÷ 株価100円
+    assert yield_history(prices, dv, years=3, freq="week")[-1][1] == pytest.approx(4.0)     # 直近12か月に払った4円 ÷ 株価100円
     assert dict(wk)["2024-03-22"] == pytest.approx(2.0)                      # 3月15日に払った2円が、窓に入った週から
     assert dict(wk)["2025-03-14"] == pytest.approx(4.0) and dict(wk)["2025-03-21"] == pytest.approx(4.0 - 2.0 + 2.0)
+
+
+def test_yield_history_day_and_skip_warmup():
+    from datetime import date, timedelta
+    d0 = date(2024, 1, 1)
+    prices = [((d0 + timedelta(days=i)).isoformat(), 100.0) for i in range(0, 731) if (d0 + timedelta(days=i)).weekday() < 5]
+    dv = [("2024-03-15", 2.0), ("2024-09-15", 2.0), ("2025-03-15", 2.0), ("2025-09-15", 2.0)]
+    day = yield_history(prices, dv, years=3, freq="day")
+    assert [d for d, _ in day] == [p[0] for p in prices if p[0] >= "2024-03-15"]       # 営業日ごと(最初の配当の日から)
+    assert dict(day)["2024-03-15"] == pytest.approx(2.0) and day[-1][1] == pytest.approx(4.0)
+    # 最初の配当から12か月たつまでは、窓に配当が1回分しか入っていない(階段状の立ち上がり)ので、出さない
+    sk = yield_history(prices, dv, years=3, freq="day", skip_warmup=True)
+    assert sk[0][0] >= "2025-03-22" and all(d >= "2025-03-22" for d, _ in sk)       # 最初の配当(2024-03-15)から、12か月と1週間
+    assert dict(sk)["2025-03-24"] == pytest.approx(4.0)
+    # 月末ごとでも、同じ(skip_warmup)
+    assert all(d >= "2025-03-22" for d, _ in yield_history(prices, dv, years=3, skip_warmup=True))
+    # 日ごとの累積和は、週ごと・月末ごとと同じ値になる(同じ日の点で比べる)
+    wk = dict(yield_history(prices, dv, years=3, freq="week"))
+    assert all(dict(day)[d] == pytest.approx(v) for d, v in wk.items())
