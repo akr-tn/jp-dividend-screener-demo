@@ -194,3 +194,22 @@ def test_fiscal_view_uses_company_forecast_when_available_and_floors_at_confirme
     est = _fiscal_view(m, annual, {"skipped": []}, divs, date(2026, 12, 22), 3, 1000.0, {"2026": {"annual": 999.0, "t": "2026-05-01", "id": "3"}})
     assert est["source"] == "estimate" and est["est"] == 60.0 and m["est_src"] == "estimate"
     assert _fiscal_view({}, annual, {"skipped": []}, divs, date(2026, 12, 22), 3, 1000.0, None)["source"] == "estimate"
+
+
+def test_fiscal_view_rejects_a_forecast_far_above_past_dividends_as_a_split_mismatch():
+    from datetime import date
+    from pipeline.metrics import _fiscal_view
+    divs = [("2025-03-28", 30.0), ("2025-09-29", 20.0), ("2026-03-30", 35.0), ("2026-09-29", 25.0)]
+    annual = {2025: 50.0, 2026: 60.0}
+    # 前期60円・直近12か月60円の、2.5倍(150円)以上は、分割などによる基準のずれとして、使わない
+    m = {"ttm_dividend": 60.0}
+    est = _fiscal_view(m, annual, {"skipped": []}, divs, date(2026, 12, 22), 3, 1000.0, {"2027": {"annual": 150.0, "t": "2026-11-13", "id": "1"}})
+    assert est["source"] == "estimate" and est["est"] == 60.0 and est["forecast_rejected"] == {"annual": 150.0, "t": "2026-11-13"}
+    assert m["est_src"] == "estimate" and m["est_dividend"] == 60.0
+    # 2.5倍に届かない増配は、会社予想として使う
+    m = {"ttm_dividend": 60.0}
+    est = _fiscal_view(m, annual, {"skipped": []}, divs, date(2026, 12, 22), 3, 1000.0, {"2027": {"annual": 149.0, "t": "2026-11-13", "id": "1"}})
+    assert est["source"] == "company" and est["est"] == 149.0 and "forecast_rejected" not in est
+    # 減配の予想は、使う(分割ではなく、実際の減配の可能性)
+    m = {"ttm_dividend": 60.0}
+    assert _fiscal_view(m, annual, {"skipped": []}, divs, date(2026, 12, 22), 3, 1000.0, {"2027": {"annual": 20.0, "t": "2026-11-13", "id": "1"}})["est"] == 25.0   # 確定した分(25円)が、下限

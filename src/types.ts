@@ -210,6 +210,8 @@ export interface DividendEst {
   source?: "company" | "estimate";
   /** 会社予想の内訳(決算短信)。年間・中間・期末の1株配当、発表日、件名 */
   forecast?: { annual: number | null; interim: number | null; year_end: number | null; t: string; doc: string };
+  /** 決算短信の予想が、前期・直近12か月の2.5倍以上で、株式分割などで基準がずれている疑いがあるため、使わなかったとき */
+  forecast_rejected?: { annual: number; t: string | null };
   /** 前の期が、特別配当・回数の増加と見られる期。見込みが多めに出ている可能性がある */
   prior_irregular: boolean;
 }

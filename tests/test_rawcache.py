@@ -483,13 +483,16 @@ def test_company_forecast_file_feeds_this_years_dividend_estimate(env, monkeypat
     base = {s["code"]: s for s in read(env)["stocks"]}
     label = str(date.fromisoformat(read(env)["generated"]).year + (1 if date.fromisoformat(read(env)["generated"]).month > base["8058"]["metrics"]["fy_month"] else 0))
     assert base["8058"]["metrics"]["est_src"] == "estimate"
-    fetch.FORECAST_PATH.write_text(json.dumps({"items": {"8058": {label: {"annual": 9999.0, "interim": 10.0, "year_end": 9989.0, "t": "2026-11-13", "id": "1", "doc": "決算短信"}}}, "seen": {}}))
+    m0 = base["8058"]["metrics"]
+    annual = round(max(m0["fy_dividend"] or 0, m0["ttm_dividend"] or 0) * 1.3, 1)      # 前期・直近12か月の1.3倍(2.5倍未満なので、会社予想として使われる)
+    assert annual > 0
+    fetch.FORECAST_PATH.write_text(json.dumps({"items": {"8058": {label: {"annual": annual, "interim": 10.0, "year_end": annual - 10.0, "t": "2026-11-13", "id": "1", "doc": "決算短信"}}}, "seen": {}}))
     fetch.main()
     got = {s["code"]: s for s in read(env)["stocks"]}
-    assert got["8058"]["metrics"]["est_src"] == "company" and got["8058"]["metrics"]["est_dividend"] == 9999.0
+    assert got["8058"]["metrics"]["est_src"] == "company" and got["8058"]["metrics"]["est_dividend"] == annual
     assert got["9433"]["metrics"]["est_src"] == "estimate"
     d = json.loads((env / "stock" / "8058.json").read_text())
-    assert d["dividend_est"]["source"] == "company" and d["dividend_est"]["forecast"]["annual"] == 9999.0
+    assert d["dividend_est"]["source"] == "company" and d["dividend_est"]["forecast"]["annual"] == annual
 
 
 def test_forecast_is_fetched_by_update_and_refresh_but_not_by_reuse(seeded, monkeypatch):
