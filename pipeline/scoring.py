@@ -376,6 +376,26 @@ GROUPS = [
 ]
 GROUP_NOMINAL = {"value": 40, "stability": 30, "growth": 30}   # 各点数の満点(WEIGHTS の合計)
 
+# 成長性(30点)の内訳。「増配されるか」に直接効く4つ(配当の成長・連続増配・利益成長・EPS成長。計17点)と、事業の質の3つ(ROE・営業利益率・売上成長。計13点)に分けて見せる。
+# 見せるだけで、点・判定は、動かさない。「増配の見込み」の点の帯ごとに、その後の増配の割合を、毎日の記録(ライブ検証)で測る(livecheck)。
+GROWTH_PARTS = (
+    ("outlook", "増配の見込み", ("_dividend_cagr", "_increase", "_earnings_growth", "_eps_cagr")),
+    ("quality", "事業の質", ("_roe", "_op_margin", "_revenue_growth")),
+)
+OUTLOOK_RULES = GROWTH_PARTS[0][2]
+OUTLOOK_MIN_AVAILABLE = 0.5      # 使えた配点が、これ(割合)未満なら、見込みの点は出さない(取れない指標で、帯を決めない)
+OUTLOOK_BANDS = (50, 80)         # 見込みの点が、50未満=低、50〜79=中、80以上=高(1022銘柄の分布: 25%が53・中央値76・75%が92)
+
+
+def part_score(pts: dict, names: tuple) -> tuple:
+    """pts は、{ルール名: 点}(取れたルールだけ)。names のルールの点を、使えたルールの満点で割って、0〜100にする。
+    戻り値は (点 または None, 使えた配点の割合)。1つも使えなければ (None, 0.0)。"""
+    avail = sum(WEIGHTS[n] for n in names if n in pts)
+    nominal = sum(WEIGHTS[n] for n in names)
+    if not avail:
+        return None, 0.0
+    return round(sum(pts[n] for n in names if n in pts) / avail * 100), round(avail / nominal, 2)
+
 
 # 各ルールの(観点, 画面に出す指標名)。取得できず採点から外れた指標を、詳細画面で示すために使う
 RULE_INFO = {
@@ -534,6 +554,11 @@ def buy_signal(m: dict, cut_level: Optional[str] = None) -> dict:
     done = {name for name, r in evaluated if r}
     rel = reliability(done, m)
     cut = {"limited": cut_level == "高"}
+    pts_by_name = {name: r.pts for name, r in evaluated if r}
+    parts = []
+    for key, label, names in GROWTH_PARTS:
+        sc, av = part_score(pts_by_name, names)
+        parts.append({"key": key, "label": label, "score": sc, "available": av})
     score = min(raw, WARNING_CAP) if (warnings or not gate["passed"] or size["limited"] or not bal["passed"] or not rel["passed"] or cut["limited"]) else raw
     categories = []
     missing: dict = {}
@@ -552,5 +577,5 @@ def buy_signal(m: dict, cut_level: Optional[str] = None) -> dict:
         "reasons": [{"id": i, "ok": r.ok, "text": r.text, "category": r.category, "pts": round(r.pts, 1), "max": r.max_pts}
                     for i, r in zip(rule_ids, rules)],
         "categories": categories, "groups": groups, "warnings": warnings, "gate": gate, "size_limit": size, "balance_gate": bal,
-        "reliability": rel, "cut_risk_gate": cut,
+        "reliability": rel, "cut_risk_gate": cut, "growth_parts": parts,
     }

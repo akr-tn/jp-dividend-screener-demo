@@ -184,3 +184,46 @@ def test_evaluate_also_groups_by_cut_risk_level_and_counts_real_cuts(tmp_path):
     assert high[1] == 1 and low[1] == 2                                # 件数
     assert high[5] == 100.0 and low[5] == 0.0                          # 減配の割合
     assert high[2] == -10.0 and low[2] == 10.0                         # 株価の変化
+
+
+def _outlook(pts_by_rule, code="1", **kw):
+    """増配の見込みの4つのルールの点を、記録の「ルールごとの点」に入れた銘柄(details の reasons 経由)"""
+    return st(code, **kw), {"reasons": [{"id": n, "ok": True, "pts": p} for n, p in pts_by_rule.items()]}
+
+
+def test_outlook_keys_band_the_four_dividend_growth_rules_from_recorded_points():
+    from pipeline.scoring import OUTLOOK_RULES, WEIGHTS
+    full = {n: WEIGHTS[n] for n in OUTLOOK_RULES}                             # 満点 → 高
+    mid = {n: WEIGHTS[n] * 0.6 for n in OUTLOOK_RULES}                        # 60% → 中
+    low = {n: WEIGHTS[n] * 0.2 for n in OUTLOOK_RULES}                        # 20% → 低
+    part = {OUTLOOK_RULES[0]: WEIGHTS[OUTLOOK_RULES[0]]}                      # 使えた配点が、半分未満(5/17) → 帯に入れない
+    stocks, details = [], {}
+    for code, pts in (("1", full), ("2", mid), ("3", low), ("4", part), ("5", {})):
+        s, d = _outlook(pts, code=code)
+        stocks.append(s)
+        details[code] = d
+    r = rec("2026-12-01", stocks, details)
+    assert livelog.outlook_keys(r) == {"1": "gh", "2": "gm", "3": "gl"}
+    old = {k: v for k, v in r.items() if k != "r"}
+    assert livelog.outlook_keys(old) == {}                                    # ルールの一覧がない古い記録は、空
+
+
+def test_evaluate_groups_by_dividend_growth_outlook_and_counts_real_raises(tmp_path):
+    from pipeline.scoring import OUTLOOK_RULES, WEIGHTS
+    hi = {n: WEIGHTS[n] for n in OUTLOOK_RULES}
+    lo = {n: 0.0 for n in OUTLOOK_RULES}
+    def day(price_hi, ttm_hi, price_lo, ttm_lo):
+        (a, da), (b, db) = _outlook(hi, code="1", price=price_hi, ttm=ttm_hi), _outlook(lo, code="2", price=price_lo, ttm=ttm_lo)
+        return [a, b], {"1": da, "2": db}
+    live = tmp_path / "live"
+    s, d = day(100, 4.0, 100, 4.0)
+    put(live, "2026-01-01", s, d)
+    s, d = day(110, 5.0, 90, 4.0)                  # 見込み高の銘柄だけ、配当が25%増えた
+    put(live, "2026-01-31", s, d)
+    r = livecheck.evaluate(live, "2026-02-01")
+    assert {"gl", "gm", "gh"} <= {g["key"] for g in r["groups"]}
+    cells = r["months"][0]["cells"]
+    high, low = cells["gh"][0], cells["gl"][0]
+    assert high[1] == 1 and low[1] == 1
+    assert high[6] == 100.0 and low[6] == 0.0      # 増配の割合
+    assert high[2] == 10.0 and low[2] == -10.0     # 株価の変化

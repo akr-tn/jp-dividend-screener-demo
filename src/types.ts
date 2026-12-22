@@ -153,6 +153,8 @@ export interface SignalGroup {
   /** この点数に含まれる観点(8つの観点のうち、2〜3つずつ)。古いデータには、ない */
   categories?: CategoryKey[];
 }
+/** 成長性の内訳(表示だけ。点・判定には、影響しない)。増配の見込み(配当の成長・連続増配・利益成長・EPS成長)と、事業の質(ROE・営業利益率・売上成長)。古いデータには、ない */
+export interface GrowthPart { key: "outlook" | "quality"; label: string; score: number | null; available: number }
 /** 安定性・成長性が、「買い時」にするための下限に届いているか(使える指標が少ない項目は、判定しない) */
 export interface BalanceGate { passed: boolean; failed: string[]; need: { stability: number; growth: number } }
 /** データ信頼度: 判定に使える指標が、どれだけ取れているか。重要な指標が足りないと「買い時」にならない */
@@ -180,6 +182,7 @@ export interface Signal {
   categories: CategoryScore[];
   /** 3つの点数。古いデータには、ない */
   groups?: SignalGroup[];
+  growth_parts?: GrowthPart[];
   balance_gate?: BalanceGate;
   /** 危険信号。1つでもあれば「買い時」にならない */
   warnings: string[];

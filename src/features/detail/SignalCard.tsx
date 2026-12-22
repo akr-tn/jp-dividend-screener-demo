@@ -46,6 +46,14 @@ export default function SignalCard({ signal: g, reasons, metrics }: { signal: Si
           ))}
         </div>
       )}
+      {g.growth_parts && g.growth_parts.length > 0 && (
+        <div className="sub growth-parts" title="成長性の内訳。表示だけで、点・判定には影響しません。「増配の見込み」の点の帯ごとに、その後の増配の割合を、毎日の記録(通知タブの「ライブ検証」)で測っています">
+          成長性の内訳:{" "}
+          {g.growth_parts.map((x, i) => (
+            <span key={x.key}>{i > 0 && " / "}{x.label} <b>{x.score ?? "-"}</b>{x.available < 0.5 && x.score != null ? "(参考値)" : ""}</span>
+          ))}
+        </div>
+      )}
       {g.reliability && <ReliabilityBlock r={g.reliability} m={metrics} />}
       {g.balance_gate && !g.balance_gate.passed && (
         <ul className="warnings gate">
