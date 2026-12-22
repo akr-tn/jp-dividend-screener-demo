@@ -54,7 +54,9 @@ export function ConcentrationCard({ positions }: { positions: Position[] }) {
 /** 配当カレンダー: 保有の配当(税引後)を、月ごとに。各銘柄の、直近12か月の配当の月の割合で、いまの基準の年間配当を割り振る */
 export function CalendarCard({ positions }: { positions: Position[] }) {
   const [mode, setMode] = useState<CalMode>("pay");
+  const [sel, setSel] = useState<number>(() => new Date().getMonth() + 1);   // 開いた月を、最初に選んでおく
   const cal = dividendCalendar(positions, mode);
+  const picked = cal.months[sel - 1];
   const max = Math.max(...cal.months.map((c) => c.amount), 1);
   const empty = cal.months.filter((c) => c.amount <= 0).length;
   return (
@@ -70,14 +72,29 @@ export function CalendarCard({ positions }: { positions: Position[] }) {
         <>
           <div className="cal-bars" role="img" aria-label="月ごとの配当(税引後)">
             {cal.months.map((c) => (
-              <div key={c.month} className="cal-col" title={c.items.slice(0, 5).map((i) => `${i.name} ${jpy(i.amount)}`).join("\n") || "配当なし"}>
+              <button type="button" key={c.month} className={`cal-col${c.month === sel ? " sel" : ""}`} aria-pressed={c.month === sel}
+                aria-label={`${c.month}月の銘柄を見る`} onClick={() => setSel(c.month)}>
                 <span className="cal-amt">{c.amount > 0 ? jpy(c.amount).replace("¥", "") : ""}</span>
                 <span className="cal-bar" style={{ height: `${Math.max(c.amount > 0 ? 3 : 0, (c.amount / max) * 100)}%` }} />
                 <span className="cal-m">{c.month}月</span>
-              </div>
+              </button>
             ))}
           </div>
-          <p className="sub">{empty > 0 ? `配当のない月が${empty}か月あります。` : "すべての月に配当があります。"}棒に触れる(長押し)と、その月の主な銘柄が出ます。</p>
+          <div className="cal-month" aria-live="polite">
+            <h4>{sel}月に{mode === "pay" ? "配当が入る(目安)" : "権利落ちする"}銘柄 <span className="sub">{picked.items.length > 0 ? `${picked.items.length}銘柄・${jpy(picked.amount)}` : ""}</span></h4>
+            {picked.items.length === 0 ? <p className="sub">この月に{mode === "pay" ? "配当が入る" : "権利落ちする"}銘柄は、ありません。</p> : (
+              <ul className="cal-list">
+                {picked.items.map((i, k) => (
+                  <li key={`${i.name}-${k}`}>
+                    <span className="cal-nm">{i.name}</span>
+                    <span className="cal-v">{jpy(i.amount)}</span>
+                    <span className="sub cal-when">権利落ち {i.exMonth}月 → 受け取り {i.payMonth}月(目安)</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <p className="sub">{empty > 0 ? `配当のない月が${empty}か月あります。` : "すべての月に配当があります。"}月をタップすると、その月の銘柄が出ます。「権利落ち」の月までに買って持っている必要があります(日本株は、権利落ち日の前営業日が権利付き最終日)。</p>
         </>
       )}
       {cal.unknown.length > 0 && <p className="sub">月の情報がなく、割り振れていない銘柄: {cal.unknown.slice(0, 5).map((p) => p.name).join("・")}{cal.unknown.length > 5 ? ` ほか${cal.unknown.length - 5}銘柄` : ""}(次の更新で、月のデータが入ります)。</p>}
