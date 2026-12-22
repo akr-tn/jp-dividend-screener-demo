@@ -25,6 +25,8 @@ export interface Metrics {
   fy_yield?: number | null;
   est_dividend?: number | null;
   est_yield?: number | null;
+  /** 今期の見込みの出どころ。company = 会社予想(決算短信)、estimate = 推定 */
+  est_src?: "company" | "estimate" | null;
   /** 予想が実績と大きく違う(±30%以上)。分割などで、基準がずれている疑い */
   fwd_warn?: boolean;
   /** 履歴期間(最大10年)の月末利回りの平均(%) */
@@ -204,6 +206,10 @@ export interface AnnualDividend { year: number; dividend: number }
 export interface DividendEst {
   fy: number; fy_end: string; confirmed: number; remaining: number; est: number;
   n_confirmed: number; n_remaining: number;
+  /** 見込みの出どころ。company = 会社予想(決算短信)、estimate = 推定(確定分 + 前年同時期の残り)。古いデータには無い(推定) */
+  source?: "company" | "estimate";
+  /** 会社予想の内訳(決算短信)。年間・中間・期末の1株配当、発表日、件名 */
+  forecast?: { annual: number | null; interim: number | null; year_end: number | null; t: string; doc: string };
   /** 前の期が、特別配当・回数の増加と見られる期。見込みが多めに出ている可能性がある */
   prior_irregular: boolean;
 }
