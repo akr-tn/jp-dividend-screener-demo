@@ -89,3 +89,40 @@ def test_overrides_file_is_valid():
 
 def test_load_overrides_missing_file_is_empty(tmp_path):
     assert dv.load_overrides(tmp_path / "none.json") == {}
+
+
+# ---- 株式分割と同じ日の配当(Yahooが、分割後の額に直さないことがある) ----
+def test_split_day_dividend_is_divided_when_yahoo_left_it_in_pre_split_terms():
+    """宝&CO(7921)の実例: 2026-11-27に3分割。同じ日の中間配当90円(分割前の額)が、そのまま入っている。ほかの履歴は、分割後の額(20円)"""
+    divs = [("2025-11-27", 20.0), ("2026-05-28", 20.0), ("2026-11-27", 90.0)]
+    fixed, fixes = dv.fix_split_day(divs, [("2026-11-27", 3.0)])
+    assert fixed == [("2025-11-27", 20.0), ("2026-05-28", 20.0), ("2026-11-27", 30.0)]
+    assert fixes == [["2026-11-27", 90.0, 30.0, 3.0]]
+    f5, _ = dv.fix_split_day([("2026-03-30", 16.5), ("2026-09-29", 100.0)], [("2026-09-29", 5.0)])     # 阿波銀行: 5分割
+    assert f5[-1] == ("2026-09-29", 20.0)
+
+
+def test_split_day_dividend_is_kept_when_already_on_post_split_terms_or_not_comparable():
+    same, fixes = dv.fix_split_day([("2026-05-28", 20.0), ("2026-11-27", 30.0)], [("2026-11-27", 3.0)])   # Yahooが直したあと: 二重に割らない
+    assert same[-1][1] == 30.0 and fixes == []
+    assert dv.fix_split_day([("2026-11-27", 90.0)], [("2026-11-27", 3.0)])[1] == []                       # 比べる配当がなければ、直さない
+    assert dv.fix_split_day([("2024-12-27", 26.25), ("2025-06-27", 10.0)], [("2025-06-27", 4.0)])[1] == []   # 減配後の額(10円)が近い: 直さない
+    assert dv.fix_split_day([("2026-05-28", 20.0), ("2026-06-01", 90.0)], [("2026-11-27", 3.0)])[1] == []   # 分割と別の日の配当は、触らない
+    assert dv.fix_split_day([("2026-05-28", 20.0), ("2026-11-27", 90.0)], [])[1] == []                    # 分割なし
+
+
+def test_split_day_fix_handles_reverse_split_and_keeps_the_input_intact():
+    divs = [("2026-05-28", 20.0), ("2026-11-27", 3.0)]
+    fixed, fixes = dv.fix_split_day(divs, [("2026-11-27", 0.1)])      # 10株を1株に併合: 分割前の額(3円)は、30円
+    assert fixed[-1] == ("2026-11-27", 30.0) and fixes[0][3] == 0.1
+    assert divs[-1] == ("2026-11-27", 3.0)                           # 入力は変えない
+
+
+def test_split_day_fix_makes_ttm_and_yield_sane():
+    """直したあとの、直近12か月の配当と利回り(株価1418円): 20+30=50円で3.5%。直す前は、110円で7.8%だった"""
+    from pipeline.metrics import ttm_at
+    divs = [("2025-11-27", 20.0), ("2026-05-28", 20.0), ("2026-11-27", 90.0)]
+    today = date(2026, 12, 22)
+    assert round(ttm_at(divs, today) / 1418 * 100, 1) == 7.8
+    fixed, _ = dv.fix_split_day(divs, [("2026-11-27", 3.0)])
+    assert ttm_at(fixed, today) == 50.0 and round(ttm_at(fixed, today) / 1418 * 100, 1) == 3.5

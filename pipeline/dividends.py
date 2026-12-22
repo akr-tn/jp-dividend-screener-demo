@@ -16,6 +16,7 @@ Yahooの配当は、権利落ち日ごとの1株配当(株式分割は調整済�
 """
 import calendar
 import json
+import math
 from datetime import date
 from pathlib import Path
 from statistics import median
@@ -31,6 +32,31 @@ KIND_SPECIAL = "特別配当"   # 回数は同じで、金額だけ大きい(特
 
 def _d(s: str) -> date:
     return date.fromisoformat(s[:10])
+
+
+def fix_split_day(divs, splits):
+    """株式分割と同じ日の配当を、分割後の1株あたりの額に直す。(直した配当, [[日付, Yahooの値, 直した値, 分割の比率], ...])
+
+    Yahooの配当は、分割より前の日付のものを、分割後の額に直してくれる(例: 3分割なら÷3)。ところが、分割と同じ日(権利落ち日が同じ)の配当は、
+    直してくれず、分割前の額のまま入ることがある(例: 宝&CO 2026-11-27 は、会社の中間配当90円(分割前の額)が、そのまま90円。ほかの履歴は、分割後の額で20円など)。
+    これを、そのまま使うと、直近12か月の配当・利回りが、2〜5倍に出てしまう。
+    直し方: 直前の配当(Yahooが分割後の額に直してある)に近いほうを選ぶ。Yahooの値 a と、a÷比率 のうち、直前の額との比(対数)が小さいほう。
+    直前の配当がなければ(比べられない)、直さない。Yahooが、あとで直したときは、a が直前の額に近いので、そのまま残る(二重に割らない)。
+    splits は、[(日付, 比率)]。3分割は 3.0、株式併合(10株を1株)は 0.1。"""
+    splits = {d: r for d, r in (splits or []) if r and r > 0 and abs(r - 1) > 1e-9}
+    if not splits:
+        return list(divs), []
+    out, fixes, prev = [], [], None
+    for d, a in sorted(divs):
+        r = splits.get(d[:10])
+        if r and prev and a > 0 and prev > 0:
+            b = a / r
+            if abs(math.log(b / prev)) < abs(math.log(a / prev)):
+                fixes.append([d[:10], round(a, 4), round(b, 4), r])
+                a = round(b, 4)
+        out.append((d, a))
+        prev = a if a > 0 else prev
+    return out, fixes
 
 
 def load_overrides(path: Path = OVERRIDES_PATH) -> dict:
