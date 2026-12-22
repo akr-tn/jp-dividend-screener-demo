@@ -16,7 +16,7 @@ Yahooの配当は、権利落ち日ごとの1株配当(株式分割は調整済�
 """
 import calendar
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from statistics import median
 from typing import Optional
@@ -121,6 +121,32 @@ def streaks(annual: dict, skip=frozenset()) -> tuple:
             break
         nocut += 1
     return inc, nocut
+
+
+def _years_ago(d: date, n: int = 1) -> date:
+    """n年前の同じ月日(2月29日は、2月28日)"""
+    try:
+        return d.replace(year=d.year - n)
+    except ValueError:
+        return d.replace(year=d.year - n, day=28)
+
+
+def fiscal_estimate(divs, today: date, fy_month: int = 12) -> Optional[dict]:
+    """いまの決算期(まだ終わっていない期)の配当の見込み。{期, 期末, 確定分, 前年同時期の残り, 見込み, 回数...}。配当がなければ None。
+
+    見込み = 今期に、すでに権利落ちした配当(確定分)+ 前の期の、いまから期末までの時期に出た配当(前年同時期の残り)。
+    会社が発表した予想ではなく、去年と同じ時期に、同じ額が出るとした推定(増配や、特別配当の有無は、反映しない)。
+    会社の予想を取れたら、「残り」をその予想に置き換える(別の機能)。"""
+    label, end = _period(today, fy_month, None)
+    start = _years_ago(end) + timedelta(days=1)
+    got = [(ds, a) for ds, a in divs if start <= _d(ds) <= today]
+    lo, hi = _years_ago(today), _years_ago(end)
+    rest = [(ds, a) for ds, a in divs if lo < _d(ds) <= hi]
+    confirmed, remaining = sum(a for _, a in got), sum(a for _, a in rest)
+    if confirmed + remaining <= 0:
+        return None
+    return {"fy": label, "fy_end": end.isoformat(), "confirmed": round(confirmed, 4), "remaining": round(remaining, 4),
+            "est": round(confirmed + remaining, 4), "n_confirmed": len(got), "n_remaining": len(rest)}
 
 
 def analyze(divs, today: date, fy_month: int = 12, truncated: bool = False, override: Optional[dict] = None) -> dict:

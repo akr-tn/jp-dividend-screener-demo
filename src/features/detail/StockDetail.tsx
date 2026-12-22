@@ -19,6 +19,7 @@ import ChecklistCard from "./ChecklistCard";
 import CutRiskCard from "./CutRiskCard";
 import DataQualityCard from "./DataQualityCard";
 import PolicyCard from "./PolicyCard";
+import YieldViewsCard from "./YieldViewsCard";
 import MoreCard from "./MoreCard";
 
 function Kpi({ label, children }: { label: string; children: ReactNode }) {
@@ -151,6 +152,8 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
           「同業比」は、同じ業種の基準に対する倍率です。{m.sector_base_month ? `基準は、東証が公表する、同じ市場・業種の平均(${m.sector_base_month}。上場している全社が対象)です。高配当株は、業種の平均より割安に出やすいので、点数は、0.8倍以下で割安とみなします。` : "基準は、今回取得した、同じ業種の高配当株の中央値です。業種全体の平均ではなく、高配当株どうしの比較なので、基準は、業種全体より低めです。"}1倍未満は、基準より割安という意味です。
         </p>
       )}
+
+      <YieldViewsCard stock={s} est={d?.dividend_est} />
 
       <div className="two">
         <SignalCard signal={g} reasons={d?.reasons} metrics={m} />
