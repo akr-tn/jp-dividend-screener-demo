@@ -107,9 +107,10 @@ def best_streaks(divs, today):
     return inc, nocut
 
 
-def ttm_at(divs, at):
+def ttm_at(divs, at, rate=None):
+    """直近12か月(at の365日前の翌日〜at)の配当の合計。rate(日付→円/ドル)を渡すと、受け取った日(権利落ち日)の為替で、円に換算して足す"""
     lo = at - timedelta(days=365)
-    return sum(a for ds, a in divs if lo < _d(ds) <= at)
+    return sum(a * (rate(ds) if rate else 1) for ds, a in divs if lo < _d(ds) <= at)
 
 
 def div_cal(divs, at):
@@ -169,8 +170,9 @@ YIELD_YEARS = 10   # 利回り推移・平均・買い時ライン・過去比�
 PRICE_CHART_YEARS = 6   # 画面の株価推移グラフに載せる期間(JSONの大きさを抑える)
 
 
-def yield_history(prices, divs, years=YIELD_YEARS):
-    """月末ごとの(日付, 配当利回り%)。"""
+def yield_history(prices, divs, years=YIELD_YEARS, rate=None):
+    """月末ごとの(日付, 配当利回り%)。rate(日付→円/ドル)を渡すと、円建て: 直近12か月の配当は、受け取った日の為替で円に換算し、
+    株価は、月末の為替で円に換算する(ドル建ての利回りと、為替の動きの分だけ違う)。月は、ドル建てと同じ。"""
     if not prices:
         return []
     dates = [p[0] for p in prices]
@@ -182,8 +184,8 @@ def yield_history(prices, divs, years=YIELD_YEARS):
         end = min(date(ny, nm, 1) - timedelta(days=1), last)
         i = bisect_right(dates, end.isoformat()) - 1
         if i >= 0:
-            px = prices[i][1]
-            t = ttm_at(divs, end)
+            px = prices[i][1] * (rate(dates[i]) if rate else 1)
+            t = ttm_at(divs, end, rate)
             if px > 0 and t > 0:
                 out.append((end.isoformat(), round(t / px * 100, 3)))
         y, m = ny, nm

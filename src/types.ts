@@ -513,6 +513,9 @@ export interface UsCompany {
 export interface EtfGroup { name: string; note: string }
 /** 円建ての実績。株価・分配金は、その日(払った日)の円/ドルで換算している */
 export interface EtfJpy {
+  /** 円建ての利回りの推移(月末。ドル建てと同じ期間)と、そこから出した平均・偏差値・目安(買い時)。目安株価は円。古いデータには、ない */
+  yield_history?: Point[]; yield_avg?: number | null; yield_years?: number | null; yield_dev?: number | null;
+  buy_yield?: number | null; buy_price?: number | null; to_buy_pct?: number | null;
   ttm_dividend: number | null;
   price_history: Point[]; annual_dividends: AnnualDividend[];
   ret_1y: number | null; ret_3y: number | null; ret_5y: number | null;

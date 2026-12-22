@@ -1,3 +1,4 @@
+import pytest
 from datetime import date, timedelta
 
 from pipeline.metrics import (annual_dividends, build, change_info, quarter_yoy, deviation_score, drawdown_from_high, pbr_history, per_history, price_on,
@@ -533,3 +534,14 @@ def test_div_cal_groups_the_last_12_months_by_ex_month():
     assert div_cal(divs, date(2026, 12, 21)) == [[3, 45.0], [6, 15.0]]
     assert div_cal(divs, date(2026, 4, 1)) == [[3, 45.0], [9, 40.0]]   # 2025-03-28 は、1年より前
     assert div_cal([], date(2026, 12, 21)) == []
+
+
+def test_yield_history_in_yen_uses_the_rate_of_the_payment_day_and_of_the_month_end():
+    prices = [(f"2026-{m:02d}-28", 100.0) for m in range(1, 7)]
+    divs_ = [("2026-01-20", 4.0)]
+    rate = lambda ds: 100.0 if ds < "2026-03-01" else 200.0       # 3月から、円安(100円 → 200円)
+    ys = dict(yield_history(prices, divs_, years=1, rate=rate))
+    usd = dict(yield_history(prices, divs_, years=1))
+    assert usd["2026-02-28"] == usd["2026-05-31"] == 4.0                       # ドル建ては、為替で動かない
+    assert ys["2026-02-28"] == pytest.approx(4.0)                              # 為替が同じ(100円)なら、ドルと同じ
+    assert ys["2026-04-30"] == pytest.approx(2.0)                              # 分配金は受け取った日の100円(400円)、株価は月末の200円(20,000円)→2%

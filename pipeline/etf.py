@@ -354,7 +354,19 @@ def build(raw, today=None, fx=None):
         by_year = {}
         for ds, v in divs:
             by_year[_d(ds).year] = by_year.get(_d(ds).year, 0) + v * fx.at(ds)
+        # 円建ての利回りの推移(月末。ドル建てと同じ期間・同じ月)。分配金は受け取った日の為替、株価は月末の為替で換算する。
+        # 平均・偏差値・目安(買い時)の利回りも、円建ての履歴から出し直す(ドル建ての値を、そのまま使わない)
+        yh_jpy = yield_history(prices, divs, YIELD_YEARS, rate=fx.at)
+        vals_jpy = [v for _, v in yh_jpy]
+        price_jpy = price * fx.at(prices[-1][0])
+        cur_jpy = round(ttm_jpy / price_jpy * 100, 2) if price_jpy and ttm_jpy else None
+        by_jpy, bp_jpy, to_buy_jpy = buy_line(vals_jpy, ttm_jpy, price_jpy)
         jpy = {
+            "yield_history": yh_jpy,
+            "yield_avg": round(sum(vals_jpy) / len(vals_jpy), 2) if vals_jpy else None,
+            "yield_years": YIELD_YEARS if len(vals_jpy) >= 24 else None,
+            "yield_dev": deviation_score(vals_jpy, cur_jpy),
+            "buy_yield": by_jpy, "buy_price": bp_jpy, "to_buy_pct": to_buy_jpy,
             "ttm_dividend": round(ttm_jpy, 1) if ttm_jpy else None,
             "price_history": [[ds, round(p * fx.at(ds), 1)] for ds, p in weekly_prices],
             "annual_dividends": [{"year": y, "dividend": round(by_year.get(y, 0), 1)} for y in annual][-10:],
