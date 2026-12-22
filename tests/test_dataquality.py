@@ -79,3 +79,10 @@ def test_dividend_check_notes_are_info():
     chk = {"skipped": [{"year": 2019, "kind": "回数が多い"}], "dropped": 2000, "note": "決算期を変更"}
     q = data_quality(_m(), _ann(*range(10, 30)), chk, {}, TODAY)
     assert [i["id"] for i in q["items"]] == ["skipped", "dropped", "note"] and all(i["sev"] == "info" for i in q["items"]) and q["level"] == "良好"
+
+
+def test_split_day_fix_is_listed_as_info_and_does_not_change_the_level():
+    q = data_quality(_m(), _ann(*range(10, 30)), {}, {}, TODAY, [["2026-11-27", 90.0, 30.0, 3.0]])
+    assert [i["id"] for i in q["items"]] == ["split_div"] and q["items"][0]["sev"] == "info"
+    assert "90円" in q["items"][0]["text"] and "30円" in q["items"][0]["text"]
+    assert q["level"] == "良好" and q["warns"] == 0

@@ -60,3 +60,13 @@ def test_forward_yield_is_empty_without_rate_or_price():
     assert x["fwd_yield"] is None and x["fwd_warn"] is False
     r["fundamentals"]["fwd_dps"] = 52.0
     assert build_extras(r, TODAY, 1300.0, None)["fwd_diff"] is None             # 実績が無ければ、差は出さない
+
+
+def test_forward_dividend_is_dropped_right_after_a_split_day_dividend_fix():
+    """Yahooの予想配当(dividendRate)は、直す前の配当から作られていて、分割前の額になっていることがある(宝&CO: 180円で、利回り12.7%)。直した直後は使わない"""
+    f = {"fwd_dps": 180.0}
+    assert build_extras({"fundamentals": f}, TODAY, 1418.0, 50.0)["fwd_dps"] == 180.0
+    fixed = build_extras({"fundamentals": f, "div_fixes": [["2026-11-27", 90.0, 30.0, 3.0]]}, TODAY, 1418.0, 50.0)
+    assert fixed["fwd_dps"] is None and fixed["fwd_yield"] is None and fixed["fwd_warn"] is False
+    old = build_extras({"fundamentals": f, "div_fixes": [["2024-11-27", 90.0, 30.0, 3.0]]}, TODAY, 1418.0, 50.0)   # 1年以上前の分割: 使う
+    assert old["fwd_dps"] == 180.0
