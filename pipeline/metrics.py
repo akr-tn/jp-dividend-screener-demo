@@ -550,6 +550,25 @@ def _price_stats(m, raw, prices, px, today):
     m["price_chg_1y"] = price_change_1y(prices, today)
 
 
+def _fiscal_view(m, annual, check, divs, today, fy, px):
+    """決算期ベースの配当と利回り(直近12か月の利回りとは別に、前期の通期実績と、今期の見込みを出す)。
+
+    前期実績 = 直近の確定した決算期(今期のひとつ前)の年間配当。配当を出さなかった期は、実績なし。
+    今期の見込み = 今期の確定分 + 前年同時期の残り(dividends.fiscal_estimate。推定で、会社の予想ではない)。
+    作るキー: fy_year, fy_dividend, fy_yield, est_dividend, est_yield。内訳(est。詳細用)を返す。
+    prior_irregular: 前の期が、特別配当・回数の増加と見られる期(連続増配の数えから飛ばした期)だと、見込みが多めになりうる。"""
+    est = dividend_calc.fiscal_estimate(divs, today, fy)
+    prior = annual.get(est["fy"] - 1) if est else None
+    m["fy_year"] = est["fy"] - 1 if prior else None
+    m["fy_dividend"] = round(prior, 2) if prior else None
+    m["fy_yield"] = round(prior / px * 100, 3) if prior and px else None
+    m["est_dividend"] = round(est["est"], 2) if est else None
+    m["est_yield"] = round(est["est"] / px * 100, 3) if est and px else None
+    if est:
+        est["prior_irregular"] = est["fy"] - 1 in {s["year"] for s in check.get("skipped") or []}
+    return est
+
+
 def _financial_stats(m, raw, ttm, fin_eps, divs):
     """決算・貸借対照表・キャッシュフローから計算する指標と、データの基準日を、m に入れる
 
@@ -623,6 +642,7 @@ def build(raw, today=None, quality=None):
         "pbr_vs_sector": None,
     }
     m["buy_yield"], m["buy_price"], m["to_buy_pct"] = buy_line(yv, ttm, px)
+    est = _fiscal_view(m, annual, dv["check"], divs, today, fy, px)
     fin_eps = with_eps(raw.get("financials", []), raw.get("balance", []))
     _valuation_vs_self(m, raw, prices, fin_eps)
     _price_stats(m, raw, prices, px, today)
@@ -665,6 +685,7 @@ def build(raw, today=None, quality=None):
         "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],
         "dividend_check": dv["check"],
+        "dividend_est": est,   # 今期の配当の見込みの内訳(確定分・前年同時期の残り)。推定で、会社の予想ではない
         "yield_history": yh, "price_history": price_hist,
         "technical": technical,   # 移動平均線からの乖離・MACD・トレンドの並び(詳細の「テクニカル」)。判定には使わない
         "trends": trends,   # 決算期ごとの推移(詳細の「財務の推移」のグラフ用)

@@ -19,6 +19,12 @@ export interface Metrics {
   /** 予想の年間配当(1株・円。Yahooの会社予想)と、それ÷株価の予想利回り(%)。取れない銘柄・古いデータは null / なし。一覧で、実績と切り替えて使う */
   fwd_dps?: number | null;
   fwd_yield?: number | null;
+  /** 前期の実績(今期のひとつ前の決算期の通期の配当・1株)とその利回り、今期の見込み(確定分+前年同時期の残り。推定)とその利回り。決算期ベース。配当のない銘柄・古いデータは null / なし */
+  fy_year?: number | null;
+  fy_dividend?: number | null;
+  fy_yield?: number | null;
+  est_dividend?: number | null;
+  est_yield?: number | null;
   /** 予想が実績と大きく違う(±30%以上)。分割などで、基準がずれている疑い */
   fwd_warn?: boolean;
   /** 履歴期間(最大10年)の月末利回りの平均(%) */
@@ -194,6 +200,13 @@ export interface Gate {
   need: number;
 }
 export interface AnnualDividend { year: number; dividend: number }
+/** 今期の配当の見込みの内訳(詳細用)。推定で、会社の予想ではない。確定分 = 今期にすでに権利落ちした配当、残り = 前の期の、いまから期末までの時期に出た配当 */
+export interface DividendEst {
+  fy: number; fy_end: string; confirmed: number; remaining: number; est: number;
+  n_confirmed: number; n_remaining: number;
+  /** 前の期が、特別配当・回数の増加と見られる期。見込みが多めに出ている可能性がある */
+  prior_irregular: boolean;
+}
 /** 連続増配・非減配の数え方の根拠。数えた範囲(from〜to・periods期)、飛ばした期(特別配当・決算期の変更の疑い)、除いた最初の期(途中までの配当)、銘柄ごとの補正の説明。古いデータには無い */
 export interface DividendCheck {
   from: number | null; to: number | null; periods: number;
@@ -360,6 +373,8 @@ export interface StockDetailData {
   more?: MoreData | null;
   annual_dividends: AnnualDividend[];
   dividend_check?: DividendCheck | null;
+  /** 今期の配当の見込みの内訳。古いデータには無い */
+  dividend_est?: DividendEst | null;
   yield_history: Point[];
   price_history: Point[];
   financials: Financial[];

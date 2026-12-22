@@ -20,6 +20,7 @@ def stock(code, **over):
          "signal": {"score": 61, "label": "候補", "raw_score": 61, "reasons": [{"text": "利回り", "ok": True, "category": "yield"}],
                     "categories": [{"key": "yield", "score": 3, "max": 15}], "warnings": [], "gate": {"passed": True}},
          "annual_dividends": [{"year": 2025, "dps": 35.0}], "dividend_check": {"from": 2020, "to": 2025, "periods": 6, "skipped": [], "dropped": None, "note": None},
+         "dividend_est": {"fy": 2027, "fy_end": "2027-03-31", "confirmed": 25.0, "remaining": 35.0, "est": 60.0, "n_confirmed": 1, "n_remaining": 1, "prior_irregular": False},
          "yield_history": [["2026-01-31", 3.4]], "price_history": [["2026-01-31", 990.0]],
          "financials": [{"year": 2025, "revenue": 1}], "quarters": [{"q": "2026Q3"}], "business": "Trading", "industry_en": "Conglomerates",
          "website": "https://example.com", "employees": 1234, "extras": {"fwd_per": 10.0}, "trends": [{"year": 2024, "revenue": 1.0}],
@@ -44,7 +45,7 @@ def test_split_detail_moves_only_the_heavy_fields_and_the_reasons():
 
 def test_split_detail_tolerates_missing_optional_fields():
     s = stock("8058")
-    for k in ("quarters", "business", "extras", "trends", "website", "industry_en", "employees", "more", "technical"):
+    for k in ("quarters", "business", "extras", "trends", "website", "industry_en", "employees", "more", "technical", "dividend_est"):
         del s[k]
     lite, detail = config.split_detail(s)
     assert set(detail) == {"annual_dividends", "dividend_check", "yield_history", "price_history", "financials", "reasons"}

@@ -139,3 +139,36 @@ def test_split_day_fix_uses_the_dividend_after_too_and_skips_ambiguous_cases():
     assert dv.fix_split_day([("2025-09-29", 21.75), ("2026-03-30", 44.5), ("2026-09-29", 27.5)], [("2026-03-30", 4.0)])[1] == []
     # 直前76.5円・直後216円で、分割の日が195円(2分割): 同じくらい → 直さない
     assert dv.fix_split_day([("2025-03-28", 76.5), ("2025-09-29", 195.0), ("2026-03-30", 216.0)], [("2025-09-29", 2.0)])[1] == []
+
+
+def test_fiscal_estimate_confirmed_plus_same_period_last_year():
+    """今期の見込み = 今期の確定分 + 前年同時期の残り。3月決算・年2回(9月・3月)、今日=2026-12-22 → 今期は2027年3月期"""
+    from datetime import date
+    divs = [("2025-03-28", 30.0), ("2025-09-29", 20.0), ("2026-03-30", 35.0), ("2026-09-29", 25.0)]
+    e = dv.fiscal_estimate(divs, date(2026, 12, 22), 3)
+    assert (e["fy"], e["fy_end"]) == (2027, "2027-03-31")
+    assert (e["confirmed"], e["remaining"], e["est"]) == (25.0, 35.0, 60.0)     # 9月の25円 + 去年3月の35円(去年の期末の分)
+    assert (e["n_confirmed"], e["n_remaining"]) == (1, 1)
+
+
+def test_fiscal_estimate_december_fiscal_year_and_edges():
+    from datetime import date
+    # 12月決算・年2回(6月・12月)。今日=2026-06-30 → 確定=今年6月の55円、残り=去年12月の50円
+    divs = [("2025-06-27", 50.0), ("2025-12-29", 50.0), ("2026-06-29", 55.0)]
+    e = dv.fiscal_estimate(divs, date(2026, 6, 30), 12)
+    assert (e["fy"], e["confirmed"], e["remaining"], e["est"]) == (2026, 55.0, 50.0, 105.0)
+    # 決算期の初日(まだ何も出ていない)は、前の期と同じ額になる(去年の同じ時期の分すべて)
+    e = dv.fiscal_estimate(divs, date(2026, 1, 5), 12)
+    assert (e["fy"], e["confirmed"], e["remaining"], e["est"]) == (2026, 0.0, 100.0, 100.0)   # 去年の6月(50)+12月(50)
+    # 配当が1つもなければ None。去年の同時期も、今期の確定も0なら None
+    assert dv.fiscal_estimate([], date(2026, 6, 30), 12) is None
+    assert dv.fiscal_estimate([("2020-06-29", 10.0)], date(2026, 6, 30), 12) is None
+
+
+def test_fiscal_estimate_year_end_day_and_leap_day():
+    """期末の日は、今期に入る。うるう日(2月29日)の前年同日は、2月28日"""
+    from datetime import date
+    divs = [("2025-12-29", 40.0), ("2026-06-29", 45.0)]
+    e = dv.fiscal_estimate(divs, date(2026, 12, 31), 12)
+    assert e["fy"] == 2026 and e["confirmed"] == 45.0       # 12月31日は、2026年12月期の最後の日(終わっていない)
+    assert dv._years_ago(date(2028, 2, 29)) == date(2027, 2, 28)

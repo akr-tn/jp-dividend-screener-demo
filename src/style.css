@@ -356,6 +356,11 @@ table.etf .name-text{display:block;max-width:240px}
 table.etf .sector-line{display:block;font-size:11px;line-height:1.3;margin-top:2px}
 table.etf td .sub{font-size:11px}
 table.etf td.n{white-space:nowrap}
+.yv .yv-row{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:8px 4px;border-top:1px solid var(--line)}
+.yv .yv-row:first-child{border-top:0}
+.yv .yv-name{font-weight:600}
+.yv .yv-val{text-align:right;white-space:nowrap}.yv .yv-val b{font-size:16px}.yv .yv-val span{margin-left:8px;color:var(--mut);font-size:12px}
+.yv .yv-note{grid-column:1 / -1;color:var(--mut);font-size:12px}
 table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(一覧の表は、行の高さをそろえている) */
 .neg{color:var(--bad)}
 .etf-sample{background:var(--note-bg);color:var(--note-fg);padding:8px 12px;border-radius:8px;font-size:13px;margin:0 0 10px}
