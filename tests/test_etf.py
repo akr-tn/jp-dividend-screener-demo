@@ -474,7 +474,8 @@ def test_yen_ttm_uses_the_same_12_month_window_as_the_dollar_ttm():
     gap = (last - timedelta(days=364)).isoformat()                              # 窓の、いちばん古い日(株価の日から数えると入り、today から数えると外れる)
     raw["dividends"] = sorted(raw["dividends"] + [(gap, 0.5)])
     out = etf.build(raw, TODAY, etf.Fx([("2000-01-01", 100.0)]))
-    assert out["metrics"]["ttm_dividend"] == pytest.approx(sum(v for ds, v in raw["dividends"] if (last - timedelta(days=365)).isoformat() < ds <= last.isoformat()))
+    from pipeline.metrics import ttm_at
+    assert out["metrics"]["ttm_dividend"] == pytest.approx(ttm_at(raw["dividends"], last))      # 株価の最終日(today ではない)を基準にした窓
     assert out["jpy"]["ttm_dividend"] == pytest.approx(out["metrics"]["ttm_dividend"] * 100, rel=1e-3)
 
 

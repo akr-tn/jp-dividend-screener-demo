@@ -107,10 +107,33 @@ def best_streaks(divs, today):
     return inc, nocut
 
 
+EDGE_DAYS = 21   # 窓の古い端から、この日数以内の配当は、「新しい配当と同じ回の、1年前の分」かもしれないとみなす(ttm_sorted)
+
+
+def ttm_sorted(dord, amts, at_ord):
+    """直近12か月(at の365日前の翌日〜at)の配当の合計。dord=配当の日(toordinal。昇順)、amts=その額。
+    配当の日は、毎年数日ずれる(2025-12-22 の次が 2026-12-21 など)。新しい配当が出た日に、1年前の同じ回の分が、まだ窓に残っていて、
+    1年に払う回数(N)より多く入ると、利回りが一時的に、N+1回分で出てしまう(グラフの尖り・「買い時」の見かけの判定)。
+    そこで、窓に N 回より多く入っていて、いちばん古い配当が、窓の古い端から EDGE_DAYS 日以内で、しかも最新の配当との間隔が、
+    ほぼ1年(365日-EDGE_DAYS 日以上)なら、同じ回の1年前の分とみなして、外す。
+    窓の途中にある特別配当などは、そのまま数える(特別配当で回数が増えても、次の回がまだ来ていないときは、外さない)。N は、直近の配当の間隔の中央値から出す(四半期なら約91日→4回)。
+    配当が3回に満たないとき(上場・分配の開始から日が浅い)は、何も外さない。"""
+    lo = at_ord - 365
+    hi = bisect_right(dord, at_ord)
+    first = bisect_right(dord, lo)
+    recent = dord[max(0, hi - 9):hi]
+    gaps = sorted(b - a for a, b in zip(recent, recent[1:]) if b > a)
+    if len(recent) >= 3 and gaps:
+        n = max(1, round(365 / gaps[len(gaps) // 2]))
+        while hi - first > n and dord[first] <= lo + EDGE_DAYS and dord[hi - 1] - dord[first] >= 365 - EDGE_DAYS:
+            first += 1
+    return sum(amts[first:hi])
+
+
 def ttm_at(divs, at, rate=None):
-    """直近12か月(at の365日前の翌日〜at)の配当の合計。rate(日付→円/ドル)を渡すと、受け取った日(権利落ち日)の為替で、円に換算して足す"""
-    lo = at - timedelta(days=365)
-    return sum(a * (rate(ds) if rate else 1) for ds, a in divs if lo < _d(ds) <= at)
+    """直近12か月の配当の合計(窓の端の重複は外す。ttm_sorted)。rate(日付→円/ドル)を渡すと、受け取った日(権利落ち日)の為替で、円に換算して足す"""
+    sd = sorted((ds, a * (rate(ds) if rate else 1)) for ds, a in divs)
+    return ttm_sorted([_d(ds).toordinal() for ds, _ in sd], [a for _, a in sd], at.toordinal())
 
 
 def div_cal(divs, at):
@@ -180,17 +203,14 @@ def yield_history(prices, divs, years=YIELD_YEARS, rate=None, freq="month", skip
         return []
     dates = [p[0] for p in prices]
     last = _d(dates[-1])
-    # 直近12か月(lo < 配当の日 <= 計算の日)の配当は、日付の累積和の差で出す(日ごとに、全配当を足し直さない)
     sd = sorted((ds, a * (rate(ds) if rate else 1)) for ds, a in divs)
     ddates = [ds for ds, _ in sd]
-    cum = [0.0]
-    for _, a in sd:
-        cum.append(cum[-1] + a)
+    dord = [_d(ds).toordinal() for ds in ddates]
+    amts = [a for _, a in sd]
 
     def ttm(end: date) -> float:
-        return cum[bisect_right(ddates, end.isoformat())] - cum[bisect_right(ddates, (end - timedelta(days=365)).isoformat())]
+        return ttm_sorted(dord, amts, end.toordinal())
 
-    # 最初の配当の日から、12か月と1週間(1年後の次の配当が、休日や閏年で数日ずれても、窓に入ったあとから出す)
     warm = _d(ddates[0]) + timedelta(days=372) if (skip_warmup and ddates) else None
 
     def point(i, end):
