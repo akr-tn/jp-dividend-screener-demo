@@ -551,6 +551,7 @@ Yahooの配当(権利落ち日ごとの1株配当。株式分割は調整済み)
 
 ## ディレクトリ構成
 ```
+docs/SPEC.md       仕様書(目的・構成・機能・ロジック・データ・運用・非機能・制約を、1つにまとめたもの)
 docs/PLAN.md       方針・設計の考え方と、今後の計画(未決のこと・検証の計画・バックログ)
 pipeline/            データ取得・計算(Python)。`python -m pipeline.fetch` / `python -m pipeline.sample`
   config.py          パスと設定ファイルの読み書き(場所の定義はここだけ)
