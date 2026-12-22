@@ -6,7 +6,9 @@ export type CalMode = "ex" | "pay";
 /** 受け取りの月の目安: 日本株・J-REITは、権利落ちの約3か月後(期末・中間とも、決算の約3か月後)。米国株・ETFは、同じ月(権利落ちの数日〜数週間後) */
 export const PAY_SHIFT: Record<Position["kind"], number> = { stock: 3, reit: 3, etf: 0, ustock: 0, fund: 0, other: 0 };
 
-export interface CalCell { month: number; amount: number; items: { name: string; amount: number }[] }
+/** 月の中の1銘柄: その月に入る額(税引後)と、権利落ちの月・受け取りの月(目安)。どちらの見方でも、両方の月を持つ */
+export interface CalItem { name: string; amount: number; exMonth: number; payMonth: number }
+export interface CalCell { month: number; amount: number; items: CalItem[] }
 export interface DivCalendar {
   /** 1〜12月(必ず12個) */
   months: CalCell[];
@@ -39,7 +41,7 @@ export function dividendCalendar(ps: Position[], mode: CalMode): DivCalendar {
       const to = ((m - 1 + shift) % 12 + 12) % 12;
       const amt = div * (v / sum);
       months[to].amount += amt;
-      months[to].items.push({ name: p.name, amount: amt });
+      months[to].items.push({ name: p.name, amount: amt, exMonth: m, payMonth: ((m - 1 + PAY_SHIFT[p.kind]) % 12 + 12) % 12 + 1 });
     }
   }
   for (const c of months) c.items.sort((a, b) => b.amount - a.amount);

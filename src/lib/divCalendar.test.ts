@@ -20,6 +20,15 @@ describe("配当カレンダー", () => {
     const us = dividendCalendar([pos("V", "etf", 600, [[3, 1], [6, 1], [9, 1], [12, 1]])], "pay");
     expect([3, 6, 9, 12].map((m) => Math.round(us.months[m - 1].amount))).toEqual([150, 150, 150, 150]);
   });
+  it("月の中の銘柄は、権利落ちの月と受け取りの月(目安)を持つ。どちらの見方でも同じ", () => {
+    const jp = [pos("A", "stock", 1000, [[11, 1]])];
+    const pay = dividendCalendar(jp, "pay").months[1].items[0];   // 11月の権利落ち → 2月に受け取り
+    expect([pay.exMonth, pay.payMonth]).toEqual([11, 2]);
+    const ex = dividendCalendar(jp, "ex").months[10].items[0];
+    expect([ex.exMonth, ex.payMonth]).toEqual([11, 2]);
+    const us = dividendCalendar([pos("V", "etf", 600, [[6, 1]])], "pay").months[5].items[0];
+    expect([us.exMonth, us.payMonth]).toEqual([6, 6]);
+  });
   it("月の情報がない銘柄は、unknownに入れる。配当がない銘柄は、数えない", () => {
     const c = dividendCalendar([pos("A", "stock", 1000, undefined), pos("B", "stock", null, [[3, 1]]), pos("C", "stock", 0, [[3, 1]])], "ex");
     expect(c.unknown.map((p) => p.name)).toEqual(["A"]); expect(c.total).toBe(0);
