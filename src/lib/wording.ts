@@ -31,6 +31,7 @@ export function waitingReasons(g: Signal): string[] {
     : `割安と言える指標が足りない(割安 ${g.gate.favorable.length}/${g.gate.available.length}、必要 ${g.gate.need})`);
   if (g.size_limit?.limited) out.push(`時価総額が${Math.round(g.size_limit.min / 1e8)}億円未満`);
   if (g.reliability && !g.reliability.passed) out.push("判定に使える指標が足りない");
+  if (g.cut_risk_gate?.limited) out.push("減配リスクが「高」");
   return out;
 }
 

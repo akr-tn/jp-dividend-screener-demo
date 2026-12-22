@@ -29,6 +29,7 @@ export default function CriteriaNotes({ criteria, stocks }: { criteria: QualityC
             <li>時価総額が{BUY_NOTE.marketCapOku}億円未満</li>
             <li>判定に使える指標が足りない</li>
             <li>警告がある(赤字・直近3年以内の減配・配当性向100%超など)</li>
+            <li>減配リスクが「高」</li>
           </ul>
           <p>「あと▲◯%」は、目安株価(過去10年の利回りの上位20%ライン)まで下がる必要がある幅です。65点と50点の区切りは経験則で、検証できていません。</p>
         </div>

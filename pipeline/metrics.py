@@ -635,7 +635,8 @@ def build(raw, today=None, quality=None):
     trends = build_trends(raw, prices, annual)
     # 指標に残す: 業種内の相対評価(relative.annotate)が、判定をもう一度計算するときも、この警告を含めるため(消すと、警告と、優良の判定が食い違う)
     m["risk_warnings"] = risk_warnings(m, trends)    # 配当が続かなくなりそうな兆し(警告になる。pipeline/risk.py)
-    signal = buy_signal(m)
+    cr = cut_risk(m, raw.get("policy_type"))           # 減配リスク(低・中・高)。「高」は、買い時の点数に上限を掛ける(scoring.buy_signal)
+    signal = buy_signal(m, cr["level"])
     # 価格推移は週次に間引いて軽量化
     cutoff = (today - timedelta(days=365 * PRICE_CHART_YEARS)).isoformat()
     recent = [p for p in prices if p[0] >= cutoff]
@@ -660,7 +661,7 @@ def build(raw, today=None, quality=None):
         "extras": extras,
         "checklist": build_checklist(raw, m),
         "data_quality": data_quality(m, annual, dv["check"], more, today),   # データの質(取れていない項目・ずれ・特別配当の影響・古さ)。判定には使わない
-        "cut_risk": cut_risk(m, raw.get("policy_type")),   # 減配リスク(低・中・高)と、その理由。買い時の点数とは別の軸
+        "cut_risk": cr,   # 減配リスク(低・中・高)と、その理由。点数には入れない(「高」のときだけ、買い時にしない)
         "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],
         "dividend_check": dv["check"],

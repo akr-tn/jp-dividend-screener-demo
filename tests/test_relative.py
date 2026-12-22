@@ -82,3 +82,16 @@ def test_annotate_mixes_sources_per_metric_and_records_the_month_only_when_jpx_i
     annotate(ins, JPX)
     m = ins[0]["metrics"]
     assert m["per_sector_src"] == "同業" and m["pbr_sector_src"] == "東証" and m["sector_base_month"] == "2026/11"
+
+
+def test_annotate_keeps_the_high_cut_risk_gate_in_the_rescored_signal():
+    """減配リスクが「高」の銘柄は、annotate の再計算でも、買い時にならない(素点は残る)。「低」の銘柄は、そのまま"""
+    stocks = [stock("1", "食料品", 10.0, 1.0), stock("2", "食料品", 10.0, 1.0)]   # 同じ指標の2銘柄。違うのは、減配リスクだけ
+    for s in stocks:
+        s["metrics"].update({"yield": 4.0, "yield_percentile": 95, "yield_avg": 3.0, "yield_years": 10.0, "yield_pct_3y": 95, "yield_pct_5y": 95})
+    stocks[0]["cut_risk"] = {"level": "高"}
+    stocks[1]["cut_risk"] = {"level": "低"}
+    annotate(stocks)
+    assert stocks[0]["signal"]["cut_risk_gate"]["limited"] and stocks[0]["signal"]["label"] != "買い時"
+    assert stocks[0]["signal"]["score"] == 69 and stocks[0]["signal"]["raw_score"] == stocks[1]["signal"]["raw_score"] > 69
+    assert not stocks[1]["signal"]["cut_risk_gate"]["limited"]
