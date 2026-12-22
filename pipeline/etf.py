@@ -311,9 +311,10 @@ def max_drawdown(prices, days=252 * 5):
     return round(worst * 100, 1)
 
 
-def build(raw, today=None, fx=None, yield_freq="day"):
+def build(raw, today=None, fx=None, yield_freq="week"):
     """fx: Fx(円/ドル)。渡すと、円建ての株価の推移・分配金・リターンも作る(為替の変動を含む実績)。
-    yield_freq: 利回りの推移の点の間隔。"day"=営業日ごと(米国ETF・米国株)/ "month"=月末ごと(J-REIT。reit.py)。
+    yield_freq: 利回りの推移の点の間隔。"week"=週ごと(米国ETF・米国株。初期値)/ "month"=月末ごと(J-REIT。reit.py)/
+    "day"=営業日ごと(約2,500点。etfs.json が約5倍になるので、銘柄ごとのファイルに分けるまでは、使わない)。
     設立1年目(最初の配当から12か月)の点も含める(直近12か月の窓に配当が足りず、利回りが低く出るが、そのまま)。"""
     today = today or date.today()
     meta, info, fund = raw["meta"], raw.get("info") or {}, raw.get("fund") or {}
@@ -322,7 +323,7 @@ def build(raw, today=None, fx=None, yield_freq="day"):
     price = prices[-1][1]
     ttm = round(ttm_at(divs, _d(prices[-1][0])), 4)
     cur_yield = round(ttm / price * 100, 2) if price and ttm else None
-    yh = yield_history(prices, divs, YIELD_YEARS, freq=yield_freq)       # 米国は日ごと(粗いと、動きが見えない)。平均・偏差値・目安も、この点から出す
+    yh = yield_history(prices, divs, YIELD_YEARS, freq=yield_freq)       # 米国は週ごと(月末ごとでは粗いので)。平均・偏差値・目安も、この点から出す
     vals = [v for _, v in yh]
     min_pts = YIELD_MIN_POINTS[yield_freq]
     by, bp, to_buy = buy_line(vals, ttm, price, min_pts)

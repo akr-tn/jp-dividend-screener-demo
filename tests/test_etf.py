@@ -495,12 +495,13 @@ def test_build_adds_yen_yield_history_from_the_fx_of_each_day_over_the_same_mont
     assert j["yield_avg"] != weak["metrics"]["yield_avg"]
 
 
-def test_us_yield_history_is_daily_and_reit_stays_monthly():
+def test_us_yield_history_is_weekly_by_default_and_reit_stays_monthly():
     from pipeline import reit
     raw = raw_etf(price=100.0, quarterly=1.0)
     us = etf.build(raw, TODAY, etf.Fx(fx_rates()))
     n_us, n_yen = len(us["yield_history"]), len(us["jpy"]["yield_history"])
-    assert 2400 <= n_us <= 2650 and n_yen == n_us                             # 10年で約2,500点(営業日ごと)。円建ても、同じ日付
+    assert 480 <= n_us <= 540 and n_yen == n_us                               # 10年で約520点(週ごと)。円建ても、同じ日付
+    assert 2400 <= len(etf.build(raw, TODAY, etf.Fx(fx_rates()), yield_freq="day")["yield_history"]) <= 2650   # 営業日ごと(約2,500点)にもできる(まだ使わない)
     assert us["yield_history"][0][1] == pytest.approx(4.0, abs=1.01)          # 設立1年目も、外さずに含める(外す処理は、使わない)
     assert [d for d, _ in us["jpy"]["yield_history"]] == [d for d, _ in us["yield_history"]]
     assert us["metrics"]["yield_years"] == 10 and us["metrics"]["buy_yield"] is not None
