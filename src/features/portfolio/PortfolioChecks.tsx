@@ -51,9 +51,18 @@ export function ConcentrationCard({ positions }: { positions: Position[] }) {
   );
 }
 
+const CAL_OPEN_KEY = "pf-cal-open";
+
 /** 配当カレンダー: 保有の配当(税引後)を、月ごとに。各銘柄の、直近12か月の配当の月の割合で、いまの基準の年間配当を割り振る */
 export function CalendarCard({ positions }: { positions: Position[] }) {
   const [mode, setMode] = useState<CalMode>("pay");
+  // 表示・非表示(スマホでは縦に長いので、閉じられるようにする)。このブラウザに覚えておく。初めては、開いておく
+  const [open, setOpen] = useState<boolean>(() => { try { return localStorage.getItem(CAL_OPEN_KEY) !== "0"; } catch { return true; } });
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    try { localStorage.setItem(CAL_OPEN_KEY, next ? "1" : "0"); } catch { /* 保存できなくても、表示は切り替える */ }
+  };
   const [sel, setSel] = useState<number>(() => new Date().getMonth() + 1);   // 開いた月を、最初に選んでおく
   const cal = dividendCalendar(positions, mode);
   const picked = cal.months[sel - 1];
@@ -61,7 +70,13 @@ export function CalendarCard({ positions }: { positions: Position[] }) {
   const empty = cal.months.filter((c) => c.amount <= 0).length;
   return (
     <div className="card cal-card">
-      <h3>月ごとの配当(税引後)</h3>
+      <div className="cal-head">
+        <h3>月ごとの配当(税引後)</h3>
+        <button type="button" className="cal-toggle" aria-expanded={open} aria-controls="cal-body" onClick={toggle}>{open ? "閉じる ▲" : "開く ▼"}</button>
+      </div>
+      {!open ? (
+        <p className="sub">{cal.total > 0 ? `年間 ${jpy(cal.total)}(税引後)を、月ごとに出せます。` : "閉じています。"}「開く」で、月ごとの棒グラフと、月ごとの銘柄が出ます。</p>
+      ) : <div id="cal-body">
       <div className="ccy-switch pf-switch" role="group" aria-label="月の見方">
         <button type="button" className={mode === "pay" ? "on" : ""} aria-pressed={mode === "pay"}
           title="日本株・J-REITは権利落ちの約3か月後、米国株・ETFは同じ月として、受け取る月を目安で出す" onClick={() => setMode("pay")}>受け取りの月(目安)</button>
@@ -99,6 +114,7 @@ export function CalendarCard({ positions }: { positions: Position[] }) {
       )}
       {cal.unknown.length > 0 && <p className="sub">月の情報がなく、割り振れていない銘柄: {cal.unknown.slice(0, 5).map((p) => p.name).join("・")}{cal.unknown.length > 5 ? ` ほか${cal.unknown.length - 5}銘柄` : ""}(次の更新で、月のデータが入ります)。</p>}
       <p className="sub">各銘柄の、直近12か月の配当の「月ごとの割合」で、いまの基準(実績/予想)の年間配当を割り振った目安です。特別配当があった年は、その月に偏ります。受け取りの月は、権利落ちからのずらしの目安で、実際の支払日とは、ずれることがあります。</p>
+      </div>}
     </div>
   );
 }
