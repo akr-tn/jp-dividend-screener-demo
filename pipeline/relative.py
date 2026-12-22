@@ -71,4 +71,4 @@ def annotate(stocks: list[dict], baseline: dict | None = None, min_peers: int = 
             m[f"{k}_sector_n"], m[f"{k}_sector_src"] = n, src
             used_jpx = used_jpx or src == SRC_JPX
         m["sector_base_month"] = baseline.get("month") if used_jpx and baseline else None
-        s["signal"] = buy_signal(m)
+        s["signal"] = buy_signal(m, (s.get("cut_risk") or {}).get("level"))   # 減配リスク「高」は、買い時にしない(つけ直しても、同じにする)

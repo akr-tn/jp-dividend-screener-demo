@@ -364,3 +364,17 @@ def test_sector_relative_rule_with_the_jpx_baseline_uses_lower_tiers():
     r = rule({**jpx, "per_vs_sector": 0.5, "pbr_vs_sector": 0.5})
     assert r["pts"] == r["max"]
     assert not rule({**jpx, "per_vs_sector": 0.9, "pbr_vs_sector": 0.9})["ok"]   # 0.9倍は、東証の平均では、割安とみなさない
+
+
+def test_high_cut_risk_blocks_buy_but_keeps_raw_score():
+    """減配リスクが「高」なら、点数に上限(69)を掛け、「買い時」にしない。素点は変えない。低・中・判定不可・指定なしは、そのまま"""
+    base = buy_signal(GOOD)
+    assert base["label"] == "買い時" and not base["cut_risk_gate"]["limited"]
+    for lv in ("低", "中", "判定不可", None):
+        sig = buy_signal(GOOD, lv)
+        assert sig["score"] == base["score"] and sig["label"] == "買い時" and not sig["cut_risk_gate"]["limited"]
+    hi = buy_signal(GOOD, "高")
+    assert hi["cut_risk_gate"]["limited"] and hi["raw_score"] == base["raw_score"] and hi["raw_score"] > WARNING_CAP
+    assert hi["score"] == WARNING_CAP and hi["label"] == "検討"
+    low_raw = buy_signal({"nocut_years": 5, "increase_years": 1}, "高")      # 素点が上限より低ければ、点数は動かない
+    assert low_raw["score"] == low_raw["raw_score"] < WARNING_CAP

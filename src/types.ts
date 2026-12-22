@@ -179,6 +179,8 @@ export interface Signal {
   gate: Gate;
   /** 時価総額が下限未満なら limited=true。「買い時」にならない(古いデータには、ない) */
   size_limit?: { limited: boolean; market_cap: number | null; min: number };
+  /** 減配リスクが「高」なら limited=true。「買い時」にならない(古いデータには、ない) */
+  cut_risk_gate?: { limited: boolean };
   /** データ信頼度(古いデータには、ない) */
   reliability?: Reliability;
 }

@@ -518,8 +518,9 @@ def balance_gate(groups: list) -> dict:
     return {"passed": not failed, "failed": failed, "need": need}
 
 
-def buy_signal(m: dict) -> dict:
-    """{score, label, reasons, categories, groups, warnings}。投資助言ではなく目安。"""
+def buy_signal(m: dict, cut_level: Optional[str] = None) -> dict:
+    """{score, label, reasons, categories, groups, warnings}。投資助言ではなく目安。
+    cut_level は、減配リスクの低・中・高(pipeline/cutrisk.py)。「高」のときは、警告などと同じく、点数に上限(69)を掛け、「買い時」にしない(素点は変えない)。"""
     evaluated = [(rule.__name__, _scaled(rule, m)) for rule in RULES]
     rules = [r for _, r in evaluated if r]
     rule_ids = [name for name, r in evaluated if r]          # rules と同じ並び。判定の根拠に、ルールの識別子(関数名)を付ける(ライブ検証の記録で、項目ごとの点を、後から追えるように)
@@ -532,7 +533,8 @@ def buy_signal(m: dict) -> dict:
     bal = balance_gate(groups)
     done = {name for name, r in evaluated if r}
     rel = reliability(done, m)
-    score = min(raw, WARNING_CAP) if (warnings or not gate["passed"] or size["limited"] or not bal["passed"] or not rel["passed"]) else raw
+    cut = {"limited": cut_level == "高"}
+    score = min(raw, WARNING_CAP) if (warnings or not gate["passed"] or size["limited"] or not bal["passed"] or not rel["passed"] or cut["limited"]) else raw
     categories = []
     missing: dict = {}
     for name, (cat, label) in RULE_INFO.items():
@@ -550,5 +552,5 @@ def buy_signal(m: dict) -> dict:
         "reasons": [{"id": i, "ok": r.ok, "text": r.text, "category": r.category, "pts": round(r.pts, 1), "max": r.max_pts}
                     for i, r in zip(rule_ids, rules)],
         "categories": categories, "groups": groups, "warnings": warnings, "gate": gate, "size_limit": size, "balance_gate": bal,
-        "reliability": rel,
+        "reliability": rel, "cut_risk_gate": cut,
     }

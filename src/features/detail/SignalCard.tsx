@@ -77,6 +77,12 @@ export default function SignalCard({ signal: g, reasons, metrics }: { signal: Si
           {capped && g.warnings.length === 0 && g.gate.passed && <li className="cap">スコアの上限を{g.score}点に制限しています(素点 {g.raw_score}点)</li>}
         </ul>
       )}
+      {g.cut_risk_gate?.limited && (
+        <ul className="warnings gate">
+          <li>減配リスクが「高」のため、「候補」とは判定しません(理由は、下の「減配リスク」)</li>
+          {capped && g.warnings.length === 0 && g.gate.passed && !small && (g.balance_gate?.passed ?? true) && <li className="cap">スコアの上限を{g.score}点に制限しています(素点 {g.raw_score}点)</li>}
+        </ul>
+      )}
       {g.gate.passed && g.gate.available.length > 0 && (
         <div className="sub" style={{ marginBottom: 6 }}>過去比較で割安と言える指標: {g.gate.favorable.join("・")}({g.gate.favorable.length}/{g.gate.available.length})</div>
       )}

@@ -41,6 +41,8 @@ describe("public/data/stocks.json", () => {
       if (!s.signal.gate.passed) expect(s.signal.label).not.toBe("買い時");   // 割安の根拠が足りなければ買い時にならない
       // 安定性・成長性が下限に届かなければ、買い時にならない(割安度だけで決まらない)
       if (s.signal.balance_gate && !s.signal.balance_gate.passed) expect(s.signal.label).not.toBe("買い時");
+      if (s.cut_risk?.level === "高" && s.signal.cut_risk_gate) expect(s.signal.label, `${s.code}: 減配リスク高は、買い時にならない`).not.toBe("買い時");
+      if (s.signal.cut_risk_gate) expect(s.signal.cut_risk_gate.limited).toBe(s.cut_risk?.level === "高");   // 次の更新より前のデータには、ない
       if (s.signal.groups) {   // 古いデータ(次の更新まで)には、ない
         expect(s.signal.groups.map((g: { key: string }) => g.key)).toEqual(["value", "stability", "growth"]);
         for (const g of s.signal.groups as { score: number | null }[]) expect(g.score === null || (g.score >= 0 && g.score <= 100)).toBe(true);
