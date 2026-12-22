@@ -64,7 +64,7 @@ function Body({ e, data }: { e: Etf; data: ReitDataset }) {
 
       {/* 3つのグラフは、詳細の先頭に(広い画面では、横に3つ。スマホでは、縦に並ぶ) */}
       <div className="two charts">
-        <Card title={`利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}><YieldChart points={e.yield_history} avg={m.yield_avg} buyYield={m.buy_yield} /></Card>
+        <Card title={`利回りの推移(過去${m.yield_years ?? "-"}年・月末)`}><YieldChart points={e.yield_history ?? []} avg={m.yield_avg} buyYield={m.buy_yield} /></Card>
         <Card title="年間の分配金(暦年・円)"><BarChart rows={e.annual_dividends} digits={0} /></Card>
         <Card title="株価推移(円)"><PriceChart points={e.price_history} ma={tech?.ma} /></Card>
       </div>
