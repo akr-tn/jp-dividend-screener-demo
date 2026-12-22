@@ -47,6 +47,7 @@ jobs:
         run: python -m pipeline.fetch
         continue-on-error: true
         env:
+          PYTHONUNBUFFERED: "1"   # printの出力を、ためずに、すぐログに出す(出さないと、実行が終わるまで、進み具合が見えない)
           USE_MOCK: "${{ inputs.mock }}"
           # 定期実行は「差分の更新(update)」。全取得になるのは、前の全取得から5日以上たったときと、決算発表のあとの銘柄だけ。
           # 手動実行は、mode で選ぶ。main への反映(push)は、保存済みの生データから計算し直すだけ(reuse)
