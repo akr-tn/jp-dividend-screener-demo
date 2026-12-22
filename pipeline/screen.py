@@ -8,6 +8,7 @@ import requests
 import yfinance as yf
 
 from .classify import size_from_jpx
+from .dividends import fix_split_day
 from .metrics import best_streaks, build
 from .scoring import buy_signal
 
@@ -133,6 +134,9 @@ def stats_from_frame(d, today):
     price = float(close.iloc[-1])
     div = d["Dividends"].fillna(0)
     divs = [(ts.strftime("%Y-%m-%d"), float(v)) for ts, v in div[div > 0].items()]
+    if "Stock Splits" in d.columns:   # 株式分割と同じ日の配当は、Yahooが分割後の額に直さないことがある。候補の段階でも、詳細取得(yahoo.fetch)と同じく直す
+        sp = d["Stock Splits"].fillna(0)
+        divs, _ = fix_split_day(divs, [(ts.strftime("%Y-%m-%d"), float(v)) for ts, v in sp[sp > 0].items()])
     since = today - timedelta(days=365)
     ttm = sum(a for ds, a in divs if date.fromisoformat(ds) > since)
     if price <= 0 or ttm <= 0:

@@ -199,3 +199,18 @@ def test_quality_has_no_yield_cap_when_max_yield_is_null_so_a_crash_does_not_dro
     assert {r["code"]: r["reason"] for r in picked} == {"1111": "優良", "3333": "優良", "4444": "高利回り"}
     # 数を書くと、その値が上限
     assert sorted(codes(screen.pick(stats, UNI, {**base, "quality": {**base["quality"], "max_yield": 20}}))) == ["1111", "4444"]
+
+
+def test_stats_from_frame_fixes_a_dividend_on_the_split_day():
+    """分割と同じ日の配当を、Yahooが分割後の額に直さないとき(宝&CO)、候補の段階でも、直してから利回りを出す"""
+    today = date(2026, 12, 22)
+    idx = pd.bdate_range(end=today, periods=300)
+    df = pd.DataFrame({"Close": 1418.0, "Dividends": 0.0, "Stock Splits": 0.0}, index=idx)
+    d1, d2 = idx[idx >= "2026-05-28"][0], idx[idx >= "2026-11-27"][0]
+    df.loc[d1, "Dividends"] = 20.0
+    df.loc[d2, "Dividends"] = 90.0           # 分割前の額のまま
+    df.loc[d2, "Stock Splits"] = 3.0
+    s = screen.stats_from_frame(df, today)
+    assert s["ttm"] == 50.0 and round(s["yield"], 2) == round(50 / 1418 * 100, 2)
+    del df["Stock Splits"]                    # 分割の列がなければ、そのまま(古い形)
+    assert screen.stats_from_frame(df, today)["ttm"] == 110.0

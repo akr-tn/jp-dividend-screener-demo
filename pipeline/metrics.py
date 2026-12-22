@@ -689,7 +689,7 @@ def build(raw, today=None, quality=None):
         **profile_fields(raw.get("profile")),
         "extras": extras,
         "checklist": build_checklist(raw, m),
-        "data_quality": data_quality(m, annual, dv["check"], more, today),   # データの質(取れていない項目・ずれ・特別配当の影響・古さ)。判定には使わない
+        "data_quality": data_quality(m, annual, dv["check"], more, today, raw.get("div_fixes")),   # データの質(取れていない項目・ずれ・特別配当の影響・古さ)。判定には使わない
         "cut_risk": cr,   # 減配リスク(低・中・高)と、その理由。点数には入れない(「高」のときだけ、買い時にしない)
         "signal": signal,
         "annual_dividends": [{"year": y, "dividend": v} for y, v in annual.items()],

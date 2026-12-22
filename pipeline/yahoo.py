@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 import yfinance as yf
 
 from . import parallel
+from .dividends import fix_split_day
 
 JST = timezone(timedelta(hours=9))
 
@@ -193,6 +194,9 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
     if not prices:
         raise NoDataError(f"{code}: 株価が取得できません(上場廃止・コード変更の可能性)")
     divs = [(i.strftime("%Y-%m-%d"), float(v)) for i, v in t.dividends.items() if v > 0]
+    # 株式分割と同じ日の配当は、Yahooが分割後の額に直さないことがある(宝&CO: 中間配当90円が、分割前の額のまま)。ここで直し、直した記録を残す
+    splits = [(i.strftime("%Y-%m-%d"), float(v)) for i, v in hist["Stock Splits"].items() if v > 0] if "Stock Splits" in hist else []
+    divs, div_fixes = fix_split_day(divs, splits)
     # 直近60営業日の平均売買代金(円)=流動性の指標
     recent = hist[["Close", "Volume"]].dropna().tail(60)
     avg_turnover = float((recent["Close"] * recent["Volume"]).mean()) if len(recent) else None
@@ -264,6 +268,7 @@ def fetch(code, policy, name=None, sector=None, size=None, style=None):
     return {
         "code": code, "name": name or info.get("longName") or info.get("shortName") or code,
         "sector": sector or info.get("sector"), "size": size, "style": style, "policy": policy, "prices": prices, "dividends": divs,
+        "div_fixes": div_fixes,   # 分割と同じ日の配当を直した記録 [[日付, Yahooの値, 直した値, 分割の比率]]。なければ空
         "avg_turnover": avg_turnover,
         "profile": profile_from_info(info),
         "fundamentals": fundamentals_from_info(info, calendar_earnings(t) or iso_date(info.get("earningsTimestampStart") or info.get("earningsTimestamp"))),

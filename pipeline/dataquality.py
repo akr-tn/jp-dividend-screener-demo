@@ -42,7 +42,7 @@ def spikes(annual: dict) -> list[tuple[int, float]]:
     return out
 
 
-def data_quality(m: dict, annual: dict, check: dict | None, more: dict | None, today: date) -> dict:
+def data_quality(m: dict, annual: dict, check: dict | None, more: dict | None, today: date, fixes: list | None = None) -> dict:
     """{level, warns, missing, items:[{id,text,sev}]}"""
     fin = bool(m.get("is_financial"))
     items: list[dict] = []
@@ -77,6 +77,10 @@ def data_quality(m: dict, annual: dict, check: dict | None, more: dict | None, t
             items.append(_it("spike", f"{y}年の配当が、前後の年の約{r:.1f}倍(特別配当・記念配当の可能性)。翌年が減配に数えられ、非減配の年数が、そこで切れています", "warn"))
         elif y + 1 in cuts:
             items.append(_it("spike_old", f"{y}年の配当が、前後の年の約{r:.1f}倍(特別配当・記念配当の可能性)。翌年は減配に数えていますが、いまの年数には響きません", "info"))
+
+    # 3.5 株式分割と同じ日の配当を、分割後の額に直した(Yahooが直さないことがある。pipeline/dividends.py の fix_split_day)
+    for d, a, b, r in (fixes or []):
+        items.append(_it("split_div", f"{d}は、株式分割(×{r:g})と同じ日の配当で、Yahooの値({a:g}円)は分割前の額のため、分割後の額({b:g}円)に直しています。会社予想の配当(Yahooの値)は、この間は使いません", "info"))
 
     # 4. 数字のずれ
     po = m.get("payout")
