@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Point } from "../../types";
-import { DEFAULT_LINE_PERIOD, avg5Count, avg5y, pointsPerYear, sigmaInfo, spanYears, yieldGuideLines, type LinePeriod } from "../../lib/yieldLines";
+import { DEFAULT_LINE_PERIOD, avg5Count, avg5y, freqLabel, sigmaInfo, spanYears, yieldGuideLines, type LinePeriod } from "../../lib/yieldLines";
 import { fmt } from "../../lib/format";
 import { yRange } from "./layout";
 import LineChart, { type Band } from "./LineChart";
@@ -63,7 +63,7 @@ export default function YieldChart({ points, avg, buyYield }: { points: Point[];
           </ul>
           <p className="sub yl-note">
             {period === 5 && has5 && <>線(平均・目安・上位)は、直近5年から出した値です。背景の色は、全期間のままです。{" "}</>}
-            背景の色は、σ(この推移の{pointsPerYear(points) === 52 ? "週末" : "月末"}利回りの標準偏差 {fmt(info.sd, 2, "%")}、平均 {fmt(info.mean, 2, "%")})。濃いほど、平均から離れた高い利回りです。
+            背景の色は、σ(この推移の{freqLabel(points) === "月末" ? "月末" : freqLabel(points) === "週ごと" ? "週末" : "日々の"}利回りの標準偏差 {fmt(info.sd, 2, "%")}、平均 {fmt(info.mean, 2, "%")})。濃いほど、平均から離れた高い利回りです。
             {info.z != null && <> いまは、平均{info.z >= 0 ? "+" : "−"}{Math.abs(info.z).toFixed(1)}σ。</>}
             {" "}正規分布なら、+1σを超えるのは約16%、+2σは約2%、+3σは約0.1%ですが、利回りは分布が偏るので、あくまで目安です。線は、過去の順位(上位N%)です。
           </p>

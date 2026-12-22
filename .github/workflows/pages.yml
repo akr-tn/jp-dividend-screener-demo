@@ -83,8 +83,10 @@ jobs:
           # 同業比の基準(東証の業種別PER・PBR)。次の更新で取れなかったときに、前回の値を使うため
           [ -f data/jpx_sector.json ] && git add data/jpx_sector.json
           git rm -q --cached --ignore-unmatch public/data/live_log.json
-          real public/data/etfs.json && git add public/data/etfs.json
-          real public/data/reits.json && git add public/data/reits.json
+          # 米国ETF: 一覧(etfs.json)と、銘柄ごとのファイル(利回りの推移 etf-yield・テクニカル etf-tech。外れた銘柄のファイルの削除も含む)。
+          # J-REIT: 一覧(reits.json)と、銘柄ごとのテクニカル(reit-tech)。ビルド時に取得しない配信先(Vercel)が、これらを読む
+          real public/data/etfs.json && git add -A public/data/etfs.json public/data/etf-yield public/data/etf-tech
+          real public/data/reits.json && git add -A public/data/reits.json public/data/reit-tech
           git diff --cached --quiet && { echo "実データではない、または変更なしなので、コミットしません"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

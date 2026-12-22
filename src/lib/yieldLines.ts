@@ -16,14 +16,22 @@ export const EXTRA_TOPS = [10, 5] as const;
 /** σの帯を出すのに必要な点数(偏差値と同じ。月ごとなら24点=2年) */
 export const SIGMA_MIN_POINTS = 24;
 
-/** 点の間隔: 点と点の間の日数の中央値が10日以下なら、週ごと(1年に約52点)。そうでなければ、月ごと(12点)。
- *  推移が月末ごと(日本株・J-REIT)か、週ごと(米国ETF・米国株)かで、「5年分」「2年分」の点数が変わるため */
+/** 点の間隔: 点と点の間の日数の中央値が、2日以下なら、営業日ごと(1年に約252点)、10日以下なら、週ごと(52点)、そうでなければ、月ごと(12点)。
+ *  推移が月末ごと(日本株・J-REIT)か、日ごと(米国ETF・米国株)か(古いデータは、週ごと)で、「5年分」「2年分」の点数が変わるため */
 export function pointsPerYear(points: Point[]): number {
   if (points.length < 3) return 12;
   const gaps: number[] = [];
   for (let i = 1; i < points.length; i++) gaps.push((+new Date(points[i][0]) - +new Date(points[i - 1][0])) / 86400000);
   gaps.sort((a, b) => a - b);
-  return gaps[Math.floor(gaps.length / 2)] <= 10 ? 52 : 12;
+  const med = gaps[Math.floor(gaps.length / 2)];
+  return med <= 2 ? 252 : med <= 10 ? 52 : 12;
+}
+
+/** 点の間隔を、画面に出す言葉にする(グラフのタイトル・説明) */
+export function freqLabel(points: Point[]): "日ごと" | "週ごと" | "月末" | "" {
+  if (points.length < 3) return "";                   // 点が(まだ)ない・足りないときは、間隔が分からないので、出さない
+  const n = pointsPerYear(points);
+  return n === 252 ? "日ごと" : n === 52 ? "週ごと" : "月末";
 }
 
 /** 平均より上の、σごとの帯(背景に敷く)。濃いほど、平均から離れた、高い利回り */
@@ -72,7 +80,7 @@ export function spanYears(points: Point[]): number {
   return Math.round((+new Date(points[points.length - 1][0]) - +new Date(points[0][0])) / (365.25 * 86400000));
 }
 
-/** 直近5年分の点の数(月ごとなら60、週ごとなら260) */
+/** 直近5年分の点の数(月ごとなら60、週ごとなら260、日ごとなら1,260) */
 export const avg5Count = (points: Point[]): number => Math.round(5 * pointsPerYear(points));
 
 /** 直近5年の利回りの平均。履歴が5年以内なら null(全期間の平均と同じになるため) */

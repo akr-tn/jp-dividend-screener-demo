@@ -7,6 +7,8 @@ import PriceChart from "../../components/charts/PriceChart";
 import YieldChart from "../../components/charts/YieldChart";
 import TechnicalCard from "../detail/TechnicalCard";
 import { useTech } from "../../lib/techData";
+import { useEtfYield } from "../../lib/yieldData";
+import { freqLabel } from "../../lib/yieldLines";
 
 function Kpi({ label, children }: { label: string; children: ReactNode }) {
   return <div className="kpi"><div className="l">{label}</div><div className="v">{children}</div></div>;
@@ -47,8 +49,14 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
   const money = makeMoney(data, ccy);
   const yen = money.ccy === "jpy" && e.jpy ? e.jpy : null;       // 円建ての実績(取れていなければ、ドル建てのまま)
   // 利回りの推移・平均・偏差値・目安は、円のときは、円建ての履歴から出したもの(為替の動きで、ドル建てとは違う)。古いデータにはないので、そのときは、ドル建てのまま
-  const yy = yen && (yen.yield_history?.length ?? 0) > 0 ? yen : null;
-  const yShow = yy ?? { ...m, yield_history: e.yield_history };
+  // 利回りの推移は、新しいデータでは、銘柄ごとのファイル(営業日ごと。約2,500点)を、詳細を開いたときに読む。古いデータは、一覧の中に入っている
+  const inlineYield = (e.yield_history?.length ?? 0) > 0 || (e.jpy?.yield_history?.length ?? 0) > 0;
+  const yf = useEtfYield(e.symbol, !inlineYield);
+  const baseHist = inlineYield ? (e.yield_history ?? []) : (yf.data?.base ?? []);
+  const jpyHist = inlineYield ? (e.jpy?.yield_history ?? []) : (yf.data?.jpy ?? []);
+  const yLoading = !inlineYield && yf.status === "loading";
+  const yy = yen && jpyHist.length > 0 ? { ...yen, yield_history: jpyHist } : null;
+  const yShow = yy ?? { ...m, yield_history: baseHist };
   const techFile = useTech("etf", e.symbol);                     // テクニカルは、別のファイル(一覧に入れない)。表示の通貨に合わせる(円建ては、円に換算した日足から)
   const tech = (yen ? techFile?.jpy : techFile?.base) ?? null;
   const ret = (k: "ret_1y" | "ret_3y" | "ret_5y") => (yen ? yen[k] : m[k]);
@@ -89,7 +97,11 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
 
       {/* 3つのグラフは、詳細の先頭に(広い画面では、横に3つ。スマホでは、縦に並ぶ) */}
       <div className="two charts">
-        <Card title={`利回りの推移(過去${yShow.yield_years ?? "-"}年・週ごと・${yy ? "円建て" : yen ? "ドル建て(円建ては、次の更新から)" : "ドル建て"})`}><YieldChart points={yShow.yield_history ?? []} avg={yShow.yield_avg} buyYield={yShow.buy_yield} /></Card>
+        <Card title={`利回りの推移(過去${yShow.yield_years ?? "-"}年・${[freqLabel(yShow.yield_history ?? []), yy ? "円建て" : yen && !yLoading ? "ドル建て(円建ては、次の更新から)" : "ドル建て"].filter(Boolean).join("・")})`}>
+          {yLoading ? <div className="skeleton" role="status" aria-live="polite">利回りの推移を読み込み中…</div>
+            : yf.status === "error" ? <p className="hold-error" role="alert">利回りの推移を読み込めません。<button type="button" className="retry" onClick={yf.retry}>やり直す</button></p>
+            : <YieldChart points={yShow.yield_history ?? []} avg={yShow.yield_avg} buyYield={yShow.buy_yield} />}
+        </Card>
         <Card title={`年間の分配金(暦年・${unit})`}><BarChart rows={yen ? yen.annual_dividends : e.annual_dividends} digits={yen ? 0 : 2} /></Card>
         <Card title={`株価推移(${unit})`}><PriceChart points={yen ? yen.price_history : e.price_history} ma={tech?.ma} unit={unit} /></Card>
       </div>

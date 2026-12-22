@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Point } from "../types";
-import { avg5y, pointsPerYear, quantile, sigmaInfo, spanYears, yieldGuideLines } from "./yieldLines";
+import { avg5Count, avg5y, freqLabel, pointsPerYear, quantile, sigmaInfo, spanYears, yieldGuideLines } from "./yieldLines";
 
 const pts = (vs: number[]): Point[] => vs.map((v, i) => [`2020-${String((i % 12) + 1).padStart(2, "0")}-28`, v]);
 
@@ -119,6 +119,24 @@ describe("週ごとの推移(米国ETF・米国株)", () => {
     expect(pointsPerYear(pts521)).toBe(52);
     expect(pointsPerYear(pts([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]))).toBe(12);
     expect(pointsPerYear([])).toBe(12);
+  });
+  it("営業日ごと(土日を除く)は、252点/年。5年は1,260点、σの帯は504点(2年)から", () => {
+    const daily = (n: number, f: (i: number) => number): Point[] => {
+      const out: Point[] = []; const d = new Date("2016-12-01T00:00:00Z");
+      while (out.length < n) { if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) out.push([d.toISOString().slice(0, 10), f(out.length)]); d.setUTCDate(d.getUTCDate() + 1); }
+      return out;
+    };
+    const d2500 = daily(2500, (i) => (i < 1240 ? 2 : 4));
+    expect(pointsPerYear(d2500)).toBe(252);
+    expect(freqLabel(d2500)).toBe("日ごと");
+    expect(freqLabel(pts521)).toBe("週ごと");
+    expect(freqLabel([])).toBe("");                                // 点がまだない(読み込み中)ときは、出さない
+    expect(freqLabel(pts([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]))).toBe("月末");
+    expect(avg5Count(d2500)).toBe(1260);
+    expect(avg5y(d2500)).toBe(4);                                  // 直近1,260点は、すべて4
+    expect(avg5y(daily(1260, () => 3))).toBeNull();                // 5年ちょうどなら、全期間の平均と同じなので、null
+    expect(sigmaInfo(daily(503, (i) => i % 7))).toBeNull();        // 2年(504点)に満たない
+    expect(sigmaInfo(daily(504, (i) => i % 7))).not.toBeNull();
   });
   it("avg5y: 直近5年(260点)の平均。履歴が5年以内なら null", () => {
     expect(avg5y(pts521)).toBe(4);

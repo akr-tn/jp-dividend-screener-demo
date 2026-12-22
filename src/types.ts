@@ -494,7 +494,8 @@ export interface Etf {
   currency: string; inception: string | null; history_start: string; history_years: number;
   description: string | null;
   metrics: EtfMetrics;
-  yield_history: Point[]; price_history: Point[]; annual_dividends: AnnualDividend[];
+  /** 利回りの推移。新しいデータは、一覧に入れず、銘柄ごとのファイル(data/etf-yield/<コード>.json)に出す。古いデータ(一覧の中に入っている)だけ、ある */
+  yield_history?: Point[]; price_history: Point[]; annual_dividends: AnnualDividend[];
   /** 円建て(その日の為替で換算した実績)。為替が取れなかった回は null */
   jpy: EtfJpy | null;
   top_holdings: EtfHolding[]; sectors: EtfSector[];
@@ -513,7 +514,7 @@ export interface UsCompany {
 export interface EtfGroup { name: string; note: string }
 /** 円建ての実績。株価・分配金は、その日(払った日)の円/ドルで換算している */
 export interface EtfJpy {
-  /** 円建ての利回りの推移(月末。ドル建てと同じ期間)と、そこから出した平均・偏差値・目安(買い時)。目安株価は円。古いデータには、ない */
+  /** 円建ての利回りの推移(ドル建てと同じ日付。新しいデータは、銘柄ごとのファイルにあって、ここにはない)と、そこから出した平均・偏差値・目安(買い時)。目安株価は円。古いデータには、ない */
   yield_history?: Point[]; yield_avg?: number | null; yield_years?: number | null; yield_dev?: number | null;
   buy_yield?: number | null; buy_price?: number | null; to_buy_pct?: number | null;
   ttm_dividend: number | null;

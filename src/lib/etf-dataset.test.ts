@@ -1,8 +1,20 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 // Python(pipeline.etf)が出力する etfs.json と、src/types.ts の型(Etf)が食い違っていないかの契約テスト
 const data = JSON.parse(readFileSync("public/data/etfs.json", "utf-8"));
+
+/** 利回りの推移の点数。新しいデータは、銘柄ごとのファイル(etf-yield/<コード>.json。日付の列 d・ドル建て u・円建て j)。古いデータは、一覧の中。
+ *  ファイルの中身は、列の長さがそろっているかも確かめる */
+function yieldPoints(e: { symbol: string; yield_history?: unknown[] }): number {
+  if (e.yield_history) return e.yield_history.length;
+  const f = `public/data/etf-yield/${e.symbol}.json`;
+  if (!existsSync(f)) return 0;
+  const y = JSON.parse(readFileSync(f, "utf-8"));
+  expect(y.u.length, `${e.symbol} の u と d の長さ`).toBe(y.d.length);
+  if (y.j) expect(y.j.length, `${e.symbol} の j と日付の長さ`).toBe((y.dj ?? y.d).length);
+  return y.d.length;
+}
 
 const METRIC_KEYS = [
   "price", "price_date", "ttm_dividend", "yield", "yield_yahoo", "yield_avg", "yield_years", "yield_dev",
@@ -28,8 +40,8 @@ describe("public/data/etfs.json", () => {
       expect(seen.has(e.symbol), `${e.symbol} の重複`).toBe(false);
       seen.add(e.symbol);
       expect(e.metrics.price).toBeGreaterThan(0);
-      if (e.group === "金(ゴールド)") expect(e.yield_history, `${e.symbol} は分配金なし`).toEqual([]);   // 金は、分配金が出ないので、利回りの推移がない
-      else expect(e.yield_history.length, `${e.symbol} の利回りの推移`).toBeGreaterThan(0);
+      if (e.group === "金(ゴールド)") expect(yieldPoints(e), `${e.symbol} は分配金なし`).toBe(0);   // 金は、分配金が出ないので、利回りの推移がない
+      else expect(yieldPoints(e), `${e.symbol} の利回りの推移`).toBeGreaterThan(0);
       expect(e.price_history.length).toBeGreaterThan(0);
       for (const a of e.annual_dividends) expect(a).toMatchObject({ year: expect.any(Number), dividend: expect.any(Number) });
       for (const h of e.top_holdings) expect(h).toMatchObject({ symbol: expect.any(String), name: expect.any(String) });
