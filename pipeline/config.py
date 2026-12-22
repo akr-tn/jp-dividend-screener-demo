@@ -138,11 +138,39 @@ def split_technical(items: list[dict], key: str, out_dir: Path) -> list[dict]:
     return lite
 
 
+def split_yield(items: list[dict], key: str, out_dir: Path) -> list[dict]:
+    """利回りの推移(営業日ごと。10年で約2,500点 × ドル・円)を、一覧(etfs.json)から外し、銘柄ごとのファイル
+    (out_dir/<コード>.json = {"d": 日付, "u": ドル建て, "dj": 円建ての日付(ドル建てと違うときだけ), "j": 円建て})に出す。
+    ETFのタブを開くたびに、全銘柄分(数MB)を読まないため(詳細を開いたときだけ、その銘柄の分を読む)。
+    日付は、ドル建てと円建てで同じなので、1つだけ持つ。置き直すたびに、古いファイル(外れた銘柄)は消す。
+    平均・偏差値・目安(買い時)などの数字は、一覧(metrics・jpy)に、そのまま残る。"""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for old in out_dir.glob("*.json"):
+        old.unlink()
+    lite = []
+    for e in items:
+        base = e.get("yield_history") or []
+        jpy = (e.get("jpy") or {}).get("yield_history") or []
+        if base or jpy:
+            body: dict = {"d": [d for d, _ in base], "u": [v for _, v in base]}
+            if jpy:
+                jd = [d for d, _ in jpy]
+                if jd != body["d"]:
+                    body["dj"] = jd
+                body["j"] = [v for _, v in jpy]
+            (out_dir / f"{e[key]}.json").write_text(json.dumps(body, ensure_ascii=False, separators=(",", ":")))
+        e = {k: v for k, v in e.items() if k != "yield_history"}
+        if e.get("jpy"):
+            e["jpy"] = {k: v for k, v in e["jpy"].items() if k != "yield_history"}
+        lite.append(e)
+    return lite
+
+
 def write_etf_dataset(etfs: list[dict], generated, sample: bool, failed: list[str], groups: list[dict],
                       mock: bool = False, fx: dict | None = None, vix: dict | None = None) -> None:
     """米国ETFのデータを public/data/etfs.json に出力する。sample/mock の意味は write_dataset と同じ。"""
     out = {"generated": generated.isoformat(), "sample": sample, "mock": mock, "failed": failed,
-           "fx": fx, "vix": vix, "groups": groups, "etfs": split_technical(etfs, "symbol", ETF_DATA_PATH.parent / "etf-tech")}
+           "fx": fx, "vix": vix, "groups": groups, "etfs": split_yield(split_technical(etfs, "symbol", ETF_DATA_PATH.parent / "etf-tech"), "symbol", ETF_DATA_PATH.parent / "etf-yield")}
     ETF_DATA_PATH.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
 
 

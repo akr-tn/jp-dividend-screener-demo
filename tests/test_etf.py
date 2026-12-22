@@ -408,6 +408,34 @@ def test_technical_goes_to_a_file_per_symbol_not_to_the_list(tmp_path):
     assert list((config.ETF_DATA_PATH.parent / "etf-tech").glob("*.json")) == []
 
 
+def test_yield_history_goes_to_a_file_per_symbol_not_to_the_list(tmp_path):
+    out = etf.build(raw_etf(price=100.0), TODAY, FlatFx())
+    config.write_etf_dataset([out], TODAY, sample=False, failed=[], groups=[])
+    lst = json.loads(config.ETF_DATA_PATH.read_text())["etfs"][0]
+    assert "yield_history" not in lst and "yield_history" not in lst["jpy"]     # 一覧には、入れない(約2,500点×2は、重い)
+    assert lst["metrics"]["yield_avg"] == out["metrics"]["yield_avg"] and lst["jpy"]["yield_avg"] == out["jpy"]["yield_avg"]   # 平均・目安などは、一覧に残る
+    d = config.ETF_DATA_PATH.parent / "etf-yield"
+    assert sorted(p.name for p in d.glob("*.json")) == [f"{out['symbol']}.json"]
+    body = json.loads((d / f"{out['symbol']}.json").read_text())
+    assert [[a, b] for a, b in zip(body["d"], body["u"])] == [list(p) for p in out["yield_history"]]
+    assert "dj" not in body and [[a, b] for a, b in zip(body["d"], body["j"])] == [list(p) for p in out["jpy"]["yield_history"]]   # 日付は共通
+    assert len(body["d"]) > 2400
+    # 置き直すと、外れた銘柄のファイルは消える
+    config.write_etf_dataset([], TODAY, sample=False, failed=[], groups=[])
+    assert list(d.glob("*.json")) == []
+
+
+def test_yield_file_keeps_separate_yen_dates_when_they_differ():
+    from pipeline.config import split_yield
+    import tempfile, pathlib
+    e = {"symbol": "X", "yield_history": [["2026-01-02", 1.0], ["2026-01-05", 2.0]], "jpy": {"yield_history": [["2026-01-05", 2.5]], "yield_avg": 1}}
+    with tempfile.TemporaryDirectory() as t:
+        lite = split_yield([e], "symbol", pathlib.Path(t))
+        body = json.loads((pathlib.Path(t) / "X.json").read_text())
+    assert body == {"d": ["2026-01-02", "2026-01-05"], "u": [1.0, 2.0], "dj": ["2026-01-05"], "j": [2.5]}
+    assert "yield_history" not in lite[0] and lite[0]["jpy"] == {"yield_avg": 1}
+
+
 STOCK_META = {"symbol": "KO", "name": "コカ・コーラ", "group": "個別株(定番の高配当・増配)", "kind": "stock"}
 STOCK_INFO = {"sector": "Consumer Defensive", "industry": "Beverages - Non-Alcoholic", "marketCap": 3.0e11, "trailingPE": 24.567, "priceToBook": 11.234,
               "returnOnEquity": 0.4123, "payoutRatio": 0.6789, "trailingEps": 2.9, "dividendRate": 1.94, "fiveYearAvgDividendYield": 3.12,
@@ -495,13 +523,13 @@ def test_build_adds_yen_yield_history_from_the_fx_of_each_day_over_the_same_mont
     assert j["yield_avg"] != weak["metrics"]["yield_avg"]
 
 
-def test_us_yield_history_is_weekly_by_default_and_reit_stays_monthly():
+def test_us_yield_history_is_daily_by_default_and_reit_stays_monthly():
     from pipeline import reit
     raw = raw_etf(price=100.0, quarterly=1.0)
     us = etf.build(raw, TODAY, etf.Fx(fx_rates()))
     n_us, n_yen = len(us["yield_history"]), len(us["jpy"]["yield_history"])
-    assert 480 <= n_us <= 540 and n_yen == n_us                               # 10年で約520点(週ごと)。円建ても、同じ日付
-    assert 2400 <= len(etf.build(raw, TODAY, etf.Fx(fx_rates()), yield_freq="day")["yield_history"]) <= 2650   # 営業日ごと(約2,500点)にもできる(まだ使わない)
+    assert 2400 <= n_us <= 2650 and n_yen == n_us                             # 10年で約2,500点(営業日ごと)。円建ても、同じ日付
+    assert 480 <= len(etf.build(raw, TODAY, etf.Fx(fx_rates()), yield_freq="week")["yield_history"]) <= 540   # 週ごと(約520点)にもできる
     assert us["yield_history"][0][1] == pytest.approx(4.0, abs=1.01)          # 設立1年目も、外さずに含める(外す処理は、使わない)
     assert [d for d, _ in us["jpy"]["yield_history"]] == [d for d, _ in us["yield_history"]]
     assert us["metrics"]["yield_years"] == 10 and us["metrics"]["buy_yield"] is not None
