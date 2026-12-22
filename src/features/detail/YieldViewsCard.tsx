@@ -24,7 +24,7 @@ export default function YieldViewsCard({ stock: s, est }: { stock: Stock; est?: 
       <div className="yv">
         {row("直近12か月", m.ttm_dividend, m.yield, "今日から1年さかのぼって、権利落ちした配当の合計。増配した直後は、古い額が混ざります")}
         {row(`前期の実績${fyLabel}`, m.fy_dividend, m.fy_yield, "直近の確定した決算期の、通期の配当。確定した値で、増配した直後は、いまより低く出ます")}
-        {row(`今期の見込み${estLabel}${company ? "・会社予想" : "・推定"}`, m.est_dividend, m.est_yield,
+        {row(`今期の見込み${estLabel}`, m.est_dividend, m.est_yield,
           company
             ? `会社予想(決算短信${f ? `・${f.t.replaceAll("-", "/")}発表` : ""}): 年間 ${fmt(f?.annual ?? m.est_dividend, 1, "円")}${f?.interim != null && f.year_end != null ? `(中間 ${fmt(f.interim, 1, "円")} + 期末の予想 ${fmt(f.year_end, 1, "円")})` : ""}`
             : est ? `推定: 今期すでに権利落ちした分 ${fmt(est.confirmed, 1, "円")}(${est.n_confirmed}回)+ 去年の、同じ時期の残り ${fmt(est.remaining, 1, "円")}(${est.n_remaining}回)`

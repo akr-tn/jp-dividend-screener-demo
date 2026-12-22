@@ -472,3 +472,21 @@ def test_reuse_from_old_cache_without_time_keeps_none(env, monkeypatch):
     monkeypatch.setenv("FETCH_MODE", "reuse")
     fetch.main()
     assert read(env)["generated_at"] is None
+
+
+def test_company_forecast_file_feeds_this_years_dividend_estimate(env, monkeypatch):
+    """会社予想(dividend_forecast.json)が、今期の見込みに使われる。ファイルのない銘柄は、推定のまま"""
+    tickers = [{"code": "8058", "name": "三菱商事"}, {"code": "9433", "name": "KDDI"}]
+    fake_fetch(monkeypatch, tickers, [])
+    monkeypatch.setenv("FETCH_MODE", "refresh")
+    fetch.main()
+    base = {s["code"]: s for s in read(env)["stocks"]}
+    label = str(date.fromisoformat(read(env)["generated"]).year + (1 if date.fromisoformat(read(env)["generated"]).month > base["8058"]["metrics"]["fy_month"] else 0))
+    assert base["8058"]["metrics"]["est_src"] == "estimate"
+    fetch.FORECAST_PATH.write_text(json.dumps({"items": {"8058": {label: {"annual": 9999.0, "interim": 10.0, "year_end": 9989.0, "t": "2026-11-13", "id": "1", "doc": "決算短信"}}}, "seen": {}}))
+    fetch.main()
+    got = {s["code"]: s for s in read(env)["stocks"]}
+    assert got["8058"]["metrics"]["est_src"] == "company" and got["8058"]["metrics"]["est_dividend"] == 9999.0
+    assert got["9433"]["metrics"]["est_src"] == "estimate"
+    d = json.loads((env / "stock" / "8058.json").read_text())
+    assert d["dividend_est"]["source"] == "company" and d["dividend_est"]["forecast"]["annual"] == 9999.0
