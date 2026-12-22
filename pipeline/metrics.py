@@ -550,18 +550,27 @@ def _price_stats(m, raw, prices, px, today):
     m["price_chg_1y"] = price_change_1y(prices, today)
 
 
-def _fiscal_view(m, annual, check, divs, today, fy, px):
+def _fiscal_view(m, annual, check, divs, today, fy, px, forecast=None):
     """決算期ベースの配当と利回り(直近12か月の利回りとは別に、前期の通期実績と、今期の見込みを出す)。
 
     前期実績 = 直近の確定した決算期(今期のひとつ前)の年間配当。配当を出さなかった期は、実績なし。
-    今期の見込み = 今期の確定分 + 前年同時期の残り(dividends.fiscal_estimate。推定で、会社の予想ではない)。
-    作るキー: fy_year, fy_dividend, fy_yield, est_dividend, est_yield。内訳(est。詳細用)を返す。
+    今期の見込み = 会社予想があれば、その年間配当(決算短信から。pipeline/forecast.py)。なければ、今期の確定分 + 前年同時期の残り(dividends.fiscal_estimate。推定)。
+    会社予想が、すでに確定した分より少ないとき(予想が古い・特別配当)は、確定した分を下限にする。
+    作るキー: fy_year, fy_dividend, fy_yield, est_dividend, est_yield, est_src("company" か "estimate")。内訳(est。詳細用)を返す。
     prior_irregular: 前の期が、特別配当・回数の増加と見られる期(連続増配の数えから飛ばした期)だと、見込みが多めになりうる。"""
     est = dividend_calc.fiscal_estimate(divs, today, fy)
     prior = annual.get(est["fy"] - 1) if est else None
     m["fy_year"] = est["fy"] - 1 if prior else None
     m["fy_dividend"] = round(prior, 2) if prior else None
     m["fy_yield"] = round(prior / px * 100, 3) if prior and px else None
+    fc = (forecast or {}).get(str(est["fy"])) if est else None
+    if est:
+        est["source"] = "estimate"
+        if fc and fc.get("annual") is not None:     # 会社予想(決算短信)があれば、それを使う
+            est["source"] = "company"
+            est["forecast"] = {k: fc.get(k) for k in ("annual", "interim", "year_end", "t", "doc")}
+            est["est"] = round(max(fc["annual"], est["confirmed"]), 4)
+    m["est_src"] = est["source"] if est else None
     m["est_dividend"] = round(est["est"], 2) if est else None
     m["est_yield"] = round(est["est"] / px * 100, 3) if est and px else None
     if est:
@@ -642,7 +651,7 @@ def build(raw, today=None, quality=None):
         "pbr_vs_sector": None,
     }
     m["buy_yield"], m["buy_price"], m["to_buy_pct"] = buy_line(yv, ttm, px)
-    est = _fiscal_view(m, annual, dv["check"], divs, today, fy, px)
+    est = _fiscal_view(m, annual, dv["check"], divs, today, fy, px, raw.get("div_forecast"))
     fin_eps = with_eps(raw.get("financials", []), raw.get("balance", []))
     _valuation_vs_self(m, raw, prices, fin_eps)
     _price_stats(m, raw, prices, px, today)

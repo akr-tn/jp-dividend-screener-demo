@@ -172,3 +172,25 @@ def test_fiscal_estimate_year_end_day_and_leap_day():
     e = dv.fiscal_estimate(divs, date(2026, 12, 31), 12)
     assert e["fy"] == 2026 and e["confirmed"] == 45.0       # 12月31日は、2026年12月期の最後の日(終わっていない)
     assert dv._years_ago(date(2028, 2, 29)) == date(2027, 2, 28)
+
+
+def test_fiscal_view_uses_company_forecast_when_available_and_floors_at_confirmed():
+    from datetime import date
+    from pipeline.metrics import _fiscal_view
+    divs = [("2025-03-28", 30.0), ("2025-09-29", 20.0), ("2026-03-30", 35.0), ("2026-09-29", 25.0)]
+    annual = {2025: 50.0, 2026: 60.0}
+    fcst = {"2027": {"annual": 100.0, "interim": 25.0, "year_end": 75.0, "t": "2026-11-13", "id": "1", "doc": "2027年3月期 第2四半期決算短信"}}
+    m = {}
+    est = _fiscal_view(m, annual, {"skipped": []}, divs, date(2026, 12, 22), 3, 1000.0, fcst)
+    assert est["source"] == "company" and est["est"] == 100.0 and est["forecast"]["year_end"] == 75.0
+    assert (m["est_dividend"], m["est_yield"], m["est_src"]) == (100.0, 10.0, "company")
+    assert (m["fy_year"], m["fy_dividend"]) == (2026, 60.0)       # 前期の実績は、会社予想と関係なく、確定した値
+    # 会社予想が、確定した分より少ないときは、確定した分を下限にする
+    m = {}
+    est = _fiscal_view(m, annual, {"skipped": []}, divs, date(2026, 12, 22), 3, 1000.0, {"2027": {"annual": 10.0, "t": "2026-05-01", "id": "2"}})
+    assert est["est"] == 25.0 and est["source"] == "company"
+    # 会社予想が、ほかの決算期のものなら使わず、推定のまま
+    m = {}
+    est = _fiscal_view(m, annual, {"skipped": []}, divs, date(2026, 12, 22), 3, 1000.0, {"2026": {"annual": 999.0, "t": "2026-05-01", "id": "3"}})
+    assert est["source"] == "estimate" and est["est"] == 60.0 and m["est_src"] == "estimate"
+    assert _fiscal_view({}, annual, {"skipped": []}, divs, date(2026, 12, 22), 3, 1000.0, None)["source"] == "estimate"

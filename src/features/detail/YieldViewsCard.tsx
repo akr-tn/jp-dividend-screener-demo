@@ -9,6 +9,8 @@ export default function YieldViewsCard({ stock: s, est }: { stock: Stock; est?: 
   if (m.fy_yield == null && m.est_yield == null) return null;
   const fyLabel = m.fy_year == null ? "" : `(${m.fy_year}年${m.fy_month}月期)`;
   const estLabel = est ? `(${est.fy}年${m.fy_month}月期)` : "";
+  const company = (est?.source ?? m.est_src) === "company";
+  const f = est?.forecast;
   const row = (name: string, dps: number | null | undefined, y: number | null | undefined, note: string) => (
     <div className="yv-row">
       <div className="yv-name">{name}</div>
@@ -23,12 +25,14 @@ export default function YieldViewsCard({ stock: s, est }: { stock: Stock; est?: 
         {row("直近12か月", m.ttm_dividend, m.yield, "今日から1年さかのぼって、権利落ちした配当の合計。増配した直後は、古い額が混ざります")}
         {row(`前期の実績${fyLabel}`, m.fy_dividend, m.fy_yield, "直近の確定した決算期の、通期の配当。確定した値で、増配した直後は、いまより低く出ます")}
         {row(`今期の見込み${estLabel}`, m.est_dividend, m.est_yield,
-          est ? `推定: 今期すでに権利落ちした分 ${fmt(est.confirmed, 1, "円")}(${est.n_confirmed}回)+ 去年の、同じ時期の残り ${fmt(est.remaining, 1, "円")}(${est.n_remaining}回)`
-              : "推定: 今期すでに権利落ちした分 + 去年の、同じ時期の残り")}
+          company
+            ? `会社予想(決算短信${f ? `・${f.t.replaceAll("-", "/")}発表` : ""}): 年間 ${fmt(f?.annual ?? m.est_dividend, 1, "円")}${f?.interim != null && f.year_end != null ? `(中間 ${fmt(f.interim, 1, "円")} + 期末の予想 ${fmt(f.year_end, 1, "円")})` : ""}`
+            : est ? `推定: 今期すでに権利落ちした分 ${fmt(est.confirmed, 1, "円")}(${est.n_confirmed}回)+ 去年の、同じ時期の残り ${fmt(est.remaining, 1, "円")}(${est.n_remaining}回)`
+                  : "推定: 今期すでに権利落ちした分 + 去年の、同じ時期の残り")}
         {m.fwd_yield != null && row("会社予想(Yahoo)", m.fwd_dps, m.fwd_yield, `Yahooの予想の年間配当。${m.fwd_warn ? "実績と大きく違うので、分割・特別配当で、ずれている可能性があります" : "分割・特別配当で、ずれることがあります"}`)}
       </div>
-      {est?.prior_irregular && <p className="sub">前の期に、特別配当(または、配当の回数の増加)があったため、今期の見込みは、多めに出ている可能性があります。</p>}
-      <p className="sub">今期の見込みは、会社の発表ではなく、去年と同じ時期に同じ額が出るとした推定です(増配・減配・特別配当は、反映しません)。長く持つ前提で見るときは、「前期の実績」と「今期の見込み」を、いまの利回りと見比べてください。投資助言ではありません。</p>
+      {!company && est?.prior_irregular && <p className="sub">前の期に、特別配当(または、配当の回数の増加)があったため、今期の見込みは、多めに出ている可能性があります。</p>}
+      <p className="sub">{company ? "今期の見込みは、会社が決算短信で発表した、今期の年間の配当の予想です(のちに修正されることがあります)。" : "今期の見込みは、会社の発表ではなく、去年と同じ時期に同じ額が出るとした推定です(増配・減配・特別配当は、反映しません。会社の予想が取れた銘柄は、その予想を使います)。"}長く持つ前提で見るときは、「前期の実績」と「今期の見込み」を、いまの利回りと見比べてください。投資助言ではありません。</p>
     </div>
   );
 }

@@ -7,8 +7,8 @@ import time
 from collections import Counter
 from datetime import date
 
-from . import disclosure, etf, jpx_sector, parallel, rawcache, reit, sample, screen, yahoo
-from .config import DISCLOSURE_PATH, JPX_SECTOR_PATH, RAW_PATH, load_screening, load_tickers, now_jst, write_dataset
+from . import disclosure, etf, forecast, jpx_sector, parallel, rawcache, reit, sample, screen, yahoo
+from .config import DISCLOSURE_PATH, FORECAST_PATH, JPX_SECTOR_PATH, RAW_PATH, load_screening, load_tickers, now_jst, write_dataset
 from .metrics import build
 from .relative import annotate
 from .yahoo import fetch_retry
@@ -272,7 +272,13 @@ def main():
         fetched_at = now_jst()   # 取得し終えた時刻(全取得は30分ほどかかるので、始めた時刻ではなく、終わった時刻)
         rawcache.save(RAW_PATH, records, failed, fetched_on, full_on, fetched_at)
     # 計算は取得日を基準にする(保存済みの生データを後日使っても、株価の日付と窓がずれないように)
-    stocks = [build(with_current_meta(r), fetched_on, quality=quality) for r in records]
+    try:   # 会社予想の配当(決算短信)。計算の前に、新しい分を足す。取れなくても、前回の分で計算する(更新は止めない)
+        r = forecast.update(FORECAST_PATH, {x["tk"]["code"] for x in records}, fetched_on)
+        print(f"INFO FORECAST: {r}")
+    except Exception as e:   # noqa: BLE001
+        print(f"WARN FORECAST: skipped ({type(e).__name__}: {e})")
+    fcs = forecast.load(FORECAST_PATH)
+    stocks = [build({**with_current_meta(r), "div_forecast": fcs.get(r["tk"]["code"])}, fetched_on, quality=quality) for r in records]
     annotate(stocks, jpx_sector.get_baseline(JPX_SECTOR_PATH))  # 業種内の相対評価(全銘柄が揃ってから。基準は東証の業種別PER・PBR。取れなければ前回の値か、取得銘柄どうしの中央値)
     write_dataset(stocks, fetched_on, sample=False, failed=failed, quality=quality, generated_at=fetched_at, track_changes=changed)
     try:   # 配当の発表(適時開示)。取れなくても、更新は止めない
