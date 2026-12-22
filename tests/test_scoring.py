@@ -378,3 +378,17 @@ def test_high_cut_risk_blocks_buy_but_keeps_raw_score():
     assert hi["score"] == WARNING_CAP and hi["label"] == "検討"
     low_raw = buy_signal({"nocut_years": 5, "increase_years": 1}, "高")      # 素点が上限より低ければ、点数は動かない
     assert low_raw["score"] == low_raw["raw_score"] < WARNING_CAP
+
+
+def test_growth_parts_split_the_growth_group_without_moving_any_score():
+    from pipeline.scoring import GROWTH_PARTS, WEIGHTS, GROUP_NOMINAL
+    # 内訳の7つのルールは、成長性の配点(30)と、ちょうど同じ(内訳を足しても、引いても、点は動かない)
+    assert sum(WEIGHTS[n] for _, _, names in GROWTH_PARTS for n in names) == GROUP_NOMINAL["growth"]
+    sig = buy_signal(GOOD)
+    parts = {p["key"]: p for p in sig["growth_parts"]}
+    assert set(parts) == {"outlook", "quality"}
+    assert all(p["score"] is None or 0 <= p["score"] <= 100 for p in parts.values())
+    from pipeline.scoring import OUTLOOK_RULES, part_score
+    assert part_score({}, OUTLOOK_RULES) == (None, 0.0)                    # 1つも使えなければ、点は出さない
+    one = OUTLOOK_RULES[0]
+    assert part_score({one: WEIGHTS[one] / 2}, OUTLOOK_RULES) == (50, round(WEIGHTS[one] / 17, 2))   # 取れたルールの満点で割る(欠損で不利にしない)

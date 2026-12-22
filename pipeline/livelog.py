@@ -213,6 +213,25 @@ def risk_keys(record: dict) -> dict[str, str]:
     return out
 
 
+OUTLOOK_KEY = ("gl", "gm", "gh")      # 増配の見込み 低 / 中 / 高(判定の区分とは別の分け方)
+
+
+def outlook_keys(record: dict) -> dict[str, str]:
+    """{コード: gl / gm / gh}。「増配の見込み」(成長性のうち、配当の成長・連続増配・利益成長・EPS成長)の点の帯。
+    記録の「ルールごとの点」から、あとで計算する(帯の線を変えても、計算し直せるように)。使えた配点が少ない銘柄・この項目がない記録は、入らない"""
+    from .scoring import OUTLOOK_BANDS, OUTLOOK_MIN_AVAILABLE, OUTLOOK_RULES, part_score
+    ids = record.get("r") or []
+    out = {}
+    for code, row in (record.get("rows") or {}).items():
+        pts = row[8] if len(row) > 8 and isinstance(row[8], list) else []
+        by = {n: p for n, p in zip(ids, pts) if p is not None and n in OUTLOOK_RULES}
+        score, avail = part_score(by, OUTLOOK_RULES)
+        if score is None or avail < OUTLOOK_MIN_AVAILABLE:
+            continue
+        out[code] = OUTLOOK_KEY[0] if score < OUTLOOK_BANDS[0] else OUTLOOK_KEY[1] if score < OUTLOOK_BANDS[1] else OUTLOOK_KEY[2]
+    return out
+
+
 def summary(record: dict) -> dict[str, tuple]:
     """集計に使う項目だけ: {コード: (区分, 株価, 年間配当)}。ファイルごとの見出しで探すので、指標の一覧が変わっても読める"""
     keys = record.get("m") or []

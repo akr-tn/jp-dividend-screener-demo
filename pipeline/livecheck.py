@@ -20,9 +20,12 @@ DIV_CHANGE = 3.0            # 直近12か月の配当額が、これ(%)以上、
 MAX_ABS_RETURN = 300.0      # 分割などで、株価の基準がずれた疑いのある値(±300%超)は、集計から外す
 TIERS = ("q", "b", "c", "w", "x")      # 厳選 / 候補 / 注目 / 様子見 / 見送り
 RISKS = ("rl", "rm", "rh")             # 減配リスク 低 / 中 / 高(判定の区分とは別の分け方。同じ銘柄が、両方に入る)
+OUTLOOKS = ("gl", "gm", "gh")          # 増配の見込み 低 / 中 / 高(成長性のうち、配当の成長・連続増配・利益成長・EPS成長の点の帯。判定の区分とは別の分け方)
 GROUPS = [("q", "厳選"), ("b", "候補"), ("qb", "候補以上"), ("c", "注目"), ("w", "様子見"), ("x", "見送り"), ("all", "全体"),
-          ("rl", "減配リスク低"), ("rm", "減配リスク中"), ("rh", "減配リスク高")]
-MEMBERS = {"q": ("q",), "b": ("b",), "qb": ("q", "b"), "c": ("c",), "w": ("w",), "x": ("x",), "all": TIERS, "rl": ("rl",), "rm": ("rm",), "rh": ("rh",)}
+          ("rl", "減配リスク低"), ("rm", "減配リスク中"), ("rh", "減配リスク高"),
+          ("gl", "増配の見込み低"), ("gm", "増配の見込み中"), ("gh", "増配の見込み高")]
+MEMBERS = {"q": ("q",), "b": ("b",), "qb": ("q", "b"), "c": ("c",), "w": ("w",), "x": ("x",), "all": TIERS, "rl": ("rl",), "rm": ("rm",), "rh": ("rh",),
+           "gl": ("gl",), "gm": ("gm",), "gh": ("gh",)}
 
 
 def _day_cells(old: dict, new: dict, days: int, keys: tuple = TIERS) -> dict[str, tuple]:
@@ -61,12 +64,13 @@ def _merge(cells: dict[str, tuple], members: tuple) -> tuple | None:
 
 def evaluate(live_dir: Path, today: str) -> dict:
     days = livelog.list_days(live_dir)
-    recs, risks = {}, {}
+    recs, risks, outlooks = {}, {}, {}
     for d in days:
         r = livelog.read_day(live_dir, d)
         if r:
             recs[d] = livelog.summary(r)
             risks[d] = livelog.risk_keys(r)
+            outlooks[d] = livelog.outlook_keys(r)
     dates = sorted(recs)
     ords = [date.fromisoformat(d).toordinal() for d in dates]
     # (月, 区分のグループ, k) → 日ごとの値の一覧
@@ -82,6 +86,8 @@ def evaluate(live_dir: Path, today: str) -> dict:
             cells = _day_cells(recs[d], recs[dates[j]], ords[j] - ords[i])
             rold = {c: (risks[d][c], v[1], v[2]) for c, v in recs[d].items() if c in risks[d]}      # 減配リスクで分けたもの
             cells.update(_day_cells(rold, recs[dates[j]], ords[j] - ords[i], RISKS))
+            gold = {c: (outlooks[d][c], v[1], v[2]) for c, v in recs[d].items() if c in outlooks[d]}      # 増配の見込みで分けたもの
+            cells.update(_day_cells(gold, recs[dates[j]], ords[j] - ords[i], OUTLOOKS))
             allv = _merge(cells, MEMBERS["all"])
             if not allv:
                 continue
