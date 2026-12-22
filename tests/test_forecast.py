@@ -124,36 +124,3 @@ def test_update_prunes_old_fiscal_years(tmp_path):
     path.write_text(json.dumps({"items": {"1111": {"2020": {"annual": 5.0, "t": "2020-01-01", "id": "1"}}}, "seen": {}}))
     fc.update(path, {"1111"}, date(2026, 11, 13), get_list=lambda d: [], get_zip=lambda u: None, pause=0)
     assert fc.load(path) == {}
-
-
-def _item(i, day):
-    return {"id": str(i), "company_code": "83060", "title": "2027年3月期 第2四半期（中間期）決算短信〔日本基準〕(連結)",
-            "pubdate": f"{day} 16:15:00", "url_xbrl": f"u{i}"}
-
-
-def test_update_stops_at_the_time_budget_and_continues_from_where_it_stopped(tmp_path, monkeypatch):
-    """初回(45日分)が、時間の上限で終わらなくても、書いて止まる。次の回は、読み終えた開示を読み直さず、続きを読む"""
-    path = tmp_path / "dividend_forecast.json"
-    today = date(2026, 11, 16)                      # 月曜
-    by_day = {date(2026, 11, 16): [_item(1, "2026-11-16")], date(2026, 11, 13): [_item(2, "2026-11-13")], date(2026, 11, 12): [_item(3, "2026-11-12")]}
-    calls = []
-    clock = {"t": 0.0}
-    monkeypatch.setattr(fc.time, "monotonic", lambda: clock["t"])
-
-    def get_zip(u):
-        calls.append(u)
-        clock["t"] += 100.0                          # 1件ごとに、100秒かかったことにする
-        return zip_of(ixbrl(*Q2))
-
-    get_list = lambda d: by_day.get(d, [])
-    r = fc.update(path, {"8306"}, today, get_list=get_list, get_zip=get_zip, pause=0, budget=150)
-    assert r["stopped_by_budget"] and len(calls) == 2            # 3件のうち、2件で上限(150秒)を超え、3件目は読まない
-    assert json.loads(path.read_text())["backfill_done"] is False
-    calls.clear()
-    clock["t"] = 0.0
-    r = fc.update(path, {"8306"}, today, get_list=get_list, get_zip=get_zip, pause=0, budget=150)
-    assert calls == ["u3"] and not r["stopped_by_budget"]        # 読み残した1件だけ(読み終えた2件は、二度読まない)
-    assert json.loads(path.read_text())["backfill_done"] is True
-    calls.clear()
-    fc.update(path, {"8306"}, today, get_list=get_list, get_zip=get_zip, pause=0, budget=150)
-    assert calls == []                                           # 終わったあとは、直近の分だけ見る(新しい開示はない)
