@@ -490,3 +490,21 @@ def test_company_forecast_file_feeds_this_years_dividend_estimate(env, monkeypat
     assert got["9433"]["metrics"]["est_src"] == "estimate"
     d = json.loads((env / "stock" / "8058.json").read_text())
     assert d["dividend_est"]["source"] == "company" and d["dividend_est"]["forecast"]["annual"] == 9999.0
+
+
+def test_forecast_is_fetched_by_update_and_refresh_but_not_by_reuse(seeded, monkeypatch):
+    """main への反映のたびに走る reuse は、保存済みのデータで計算し直すだけ。会社予想の取り込み(通信)は、しない"""
+    from pipeline import forecast
+    env, log = seeded                                   # 全取得(refresh)のあと、update に切り替えた状態
+    calls = []
+    monkeypatch.setattr(forecast, "update", lambda *a, **k: calls.append(1) or {})
+    fake_light(monkeypatch, [])
+    set_today(monkeypatch, TODAY + timedelta(days=1))
+    fetch.main()                                        # update
+    assert calls == [1]
+    monkeypatch.setenv("FETCH_MODE", "reuse")
+    fetch.main()
+    assert calls == [1]                                 # reuse では、増えない
+    monkeypatch.setenv("FETCH_MODE", "refresh")
+    fetch.main()                                        # refresh(全取得)
+    assert calls == [1, 1]
