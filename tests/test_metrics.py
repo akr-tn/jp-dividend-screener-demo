@@ -545,3 +545,18 @@ def test_yield_history_in_yen_uses_the_rate_of_the_payment_day_and_of_the_month_
     assert usd["2026-02-28"] == usd["2026-05-31"] == 4.0                       # ドル建ては、為替で動かない
     assert ys["2026-02-28"] == pytest.approx(4.0)                              # 為替が同じ(100円)なら、ドルと同じ
     assert ys["2026-04-30"] == pytest.approx(2.0)                              # 分配金は受け取った日の100円(400円)、株価は月末の200円(20,000円)→2%
+
+
+def test_yield_history_weekly_takes_the_last_trading_day_of_each_week_over_the_same_years():
+    from datetime import date, timedelta
+    d0 = date(2024, 1, 1)                                                   # 月曜
+    prices = [((d0 + timedelta(days=i)).isoformat(), 100.0) for i in range(0, 731) if (d0 + timedelta(days=i)).weekday() < 5]
+    dv = [("2024-03-15", 2.0), ("2024-09-15", 2.0), ("2025-03-15", 2.0), ("2025-09-15", 2.0)]
+    wk = yield_history(prices, dv, years=3, weekly=True)
+    assert all(date.fromisoformat(d).weekday() == 4 for d, _ in wk[:-1])    # 週の最後の営業日(金曜)。最後の1点だけは、最新の日
+    assert wk[-1][0] == prices[-1][0]
+    assert len({d for d, _ in wk}) == len(wk) and [d for d, _ in wk] == sorted(d for d, _ in wk)
+    assert 90 <= len(wk) <= 100                                             # 最初の配当の日(2024-03-15)から約1年10か月ぶんの週(月末ごとなら、約22点)
+    assert yield_history(prices, dv, years=3, weekly=True)[-1][1] == pytest.approx(4.0)     # 直近12か月に払った4円 ÷ 株価100円
+    assert dict(wk)["2024-03-22"] == pytest.approx(2.0)                      # 3月15日に払った2円が、窓に入った週から
+    assert dict(wk)["2025-03-14"] == pytest.approx(4.0) and dict(wk)["2025-03-21"] == pytest.approx(4.0 - 2.0 + 2.0)

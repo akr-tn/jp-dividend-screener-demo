@@ -68,9 +68,9 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
           {e.category && <span className="tag" title="Yahoo Financeの分類(英語)">{e.category}</span>}
           {e.family && <span className="tag" title="運用会社">{e.family}</span>}
           {noDividends(e) && <span className="tag" title="金の現物など、分配金(配当・利息)を出さないETFです。利回り・目安・分配の成長は出せません">分配金なし</span>}
-          {etfBuy(e) === "buy" && <span className="q-badge" title="利回りが、過去10年の月末利回りの上位20%ライン(目安)以上で、直近の通年の分配も減っていません。利回りの位置だけの簡易判定で、割安を保証しません">買い時</span>}
+          {etfBuy(e) === "buy" && <span className="q-badge" title="利回りが、過去10年の週ごとの利回りの上位20%ライン(目安)以上で、直近の通年の分配も減っていません。利回りの位置だけの簡易判定で、割安を保証しません">買い時</span>}
           {etfBuy(e) === "check" && <span className="c-badge c-check" title="利回りは目安以上ですが、直近の通年の分配が減っています。利回りが、株価の下落や、分配の不安定さで高く出ている可能性があります">要確認</span>}
-          {etfInZone(e) && <span className="c-badge c-increase" title="現在の利回りが、過去10年の月末利回りの上位20%ライン(目安)以上です。割安とは限りません">利回り 目安以上</span>}
+          {etfInZone(e) && <span className="c-badge c-increase" title="現在の利回りが、過去10年の週ごとの利回りの上位20%ライン(目安)以上です。割安とは限りません">利回り 目安以上</span>}
         </div>
       </div>
       {e.name_en && <p className="sub" lang="en">{e.name_en}</p>}
@@ -89,7 +89,7 @@ function Body({ e, data, ccy, onCcy }: { e: Etf; data: EtfDataset; ccy: Ccy; onC
 
       {/* 3つのグラフは、詳細の先頭に(広い画面では、横に3つ。スマホでは、縦に並ぶ) */}
       <div className="two charts">
-        <Card title={`利回りの推移(過去${yShow.yield_years ?? "-"}年・月末・${yy ? "円建て" : yen ? "ドル建て(円建ては、次の更新から)" : "ドル建て"})`}><YieldChart points={yShow.yield_history ?? []} avg={yShow.yield_avg} buyYield={yShow.buy_yield} /></Card>
+        <Card title={`利回りの推移(過去${yShow.yield_years ?? "-"}年・週ごと・${yy ? "円建て" : yen ? "ドル建て(円建ては、次の更新から)" : "ドル建て"})`}><YieldChart points={yShow.yield_history ?? []} avg={yShow.yield_avg} buyYield={yShow.buy_yield} /></Card>
         <Card title={`年間の分配金(暦年・${unit})`}><BarChart rows={yen ? yen.annual_dividends : e.annual_dividends} digits={yen ? 0 : 2} /></Card>
         <Card title={`株価推移(${unit})`}><PriceChart points={yen ? yen.price_history : e.price_history} ma={tech?.ma} unit={unit} /></Card>
       </div>

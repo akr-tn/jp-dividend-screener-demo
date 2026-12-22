@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Point } from "../../types";
-import { AVG5_MONTHS, DEFAULT_LINE_PERIOD, avg5y, sigmaInfo, spanYears, yieldGuideLines, type LinePeriod } from "../../lib/yieldLines";
+import { DEFAULT_LINE_PERIOD, avg5Count, avg5y, pointsPerYear, sigmaInfo, spanYears, yieldGuideLines, type LinePeriod } from "../../lib/yieldLines";
 import { fmt } from "../../lib/format";
 import { yRange } from "./layout";
 import LineChart, { type Band } from "./LineChart";
@@ -30,7 +30,7 @@ export default function YieldChart({ points, avg, buyYield }: { points: Point[];
   const years = spanYears(points);
   const has5 = avg5y(points) != null;
   // 5年のときは、5年の始まり(直近60か月の最初の月)に、縦線を引く
-  const startMark = period === 5 && has5 ? { date: points[points.length - AVG5_MONTHS][0], label: `5年の始まり ${points[points.length - AVG5_MONTHS][0].slice(0, 7).replace("-", "/")}` } : undefined;
+  const startMark = period === 5 && has5 ? { date: points[points.length - avg5Count(points)][0], label: `5年の始まり ${points[points.length - avg5Count(points)][0].slice(0, 7).replace("-", "/")}` } : undefined;
   const info = sigmaInfo(points);
   const bands: Band[] = info ? info.bands.map((b) => ({ from: b.from, to: b.to, opacity: b.opacity })) : [];
   // グラフの縦軸に入る帯だけを、凡例に値つきで出す(入らない帯は、「グラフの範囲外」)
@@ -63,7 +63,7 @@ export default function YieldChart({ points, avg, buyYield }: { points: Point[];
           </ul>
           <p className="sub yl-note">
             {period === 5 && has5 && <>線(平均・目安・上位)は、直近5年から出した値です。背景の色は、全期間のままです。{" "}</>}
-            背景の色は、σ(この推移の月末利回りの標準偏差 {fmt(info.sd, 2, "%")}、平均 {fmt(info.mean, 2, "%")})。濃いほど、平均から離れた高い利回りです。
+            背景の色は、σ(この推移の{pointsPerYear(points) === 52 ? "週末" : "月末"}利回りの標準偏差 {fmt(info.sd, 2, "%")}、平均 {fmt(info.mean, 2, "%")})。濃いほど、平均から離れた高い利回りです。
             {info.z != null && <> いまは、平均{info.z >= 0 ? "+" : "−"}{Math.abs(info.z).toFixed(1)}σ。</>}
             {" "}正規分布なら、+1σを超えるのは約16%、+2σは約2%、+3σは約0.1%ですが、利回りは分布が偏るので、あくまで目安です。線は、過去の順位(上位N%)です。
           </p>

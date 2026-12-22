@@ -19,6 +19,7 @@ from .metrics import (PRICE_CHART_YEARS, YIELD_YEARS, annual_dividends, buy_line
                       price_on, price_position, streaks, ttm_at, volatility, weekly, yield_history, _d, div_cal)
 
 ADJ_YEARS = 6          # トータルリターン(最長5年)に使う、配当込みの株価の期間
+YIELD_MIN_WEEKS = 104  # 利回りの推移(週ごと)で、平均・偏差値・目安を出すのに必要な点数(2年分。株は、月ごとで24か月)
 DESC_MAX = 700         # 説明文(英語)の最大文字数
 
 # Yahoo の業種の名前(funds_data.sector_weightings のキー) → 日本語
@@ -310,8 +311,9 @@ def max_drawdown(prices, days=252 * 5):
     return round(worst * 100, 1)
 
 
-def build(raw, today=None, fx=None):
-    """fx: Fx(円/ドル)。渡すと、円建ての株価の推移・分配金・リターンも作る(為替の変動を含む実績)。"""
+def build(raw, today=None, fx=None, weekly_yield=True):
+    """fx: Fx(円/ドル)。渡すと、円建ての株価の推移・分配金・リターンも作る(為替の変動を含む実績)。
+    weekly_yield: 利回りの推移を、週ごとにする(米国ETF・米国株)。False なら、月末ごと(J-REIT。reit.py)。"""
     today = today or date.today()
     meta, info, fund = raw["meta"], raw.get("info") or {}, raw.get("fund") or {}
     prices, divs = [tuple(p) for p in raw["prices"]], [tuple(d) for d in raw["dividends"]]
@@ -319,9 +321,10 @@ def build(raw, today=None, fx=None):
     price = prices[-1][1]
     ttm = round(ttm_at(divs, _d(prices[-1][0])), 4)
     cur_yield = round(ttm / price * 100, 2) if price and ttm else None
-    yh = yield_history(prices, divs, YIELD_YEARS)
+    yh = yield_history(prices, divs, YIELD_YEARS, weekly=weekly_yield)       # 米国は週ごと(月末ごとでは粗いので)。平均・偏差値・目安も、この点から出す
     vals = [v for _, v in yh]
-    by, bp, to_buy = buy_line(vals, ttm, price)
+    min_pts = YIELD_MIN_WEEKS if weekly_yield else None                      # None なら、月ごとの最小(24か月)
+    by, bp, to_buy = buy_line(vals, ttm, price, min_pts)
     annual = full_year_dividends(divs, today)
     inc, nocut = streaks(annual)
     last_two = sorted(annual)[-2:]
@@ -356,16 +359,16 @@ def build(raw, today=None, fx=None):
             by_year[_d(ds).year] = by_year.get(_d(ds).year, 0) + v * fx.at(ds)
         # 円建ての利回りの推移(月末。ドル建てと同じ期間・同じ月)。分配金は受け取った日の為替、株価は月末の為替で換算する。
         # 平均・偏差値・目安(買い時)の利回りも、円建ての履歴から出し直す(ドル建ての値を、そのまま使わない)
-        yh_jpy = yield_history(prices, divs, YIELD_YEARS, rate=fx.at)
+        yh_jpy = yield_history(prices, divs, YIELD_YEARS, rate=fx.at, weekly=weekly_yield)
         vals_jpy = [v for _, v in yh_jpy]
         price_jpy = price * fx.at(prices[-1][0])
         cur_jpy = round(ttm_jpy / price_jpy * 100, 2) if price_jpy and ttm_jpy else None
-        by_jpy, bp_jpy, to_buy_jpy = buy_line(vals_jpy, ttm_jpy, price_jpy)
+        by_jpy, bp_jpy, to_buy_jpy = buy_line(vals_jpy, ttm_jpy, price_jpy, min_pts)
         jpy = {
             "yield_history": yh_jpy,
             "yield_avg": round(sum(vals_jpy) / len(vals_jpy), 2) if vals_jpy else None,
-            "yield_years": YIELD_YEARS if len(vals_jpy) >= 24 else None,
-            "yield_dev": deviation_score(vals_jpy, cur_jpy),
+            "yield_years": YIELD_YEARS if len(vals_jpy) >= (min_pts or 24) else None,
+            "yield_dev": deviation_score(vals_jpy, cur_jpy, min_pts or 24),
             "buy_yield": by_jpy, "buy_price": bp_jpy, "to_buy_pct": to_buy_jpy,
             "ttm_dividend": round(ttm_jpy, 1) if ttm_jpy else None,
             "price_history": [[ds, round(p * fx.at(ds), 1)] for ds, p in weekly_prices],
@@ -383,8 +386,8 @@ def build(raw, today=None, fx=None):
         "metrics": {
             "price": price, "price_date": prices[-1][0], "ttm_dividend": ttm or None, "div_cal": div_cal(divs, _d(prices[-1][0])), "yield": cur_yield,
             "yield_yahoo": None if ymap is None else round(_num(ymap) * 100, 2) if _num(ymap) is not None and _num(ymap) < 1 else _num(ymap),
-            "yield_avg": round(sum(vals) / len(vals), 2) if vals else None, "yield_years": YIELD_YEARS if len(vals) >= 24 else None,
-            "yield_dev": deviation_score(vals, cur_yield), "buy_yield": by, "buy_price": bp, "to_buy_pct": to_buy,
+            "yield_avg": round(sum(vals) / len(vals), 2) if vals else None, "yield_years": YIELD_YEARS if len(vals) >= (min_pts or 24) else None,
+            "yield_dev": deviation_score(vals, cur_yield, min_pts or 24), "buy_yield": by, "buy_price": bp, "to_buy_pct": to_buy,
             "div_cagr_3y": cagr(annual, 3), "div_cagr_5y": cagr(annual, 5), "div_chg_last": div_chg,
             "increase_years": inc, "nocut_years": nocut, "payments_12m": n12,
             "ret_1y": total_return(adj, today, 1), "ret_3y": total_return(adj, today, 3), "ret_5y": total_return(adj, today, 5),
