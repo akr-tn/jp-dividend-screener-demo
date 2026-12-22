@@ -46,7 +46,7 @@ def fetch_retry(code, meta, tries=3):
 def build(raw, today=None):
     """etf.build(円建て・為替なし)に、REITの項目(時価総額・PBR・PER・グループ)を加える。"""
     meta, info = raw["meta"], raw.get("info") or {}
-    out = etf.build({**raw, "symbol": meta["code"]}, today, weekly_yield=False)      # J-REITは、月末ごとのまま
+    out = etf.build({**raw, "symbol": meta["code"]}, today, yield_freq="month")      # J-REITは、月末ごとのまま
     out["symbol"] = meta["code"]
     out["name"] = meta["name"]
     out["category"] = info.get("industry")

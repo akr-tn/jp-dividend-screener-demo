@@ -51,8 +51,45 @@ def test_streaks_gap_year_breaks_streak():
 
 
 def test_ttm_window():
-    d = [("2025-06-14", 5.0), ("2025-06-16", 7.0), ("2026-03-15", 11.0)]  # 1つ目は365日より前
-    assert ttm_at(d, TODAY) == 18  # 2025-06-16 と 2026-03-15 のみ
+    d = [("2025-06-14", 5.0), ("2025-09-16", 7.0), ("2026-03-15", 11.0)]  # 1つ目は365日より前(年2回の配当)
+    assert ttm_at(d, TODAY) == 18  # 2025-09-16 と 2026-03-15 のみ
+
+
+def test_ttm_drops_last_years_same_slot_when_the_dates_drift():
+    """配当の日は毎年数日ずれる。新しい配当が出た日に、1年前の同じ回の分が窓の端に残って、5回分(N+1回)にならない。"""
+    q = [("2025-12-22", 0.5), ("2026-03-23", 0.5), ("2026-06-22", 0.5), ("2026-09-21", 0.5), ("2026-12-21", 0.5),
+         ("2024-12-23", 0.5), ("2025-03-24", 0.5), ("2025-06-23", 0.5), ("2025-09-22", 0.5)]
+    assert ttm_at(q, date(2026, 12, 21)) == pytest.approx(2.0)      # 5回ではなく、4回分(2025-12-22 は、窓の端=1年前の同じ回)
+    assert ttm_at(q, date(2026, 12, 20)) == pytest.approx(2.0)      # 前日(新しい配当の前)も、4回分
+    assert ttm_at(q, date(2026, 12, 22)) == pytest.approx(2.0)      # 翌日(1年前の分が窓から出る)も、4回分
+    # 年1回・年2回・月次でも、同じ
+    assert ttm_at([("2023-12-25", 3.0), ("2024-12-24", 3.0), ("2025-12-22", 3.0)], date(2025, 12, 22)) == pytest.approx(3.0)   # 年1回: 2024-12-24 は、1年前の同じ回
+    a = [("2024-06-20", 4.0), ("2024-12-20", 4.0), ("2025-06-20", 4.0), ("2025-12-20", 4.0), ("2026-06-19", 4.0), ("2026-12-18", 4.0)]
+    assert ttm_at(a, date(2026, 12, 18)) == pytest.approx(8.0)      # 年2回: 2025-12-20 は、1年前の同じ回
+    m = [(f"{y}-{mo:02d}-{day}", 1.0) for y in (2025, 2026) for mo, day in [(1, 28), (2, 27), (3, 28), (4, 28), (5, 28), (6, 26), (7, 29), (8, 28), (9, 28), (10, 28), (11, 27), (12, 28)]]
+    assert ttm_at(m, date(2026, 12, 28)) == pytest.approx(12.0)     # 月次: 13回ではなく12回
+
+
+def test_ttm_keeps_special_dividend_inside_the_window():
+    """窓の途中にある特別配当は、数える(端の重複だけを外す)。"""
+    d = [("2025-06-20", 1.0), ("2025-09-20", 1.0), ("2025-12-20", 1.0), ("2026-03-20", 1.0), ("2026-06-19", 1.0), ("2025-11-05", 5.0)]
+    assert ttm_at(d, date(2026, 6, 19)) == pytest.approx(9.0)       # 端の 2025-06-20 は外し、特別配当 5.0 は残す
+    assert ttm_at(d, date(2026, 6, 10)) == pytest.approx(9.0)       # 次の回(2026-06-19)がまだ来ていないので、端の 2025-06-20 も数える(特別配当で、回数が5回でも)
+
+
+def test_ttm_does_nothing_with_fewer_than_three_payments():
+    assert ttm_at([("2025-12-22", 1.0), ("2026-12-21", 1.0)], date(2026, 12, 21)) == pytest.approx(2.0)   # 回数が分からない(開始から日が浅い)ので、外さない
+
+
+def test_yield_history_has_no_spike_on_drifting_dates():
+    from datetime import timedelta
+    d0 = date(2024, 1, 1)
+    prices = [((d0 + timedelta(days=i)).isoformat(), 100.0) for i in range(0, 890) if (d0 + timedelta(days=i)).weekday() < 5]   # 〜2026-06-09(次の配当の前)
+    dv = [("2024-03-22", 0.5), ("2024-06-24", 0.5), ("2024-09-23", 0.5), ("2024-12-23", 0.5),
+          ("2025-03-24", 0.5), ("2025-06-23", 0.5), ("2025-09-22", 0.5), ("2025-12-22", 0.5), ("2026-03-23", 0.5)]
+    ys = yield_history(prices, dv, years=3, freq="day")
+    vals = [v for d, v in ys if d >= "2025-03-25"]                       # 4回分がそろってから
+    assert max(vals) == pytest.approx(2.0) and min(vals) == pytest.approx(2.0)      # ずっと 2.0%(5回分の 2.5% の尖りが出ない)
 
 
 def test_yield_history_monthly():
@@ -552,11 +589,30 @@ def test_yield_history_weekly_takes_the_last_trading_day_of_each_week_over_the_s
     d0 = date(2024, 1, 1)                                                   # 月曜
     prices = [((d0 + timedelta(days=i)).isoformat(), 100.0) for i in range(0, 731) if (d0 + timedelta(days=i)).weekday() < 5]
     dv = [("2024-03-15", 2.0), ("2024-09-15", 2.0), ("2025-03-15", 2.0), ("2025-09-15", 2.0)]
-    wk = yield_history(prices, dv, years=3, weekly=True)
+    wk = yield_history(prices, dv, years=3, freq="week")
     assert all(date.fromisoformat(d).weekday() == 4 for d, _ in wk[:-1])    # 週の最後の営業日(金曜)。最後の1点だけは、最新の日
     assert wk[-1][0] == prices[-1][0]
     assert len({d for d, _ in wk}) == len(wk) and [d for d, _ in wk] == sorted(d for d, _ in wk)
     assert 90 <= len(wk) <= 100                                             # 最初の配当の日(2024-03-15)から約1年10か月ぶんの週(月末ごとなら、約22点)
-    assert yield_history(prices, dv, years=3, weekly=True)[-1][1] == pytest.approx(4.0)     # 直近12か月に払った4円 ÷ 株価100円
+    assert yield_history(prices, dv, years=3, freq="week")[-1][1] == pytest.approx(4.0)     # 直近12か月に払った4円 ÷ 株価100円
     assert dict(wk)["2024-03-22"] == pytest.approx(2.0)                      # 3月15日に払った2円が、窓に入った週から
     assert dict(wk)["2025-03-14"] == pytest.approx(4.0) and dict(wk)["2025-03-21"] == pytest.approx(4.0 - 2.0 + 2.0)
+
+
+def test_yield_history_day_and_skip_warmup():
+    from datetime import date, timedelta
+    d0 = date(2024, 1, 1)
+    prices = [((d0 + timedelta(days=i)).isoformat(), 100.0) for i in range(0, 731) if (d0 + timedelta(days=i)).weekday() < 5]
+    dv = [("2024-03-15", 2.0), ("2024-09-15", 2.0), ("2025-03-15", 2.0), ("2025-09-15", 2.0)]
+    day = yield_history(prices, dv, years=3, freq="day")
+    assert [d for d, _ in day] == [p[0] for p in prices if p[0] >= "2024-03-15"]       # 営業日ごと(最初の配当の日から)
+    assert dict(day)["2024-03-15"] == pytest.approx(2.0) and day[-1][1] == pytest.approx(4.0)
+    # 最初の配当から12か月たつまでは、窓に配当が1回分しか入っていない(階段状の立ち上がり)ので、出さない
+    sk = yield_history(prices, dv, years=3, freq="day", skip_warmup=True)
+    assert sk[0][0] >= "2025-03-22" and all(d >= "2025-03-22" for d, _ in sk)       # 最初の配当(2024-03-15)から、12か月と1週間
+    assert dict(sk)["2025-03-24"] == pytest.approx(4.0)
+    # 月末ごとでも、同じ(skip_warmup)
+    assert all(d >= "2025-03-22" for d, _ in yield_history(prices, dv, years=3, skip_warmup=True))
+    # 日ごとの累積和は、週ごと・月末ごとと同じ値になる(同じ日の点で比べる)
+    wk = dict(yield_history(prices, dv, years=3, freq="week"))
+    assert all(dict(day)[d] == pytest.approx(v) for d, v in wk.items())
