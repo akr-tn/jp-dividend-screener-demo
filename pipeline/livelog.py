@@ -32,6 +32,8 @@ METRIC_KEYS = [
     "ma25_dev", "ma75_dev", "macd_pct", "macd_hist_pct", "macd_cross",
     # 同業比の、基準の中身(基準の値と、その会社数・銘柄数。出どころは、EXTRA_KEYS の *_sector_src)。東証の業種平均と、取得銘柄どうしの中央値の、効き方を比べるため
     "per_sector_base", "pbr_sector_base", "per_sector_n", "pbr_sector_n",
+    # 決算期ベースの配当と利回り(前期の実績・今期の見込み(推定))。どの見方の利回りが、将来の減配・株価と合うかを、あとで比べるために記録する
+    "fy_dividend", "fy_yield", "est_dividend", "est_yield",
 ]
 # 区分けに使う(業種・市場・規模・景気区分・決算月・金融かどうか)。「景気敏感株には効くか」など、区分ごとに結果を比べるため
 CTX_KEYS = ["sector", "market", "size", "style", "fy_month", "is_financial"]
