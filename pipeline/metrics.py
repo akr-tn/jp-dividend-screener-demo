@@ -550,6 +550,9 @@ def _price_stats(m, raw, prices, px, today):
     m["price_chg_1y"] = price_change_1y(prices, today)
 
 
+FORECAST_SPLIT_RATIO = 2.5   # 会社予想が、前期・直近12か月の配当の、これ以上の倍率なら、基準のずれ(株式分割など)を疑って使わない
+
+
 def _fiscal_view(m, annual, check, divs, today, fy, px, forecast=None):
     """決算期ベースの配当と利回り(直近12か月の利回りとは別に、前期の通期実績と、今期の見込みを出す)。
 
@@ -567,9 +570,15 @@ def _fiscal_view(m, annual, check, divs, today, fy, px, forecast=None):
     if est:
         est["source"] = "estimate"
         if fc and fc.get("annual") is not None:     # 会社予想(決算短信)があれば、それを使う
-            est["source"] = "company"
-            est["forecast"] = {k: fc.get(k) for k in ("annual", "interim", "year_end", "t", "doc")}
-            est["est"] = round(max(fc["annual"], est["confirmed"]), 4)
+            ref = max(prior or 0, m.get("ttm_dividend") or 0)
+            if ref and fc["annual"] >= FORECAST_SPLIT_RATIO * ref:
+                # 前期・直近12か月の、どちらの2.5倍以上: 株式分割などで基準がずれている疑い(分割のあった年度は、中間の実績が分割前、
+                # 期末の予想が分割後の基準で、足すと混ざる。Yahoo の配当は分割後に直してある)。使わず、推定のままにする
+                est["forecast_rejected"] = {"annual": fc["annual"], "t": fc.get("t")}
+            else:
+                est["source"] = "company"
+                est["forecast"] = {k: fc.get(k) for k in ("annual", "interim", "year_end", "t", "doc")}
+                est["est"] = round(max(fc["annual"], est["confirmed"]), 4)
     m["est_src"] = est["source"] if est else None
     m["est_dividend"] = round(est["est"], 2) if est else None
     m["est_yield"] = round(est["est"] / px * 100, 3) if est and px else None
