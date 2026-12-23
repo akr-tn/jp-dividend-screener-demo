@@ -10,6 +10,7 @@ import { updatedAt } from "../../lib/format";
  * 判定の変化=上がった緑の枠・下がった赤の枠。
  */
 const KINDS: { key: NoticeKind; text: string; title: string; mark: string; cls: string }[] = [
+  { key: "cut", text: "減配・無配", title: "ウォッチ銘柄が、無配・減配予想・減配になった", mark: "▼", cls: "nt-k-down" },
   { key: "buy", text: "候補に到達", title: "総合判定が、候補(スコア70以上で、重要な条件を満たす)になった", mark: "▲", cls: "nt-k-buy" },
   { key: "target", text: "目安利回りに到達", title: "株価が下がるなどして、利回りが、目安利回り(買い時の利回り)以上になった", mark: "▲", cls: "nt-k-target" },
   { key: "warning", text: "新しい警告", title: "前の更新にはなかった警告(減配・赤字・配当性向・営業CF・FCFなど)が付いた", mark: "!", cls: "nt-k-warning" },
@@ -42,6 +43,7 @@ function RiskChange({ e }: { e: NoticeEvent }) {
 }
 
 function describe(e: NoticeEvent): string {
+  if (e.kind === "cut") return e.reason ?? "";
   if (e.kind === "target") return `利回り ${e.yield?.toFixed(2) ?? "-"}% が、目安利回り ${e.buy_yield?.toFixed(2) ?? "-"}% に到達`;
   return (e.warnings ?? []).join(" / ");
 }

@@ -1,7 +1,7 @@
 import json
 
 from pipeline import config
-from pipeline.changes import KEEP_RUNS, build_changes, diff_all, diff_stock
+from pipeline.changes import KEEP_RUNS, build_changes, cut_state, diff_all, diff_stock
 
 
 def st(code="1111", label="様子見", warnings=(), to_buy=5.0, y=4.0, by=4.5):
@@ -101,3 +101,15 @@ def test_risk_events_sort_after_warnings_and_before_label_changes():
     a, b = st(code="1111", label="様子見"), st(code="1111", label="検討", warnings=["W"])
     a["cut_risk"] = {"level": "低", "pts": 0, "checks": 5}; b["cut_risk"] = {"level": "高", "pts": 5, "checks": 5}
     assert kinds(diff_all([a], [b])) == ["warning", "risk", "label"]
+
+
+def test_watch_stock_new_dividend_cut_is_notified_once():
+    def s(watch=True, **m):
+        return {"code": "1111", "name": "A", "watch": watch, "metrics": {"dividend_last": "2026-09-29", "ttm_dividend": 50, "fy_dividend": 50, **m}}
+
+    ok, cut = s(), s(est_src="company", est_dividend=40)
+    ev = [e for e in diff_stock(ok, cut) if e["kind"] == "cut"]
+    assert len(ev) == 1 and ev[0]["reason"].startswith("減配予想: ")
+    assert not [e for e in diff_stock(cut, cut) if e["kind"] == "cut"]              # 続いている間は、出し直さない
+    assert not [e for e in diff_stock(ok, s(False, ttm_dividend=0)) if e["kind"] == "cut"]   # ウォッチ外は、出さない
+    assert cut_state(s(ttm_dividend=0))[0] == "無配"
