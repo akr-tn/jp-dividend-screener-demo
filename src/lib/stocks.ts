@@ -154,8 +154,8 @@ export const inBuyZone = (s: Stock): boolean => (s.metrics.to_buy_pct ?? 1) <= 0
  */
 export const yieldInZone = (s: Stock, basis: DivBasis): boolean => {
   if (basis === "actual") return inBuyZone(s);
-  const y = yieldFor(s, basis), b = s.metrics.buy_yield;
-  return y != null && b != null && !(basis === "forecast" && s.metrics.fwd_warn) && y >= b;
+  const y = yieldFor(s, "forecast"), b = s.metrics.buy_yield;
+  return y != null && b != null && !s.metrics.fwd_warn && y >= b;
 };
 
 /** 「長期保有向き」の基準。実績(配当を減らさず、増やし続けた年数)と、会社の大きさだけで決める。利回りの高さ・ROE・配当性向は問わない(優良とは別の印) */
@@ -195,7 +195,7 @@ export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<stri
 
 /** 値なし(null)は並び順に関係なく常に末尾 */
 export function sortStocks(stocks: Stock[], key: SortKey, dir: SortDir, favs: ReadonlySet<string>, basis: DivBasis = "actual"): Stock[] {
-  const get = key === "yield" && basis !== "actual" ? (s: Stock) => yieldFor(s, basis) : accessors[key];
+  const get = key === "yield" && basis === "forecast" ? (s: Stock) => yieldFor(s, basis) : accessors[key];
   return [...stocks].sort((a, b) => {
     const x = get(a, favs.has(a.code)), y = get(b, favs.has(b.code));
     if (x == null) return y == null ? 0 : 1;
