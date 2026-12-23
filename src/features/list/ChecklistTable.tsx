@@ -5,7 +5,7 @@ import { useDragScroll } from "../../hooks/useDragScroll";
 import { useStickyHeader } from "../../hooks/useStickyHeader";
 import type { ChecklistItem, Stock } from "../../types";
 import { HeldBadge } from "./columns";
-import { specialNote } from "../../lib/wording";
+import { regTag, specialNote } from "../../lib/wording";
 import { fmt } from "../../lib/format";
 import { yieldFor, type DivBasis } from "../../lib/dividend";
 import { groupScore, yieldInZone } from "../../lib/stocks";
@@ -106,7 +106,7 @@ export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort, fa
                   </td>
                 ) : (
                   <td className={`n guide${yieldInZone(s, divBasis) ? " in-zone" : ""}`}>
-                    <b title={specialNote(s.metrics) ?? undefined}>{fmt(s.metrics.yield, 2, "%")}{s.metrics.reg_dividend != null && <span className="sub" aria-label="特別配当などを除いた利回り"> 特除</span>}</b>
+                    <b title={specialNote(s.metrics) ?? undefined}>{fmt(s.metrics.yield, 2, "%")}{regTag(s.metrics) && <span className="sub"> {regTag(s.metrics)}</span>}</b>
                     <div className="sub">目安 {fmt(s.metrics.buy_yield, 2, "%")}</div>
                   </td>
                 )}

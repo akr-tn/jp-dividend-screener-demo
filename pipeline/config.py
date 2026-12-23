@@ -10,6 +10,7 @@ SCREENING_PATH = ROOT / "screening.json"
 ETFS_PATH = ROOT / "etfs.json"                       # 米国ETFの一覧(コード・名前・グループ)
 CHANGES_PATH = ROOT / "public" / "data" / "changes.json"
 DISCLOSURE_PATH = ROOT / "public" / "data" / "disclosures.json"   # 配当の発表(適時開示)
+BREAKDOWN_PATH = ROOT / "public" / "data" / "dividend_breakdown.json"   # 配当の内訳(普通配当と、特別配当・記念配当。pipeline/breakdown.py)
 FORECAST_PATH = ROOT / "public" / "data" / "dividend_forecast.json"   # 会社予想の配当(決算短信のXBRLから。pipeline/forecast.py)
 NOTIFY_STATE_PATH = ROOT / "data" / "notify_state.json"   # 通知の状態(確認済みの判定・送る前の通知)。公開サイトには出さない
 LIVE_DIR = ROOT / "data" / "live"          # ライブ検証の毎日の記録(公開しない。3年分)

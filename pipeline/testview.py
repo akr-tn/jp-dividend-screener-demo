@@ -18,8 +18,8 @@ from __future__ import annotations
 import json
 from datetime import date, timedelta
 
-from .dividends import recurring
-from .metrics import _profit_dropped, price_on, quantile, regular_base
+from .dividends import regular
+from .metrics import _ordinary_base, _profit_dropped, _tanshin, price_on, quantile, regular_base
 from .risk import forecast_cut
 
 YEARS = 5                 # 目安利回りに使う年数
@@ -83,7 +83,9 @@ def dividend_base(m: dict, annual: dict) -> tuple[float | None, str]:
         cut = forecast_cut(m)
         if not m.get("est_dividend") or (cut and cut["split"]):      # 無配の予想・株式分割かもしれないときは、目安を出さない
             return None, "会社予想の配当が0円か、株式分割の可能性があり、額を確かめられない"
-        return m["est_dividend"], "company"
+        if m.get("reg_dividend"):
+            return m["reg_dividend"], "special"
+        return round(m["est_dividend"] - (m.get("fwd_extra") or 0), 4), "company"
     fwd, ttm = m.get("fwd_dps"), m.get("ttm_dividend")
     if m.get("reg_dividend"):
         return m["reg_dividend"], "special"
@@ -151,7 +153,9 @@ def judge(s: dict, detail: dict) -> dict:
     annual = {a["year"]: a["dividend"] for a in detail.get("annual_dividends") or []}
     if not m.get("fy_base") and m.get("fy_year") and m.get("est_dividend") is not None:      # 古い一覧には、fy_base がない
         m["fy_base"] = regular_base(annual, m["fy_year"], m["est_dividend"])
-    m["reg_dividend"] = recurring(annual, m.get("ttm_dividend"), m["est_dividend"] if m.get("est_src") == "company" else m.get("fwd_dps"), m.get("div_cal"), m.get("fy_month"))
+    if "reg_src" not in m:        # 古い一覧には、続く配当の計算がない
+        m["reg_dividend"], m["reg_src"] = regular(annual, m.get("ttm_dividend"), m["est_dividend"] if m.get("est_src") == "company" else m.get("fwd_dps"),
+                                                  m.get("div_cal"), m.get("fy_month"), None, None)
     cond = conditions(s, m)
     t, no = target(m, detail.get("yield_history") or [], detail.get("price_history") or [], annual)
     vs = [v for v in (m.get("per_vs_self"), m.get("pbr_vs_self")) if v is not None]
@@ -192,10 +196,29 @@ def write(path, stocks: list[dict], details: dict, carry: bool) -> None:
     path.write_text(json.dumps(build(stocks, details, prev), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 
+def refresh(s: dict, detail: dict, rec: dict | None) -> None:
+    """コミット済みの一覧(続く配当の計算より前に作られたもの)に、決算短信の内訳を当てはめる。次の更新からは、metrics.build が計算する"""
+    m = s["metrics"]
+    if "reg_src" in m or not m.get("fy_year"):
+        return
+    annual, fy = {a["year"]: a["dividend"] for a in detail.get("annual_dividends") or []}, m["fy_year"] + 1
+    rec, plan = _tanshin(rec, {str(fy): {"annual": m["est_dividend"], "t": ""}} if m.get("est_src") == "company" else {}, annual, m.get("ttm_dividend"))
+    if str(fy) in plan:
+        m["est_src"], m["est_dividend"] = "company", plan[str(fy)]["annual"]
+    elif m.get("est_src") == "company":
+        m["est_src"], m["est_dividend"] = "estimate", m.get("ttm_dividend")
+    m["fy_base"] = regular_base(annual, fy - 1, m.get("est_dividend") or 0)
+    _ordinary_base(m, rec, {"fy": fy})
+    m["reg_dividend"], m["reg_src"] = regular(annual, m.get("ttm_dividend"), m["est_dividend"] if m["est_src"] == "company" else m.get("fwd_dps"), m.get("div_cal"), m["fy_month"], rec, fy)
+
+
 def main() -> None:
-    from . import config
+    from . import breakdown, config
     stocks = json.loads(config.DATA_PATH.read_text(encoding="utf-8"))["stocks"]
     details = {s["code"]: json.loads((config.detail_dir() / f"{s['code']}.json").read_text(encoding="utf-8")) for s in stocks}
+    parts = breakdown.load(config.BREAKDOWN_PATH)
+    for s in stocks:
+        refresh(s, details[s["code"]], parts.get(s["code"]))
     write(config.test_view_path(), stocks, details, carry=True)
 
 

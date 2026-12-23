@@ -86,6 +86,7 @@ jobs:
           [ -f public/data/test_view.json ] && git add public/data/test_view.json
           [ -f public/data/disclosures.json ] && git add public/data/disclosures.json
           [ -f public/data/dividend_forecast.json ] && git add public/data/dividend_forecast.json
+          [ -f public/data/dividend_breakdown.json ] && git add public/data/dividend_breakdown.json
           # ライブ検証: 毎日の記録(data/live。3年分。古いものの削除も含む)と、月別の集計(live_check.json)
           [ -f public/data/live_check.json ] && git add public/data/live_check.json
           [ -d data/live ] && git add -A data/live

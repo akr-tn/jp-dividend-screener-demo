@@ -638,6 +638,48 @@ def regular_base(annual, last, est):
     return prev if prev and cur >= prev * k and cur >= est * k else cur
 
 
+def _tanshin(rec, forecast, annual, ttm):
+    """決算短信の内訳(breakdown.py)と会社予想(forecast.py)を、1株の基準がずれていないか確かめて、そろえる。(内訳 or None, {決算期: 会社予想})"""
+    plan = dict(forecast or {})
+    if not rec:
+        return None, plan
+    key, seen = str(rec["fy"]), annual.get(rec["fy"] - 1)
+    if rec.get("annual") is None and rec.get("split"):      # 株式分割の途中で、年間の予想がない(中間は分割前、期末は分割後の額)。足した値を使わない
+        plan.pop(key, None)
+    elif key in plan:
+        if plan[key].get("t", "") > rec["t"]:               # 会社予想のほうが新しい短信
+            rec = {**rec, "annual": plan[key]["annual"]}
+    prev = rec.get("prev")
+    if prev and seen and not 0.7 <= seen / prev <= 1.43 and not rec.get("split"):
+        return None, plan                                   # 短信のあとに株式分割があった。短信の額は、分割前の基準
+    if rec.get("annual") is not None and key not in plan and ttm and 0.4 <= rec["annual"] / ttm <= 1.8:
+        plan[key] = {k: rec.get(k) for k in ("annual", "t", "doc")}      # 予想の記録がない銘柄は、内訳と一緒に読んだ会社予想を使う
+    return rec, plan
+
+
+def reg_doc(rec):
+    """続く配当の根拠にした決算短信。{t: 発表日, url: PDF(XBRL から読んだときは null), plan: 今期の予想, extra: [[決算期, 特別・記念の合計], ...]}"""
+    return {"t": rec["t"], "url": rec.get("url"), "plan": rec.get("annual"),
+            "extra": [[y, x] for y in (rec["fy"] - 1, rec["fy"]) if (x := dividend_calc.total_extra(rec, y))]}
+
+
+def _ordinary_base(m, rec, est):
+    """決算短信の内訳で、特別配当・記念配当を分ける。m["fwd_extra"] = 今期の予想に入っている分。m["fy_base"](予想と比べる前期の配当)を、推定から、前期の普通配当に置き換える。
+    前期の配当が、短信と Yahoo で違うとき(株式分割で基準が違うなど)は、置き換えない"""
+    m["fwd_extra"] = None
+    if not rec or not est or rec.get("fy") != est["fy"]:
+        return
+    before = dividend_calc.total_extra(rec, est["fy"] - 1)
+    if m["est_src"] == "company":
+        m["fwd_extra"] = dividend_calc.total_extra(rec, est["fy"]) or None
+    prev = rec.get("prev")
+    if prev and m["fy_dividend"] and abs(m["fy_dividend"] / prev - 1) <= 0.02 and (before or rec.get("full")):
+        m["fy_base"] = round(prev - before, 2) or None
+    elif prev is None and m["fy_dividend"] and list((rec.get("extra") or {}).get(str(est["fy"] - 1)) or {}) == ["q4"]:
+        # 期の途中で株式分割があり、短信に年間の合計がない。期末の額は分割後なので、Yahoo の年間(分割後)から、そのまま引ける
+        m["fy_base"] = round(m["fy_dividend"] - before, 2) if m["fy_dividend"] > before else m["fy_base"]
+
+
 def _fiscal_view(m, annual, check, divs, today, fy, px, forecast=None):
     """決算期ベースの配当と利回り(直近12か月の利回りとは別に、前期の通期実績と、今期の見込みを出す)。
 
@@ -745,11 +787,15 @@ def build(raw, today=None, quality=None):
         "per_vs_sector": None,
         "pbr_vs_sector": None,
     }
-    est = _fiscal_view(m, annual, dv["check"], divs, today, fy, px, raw.get("div_forecast"))
+    rec, plan = _tanshin(raw.get("div_breakdown"), raw.get("div_forecast"), annual, ttm)
+    est = _fiscal_view(m, annual, dv["check"], divs, today, fy, px, plan)
+    _ordinary_base(m, rec, est)
     extras = build_extras(raw, today, px, ttm)
     # 一度きりの配当(特別配当など)が混ざっているときは、続くとみられる額で、いまの利回り・過去との比較・目安株価を出す。直近12か月そのままの利回りは yield_ttm に残す
     m["yield_ttm"] = cur_yield
-    m["reg_dividend"] = dividend_calc.recurring(annual, ttm, m["est_dividend"] if m["est_src"] == "company" else extras["fwd_dps"], m["div_cal"], fy)
+    m["reg_dividend"], m["reg_src"] = dividend_calc.regular(annual, ttm, m["est_dividend"] if m["est_src"] == "company" else extras["fwd_dps"], m["div_cal"], fy, rec, est and est["fy"])
+    if m["reg_src"] in ("special", "count", "lower"):
+        m["reg_doc"] = reg_doc(rec)
     if m["reg_dividend"] and px:
         cur_yield = round(m["reg_dividend"] / px * 100, 3)
         m.update({"yield": cur_yield, "yield_percentile": percentile(yv, cur_yield), "yield_dev": deviation_score(yv, cur_yield),

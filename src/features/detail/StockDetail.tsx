@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Extras as ExtrasData, Stock } from "../../types";
 import { useStockDetail } from "../../hooks/useStockDetail";
 import { fmt, md, oku, price, yen, ymd } from "../../lib/format";
-import { causeBadges } from "../../lib/wording";
+import { causeBadges, regTag } from "../../lib/wording";
 import TierBadge, { cappedFrom } from "../list/TierBadge";
 import { finalScore } from "../../lib/finalScore";
 import BarChart from "../../components/charts/BarChart";
@@ -108,7 +108,7 @@ export default function StockDetail({ stock: s, onBack }: { stock: Stock; onBack
 
       <div className="grid" style={{ margin: "12px 0" }}>
         <Kpi label={`株価(${md(m.price_date)}時点)`}>{price(m.price)}</Kpi>
-        <Kpi label={m.reg_dividend != null ? "配当利回り(特別配当を除く)" : "配当利回り"}>{fmt(m.yield, 2, "%")}</Kpi>
+        <Kpi label={regTag(m) ? `配当利回り(${m.reg_src === "count" || m.reg_src === "lower" ? "今期の予想で計算" : m.reg_src === "special" ? "特別配当を除く" : "特別配当を除く・推定"})` : "配当利回り"}>{fmt(m.yield, 2, "%")}</Kpi>
         <Kpi label="利回り偏差値">{m.yield_dev == null ? "-" : <>{fmt(m.yield_dev, 0)}<span className="v-sub">(50=過去平均)</span></>}</Kpi>
         <Kpi label="目安利回り">{fmt(m.buy_yield, 2, "%")}</Kpi>
         <Kpi label="目安株価">{m.buy_price == null ? "-" : price(m.buy_price)}</Kpi>

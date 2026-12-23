@@ -180,6 +180,36 @@ def recurring(annual: dict, ttm, forecast, cal, fy_month: int):
     return forecast
 
 
+def total_extra(rec: dict, year: int) -> float:
+    """内訳の記録(breakdown.py)の、決算期 year の、特別配当・記念配当の合計。年間の額が書いてあれば、それ"""
+    p = (rec.get("extra") or {}).get(str(year)) or {}
+    return p["y"] if "y" in p else round(sum(p.values()), 4)
+
+
+def regular(annual: dict, ttm, forecast, cal, fy_month: int, rec: dict | None, fy: int | None) -> tuple:
+    """続くとみられる年間配当。(額, 出どころ)。直近12か月のままでよければ (None, None)。rec は、決算短信の内訳(breakdown.py)、fy は今期
+
+    出どころ: special = 短信で、特別配当・記念配当の額を確かめて除いた / count = 特別配当の記載はなく、支払いの回数や時期が変わって、直近12か月に1年分より多く入っている /
+    lower = 特別配当の記載はなく、今期の会社予想が、前期より低い / guess = 短信の内訳がなく、配当の並びからの推定(recurring)"""
+    if not rec or rec.get("fy") != fy or not ttm:
+        g = recurring(annual, ttm, forecast, cal, fy_month)
+        return (g, "guess") if g else (None, None)
+    now, before = total_extra(rec, fy), total_extra(rec, fy - 1)
+    plan, prev = rec.get("annual"), rec.get("prev")
+    if prev and before and annual.get(fy - 1) and abs(annual[fy - 1] / (prev - before) - 1) <= 0.02:
+        before = 0        # Yahoo の実績に、もともと特別配当が入っていない(川岸工業 2026年9月期)
+    if now or before:
+        base = plan - now if plan is not None else prev - before if prev and before and not rec.get("split") else None
+        # 直近12か月の4分の1より少ない額は、株式分割などで、1株の基準が違う疑い
+        return (round(base, 4), "special") if base and ttm / 4 <= base and ttm > base * 1.02 else (None, None)
+    if not rec.get("split") and (plan is None or not rec.get("full")):       # 予想が未定か、前期の内訳をまだ読めていない。推定に頼る
+        g = recurring(annual, ttm, forecast, cal, fy_month)
+        return (g, "guess") if g else (None, None)
+    if not plan or rec.get("split") or ttm < plan * 1.1 or ttm / 4 > plan:
+        return None, None
+    return plan, "count" if prev and plan >= prev * 0.98 else "lower"
+
+
 def _years_ago(d: date, n: int = 1) -> date:
     """n年前の同じ月日(2月29日は、2月28日)"""
     try:

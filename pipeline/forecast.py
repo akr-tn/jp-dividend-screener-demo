@@ -161,8 +161,9 @@ def load_earnings(path) -> dict:
     return load_raw(path)["earnings"] or {}
 
 
-def update(path, codes: set[str], today: date, get_list=None, get_zip=None, pause: float = PAUSE) -> dict:
-    """dividend_forecast.json を更新して書く。戻り値は、ログ用の集計"""
+def update(path, codes: set[str], today: date, get_list=None, get_zip=None, pause: float = PAUSE, notes: dict | None = None) -> dict:
+    """dividend_forecast.json を更新して書く。戻り値は、ログ用の集計。notes を渡すと、普通配当・特別配当の内訳(breakdown.py)も読んで、銘柄ごとに入れる"""
+    from . import breakdown
     cur = load_raw(path)
     items, seen = cur["items"], cur["seen"]
     # 決算の記録がまだないとき(ファイルがない・古い形)は、残っている分をさかのぼり、読み終えた開示も読み直す
@@ -194,6 +195,8 @@ def update(path, codes: set[str], today: date, get_list=None, get_zip=None, paus
             title, at = d.get("title", ""), d.get("pubdate") or day.isoformat()
             got_fy = parse(htm, title, at, doc_id) if htm else {}
             rec = earnings.parse(htm, title, fy_of_title(title), at, doc_id, got_fy) if htm else None
+            if htm and notes is not None and (b := breakdown.from_summary(htm, title, at, doc_id, got_fy)):
+                notes[code] = breakdown.merge(notes.get(code), b)
             if rec:
                 results[code] = earnings.merge(results.get(code), rec)
             if not got_fy:

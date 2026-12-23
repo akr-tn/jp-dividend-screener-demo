@@ -39,10 +39,25 @@ export function waitingReasons(g: Signal): string[] {
 /** 目安の水準(買い時利回り・買い時株価)の呼び方 */
 export const GUIDE = { yield: "目安利回り", price: "目安株価", line: "目安ライン", score: "総合スコア", column: "総合" } as const;
 
-/** 一度きりの配当を除いて、利回りを計算したときの説明。除いていなければ null */
-export const specialNote = (m: Pick<Metrics, "reg_dividend" | "ttm_dividend" | "yield_ttm">): string | null =>
-  m.reg_dividend == null ? null
-    : `直近12か月の配当${Number(m.ttm_dividend.toFixed(2))}円には、特別配当・記念配当などの一度きりの分が混ざっているとみて、今期の予想の${Number(m.reg_dividend.toFixed(2))}円で利回りを計算しています${m.yield_ttm == null ? "" : `(そのまま計算すると${m.yield_ttm.toFixed(2)}%)`}`;
+type RegMetrics = Pick<Metrics, "reg_dividend" | "reg_src" | "reg_doc" | "ttm_dividend" | "yield_ttm">;
+const yen = (v: number) => `${Number(v.toFixed(2))}円`;
+
+/** 利回りを、直近12か月の配当ではなく「続く配当」で計算しているときの、短い印。していなければ null */
+export const regTag = (m: RegMetrics): string | null =>
+  m.reg_dividend == null ? null : m.reg_src === "special" ? "特除" : m.reg_src === "count" || m.reg_src === "lower" ? "予想" : "特除(推定)";
+
+/** 「続く配当」で利回りを計算したときの説明。していなければ null */
+export function specialNote(m: RegMetrics): string | null {
+  if (m.reg_dividend == null) return null;
+  const doc = m.reg_doc ? `決算短信(${m.reg_doc.t.replaceAll("-", "/")}発表)` : "決算短信";
+  const why = {
+    special: `${doc}によると、特別配当・記念配当が入っています(${(m.reg_doc?.extra ?? []).map(([y, v]) => `${y}年の決算期に${yen(v)}`).join("、")})。これを除いた普通配当`,
+    count: `${doc}に特別配当の記載はなく、支払いの回数や時期が変わったため、1年分より多く入っています。今期の会社予想`,
+    lower: `${doc}に特別配当の記載はなく、今期の会社予想が前期より低くなっています。その予想`,
+    guess: "決算短信の内訳が、まだ取れていません。配当の並びから、特別配当・記念配当などの一度きりの分が混ざっているとみて、続くとみられる額",
+  }[m.reg_src ?? "guess"];
+  return `直近12か月の配当は${yen(m.ttm_dividend)}ですが、${why}の${yen(m.reg_dividend)}で利回りを計算しています${m.yield_ttm == null ? "" : `(そのまま計算すると${m.yield_ttm.toFixed(2)}%)`}`;
+}
 
 export interface CauseBadge { key: "increase" | "drop"; text: string; title: string; weak: boolean }
 
