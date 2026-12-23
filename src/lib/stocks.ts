@@ -1,5 +1,5 @@
 import { policyRank } from "./policy";
-import { forecastWarn, yieldFor, type DivBasis } from "./dividend";
+import { yieldFor, type DivBasis } from "./dividend";
 import type { Market, PolicyType, Size, Stock, Style } from "../types";
 import { presetMatches, type PresetId } from "./presets";
 import { passCount } from "./watch";
@@ -149,13 +149,13 @@ export const isHighDev = (s: Stock): boolean => (s.metrics.yield_dev ?? 0) >= 60
 export const inBuyZone = (s: Stock): boolean => (s.metrics.to_buy_pct ?? 1) <= 0;
 
 /**
- * 一覧の「利回り」を、緑にするか。いま見ている配当の基準(実績/会社予想)の利回りが、目安利回り以上のとき。
+ * 一覧の「利回り」を、緑にするか。いま見ている配当の基準(実績/予想)の利回りが、目安利回り以上のとき。
  * 予想は、実績と大きく違う銘柄(fwd_warn。株式分割などで基準がずれている疑い)では、買い時圏と言い切れないので、緑にしない(⚠を出す)
  */
 export const yieldInZone = (s: Stock, basis: DivBasis): boolean => {
   if (basis === "actual") return inBuyZone(s);
-  const y = yieldFor(s, basis), b = s.metrics.buy_yield;
-  return y != null && b != null && !(basis === "forecast" && forecastWarn(s)) && y >= b;
+  const y = yieldFor(s, "forecast"), b = s.metrics.buy_yield;
+  return y != null && b != null && !s.metrics.fwd_warn && y >= b;
 };
 
 /** 「長期保有向き」の基準。実績(配当を減らさず、増やし続けた年数)と、会社の大きさだけで決める。利回りの高さ・ROE・配当性向は問わない(優良とは別の印) */
@@ -195,7 +195,7 @@ export function filterStocks(stocks: Stock[], f: Filters, favs: ReadonlySet<stri
 
 /** 値なし(null)は並び順に関係なく常に末尾 */
 export function sortStocks(stocks: Stock[], key: SortKey, dir: SortDir, favs: ReadonlySet<string>, basis: DivBasis = "actual"): Stock[] {
-  const get = key === "yield" && basis !== "actual" ? (s: Stock) => yieldFor(s, basis) : accessors[key];
+  const get = key === "yield" && basis === "forecast" ? (s: Stock) => yieldFor(s, basis) : accessors[key];
   return [...stocks].sort((a, b) => {
     const x = get(a, favs.has(a.code)), y = get(b, favs.has(b.code));
     if (x == null) return y == null ? 0 : 1;

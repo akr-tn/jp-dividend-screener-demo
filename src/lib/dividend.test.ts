@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Stock } from "../types";
-import { dividendPerShare, forecastWarn, isDivBasis, yieldFor } from "./dividend";
+import { dividendPerShare, isDivBasis, yieldFor } from "./dividend";
 import { defaultFilters, filterStocks, sortStocks } from "./stocks";
 
-const mk = (code: string, o: { yield?: number | null; ttm?: number; fwdYield?: number | null; fwdDps?: number | null; warn?: boolean; estYield?: number | null; estDps?: number | null; estSrc?: "company" | "estimate" } = {}): Stock =>
+const mk = (code: string, o: { yield?: number | null; ttm?: number; fwdYield?: number | null; fwdDps?: number | null; warn?: boolean } = {}): Stock =>
   ({
     code, name: `銘柄${code}`, sector: null, size: null, style: null, quality: false,
-    metrics: { price: 1000, yield: o.yield === undefined ? 3 : o.yield, ttm_dividend: o.ttm ?? 30, nocut_years: 5, fwd_yield: o.fwdYield, est_src: o.estSrc, est_yield: o.estYield, est_dividend: o.estDps, fwd_dps: o.fwdDps, fwd_warn: o.warn },
+    metrics: { price: 1000, yield: o.yield === undefined ? 3 : o.yield, ttm_dividend: o.ttm ?? 30, nocut_years: 5, fwd_yield: o.fwdYield, fwd_dps: o.fwdDps, fwd_warn: o.warn },
     signal: { score: 50, label: "検討", warnings: [] },
   }) as unknown as Stock;
 
@@ -16,26 +16,6 @@ describe("配当の基準(実績・予想)", () => {
     expect(isDivBasis("forecast")).toBe(true);
     expect(isDivBasis("x")).toBe(false);
     expect(isDivBasis(undefined)).toBe(false);
-  });
-
-  it("isDivBasis: 前に選べた前期・今期見込みは、通さない(保存されていても、直近12か月に戻る)", () => {
-    expect(isDivBasis("fy")).toBe(false);
-    expect(isDivBasis("est")).toBe(false);
-  });
-
-  it("会社予想: 決算短信の予想があればそれを使い、Yahoo の予想とそのずれの印は使わない", () => {
-    const s = mk("1111", { yield: 3, ttm: 30, fwdYield: 9.9, fwdDps: 99, warn: true, estYield: 3.6, estDps: 36, estSrc: "company" });
-    expect(yieldFor(s, "forecast")).toBe(3.6);
-    expect(dividendPerShare(s, "forecast")).toEqual({ dps: 36, usedActual: false });
-    expect(forecastWarn(s)).toBe(false);
-    expect(dividendPerShare(mk("2222", { ttm: 30, estDps: 0, estSrc: "company" }), "forecast")).toEqual({ dps: 0, usedActual: false });   // 無配予想
-  });
-
-  it("会社予想: 決算短信がなければ Yahoo の予想(このアプリの推定は使わない)", () => {
-    const s = mk("1111", { fwdYield: 4.5, fwdDps: 45, warn: true, estYield: 3.6, estDps: 36, estSrc: "estimate" });
-    expect(yieldFor(s, "forecast")).toBe(4.5);
-    expect(dividendPerShare(s, "forecast")).toEqual({ dps: 45, usedActual: false });
-    expect(forecastWarn(s)).toBe(true);
   });
 
   it("yieldFor: 実績は、これまでの利回り。予想は、予想の利回り(取れなければ null)", () => {

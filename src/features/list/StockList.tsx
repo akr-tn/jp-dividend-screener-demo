@@ -1,4 +1,4 @@
-import { DIV_BASES, DIV_BASIS_HELP, DIV_BASIS_SHORT } from "../../lib/dividend";
+import { DIV_BASIS_LABEL } from "../../lib/dividend";
 import { useMemo } from "react";
 import { sectorOptions } from "../../lib/sectors";
 import { policyCounts } from "../../lib/policy";
@@ -115,9 +115,9 @@ export default function StockList({ stocks, changes, changesLoaded, live, disclo
         </div>
         {!etfView && !reitView && !guideView && !pfView && !noticeView && <span className="list-count">{rows.length === total ? `${total}銘柄` : `${rows.length} / ${total}銘柄`}</span>}
         {!etfView && !reitView && !guideView && !noticeView && <div className="layout-toggle basis-toggle" role="group" aria-label="配当の基準の切り替え">
-          {DIV_BASES.map((b) => (
+          {(["actual", "forecast"] as const).map((b) => (
             <button key={b} className={divBasis === b ? "on" : ""} aria-pressed={divBasis === b} onClick={() => onPrefs({ ...prefs, divBasis: b })}
-              title={DIV_BASIS_HELP[b]}>{b === "actual" ? "配当:" : ""}{DIV_BASIS_SHORT[b]}</button>
+              title={b === "actual" ? "直近12か月に払われた配当(実績)で、利回り・年間配当を見る" : "会社の予想の年間配当(Yahoo)で、利回り・年間配当を見る(予想が取れない銘柄は、利回りが「-」。年間配当の見込みは、実績で代わりにします)"}>配当:{DIV_BASIS_LABEL[b]}</button>
           ))}
         </div>}
         {!watching && !etfView && !reitView && !guideView && !pfView && !noticeView && <div className="layout-toggle" role="group" aria-label="表示の切り替え">
