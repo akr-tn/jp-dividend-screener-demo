@@ -7,7 +7,7 @@ const oku = (v: number) => `${(v / 1e8).toLocaleString("ja-JP", { maximumFractio
 
 function Cell({ f }: { f?: EarningsFigure }) {
   if (!f) return <td>-</td>;
-  return <td>{oku(f.v)}<span className="yoy">{f.turn ?? (f.yoy == null ? "-" : `${f.yoy > 0 ? "+" : ""}${f.yoy.toFixed(1)}%`)}</span></td>;
+  return <td>{oku(f.v)}<span className="yoy">{f.turn ?? (f.v < 0 ? "赤字" : f.yoy == null ? "-" : `${f.yoy > 0 ? "+" : ""}${f.yoy.toFixed(1)}%`)}</span></td>;
 }
 
 /** 直近の決算(決算短信の数字を、機械的にまとめたもの)。評価は参考で、点数・判定には入れない */

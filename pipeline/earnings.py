@@ -152,6 +152,8 @@ def evaluate(rec: dict | None):
         cur, sales = res[k], res.get("sales") or {}
         if cur.get("turn"):
             add(cur["turn"] == "黒字転換", f"{label}が{cur['turn']}", heavy=True)
+        elif cur["v"] < 0:      # 赤字は、前年比があっても「増益」と言わない(赤字が縮んだだけのことがある)
+            add(False, f"{label}が赤字", heavy=True)
         elif cur.get("yoy") is not None:
             sy, py = sales.get("yoy"), cur["yoy"]
             head = f"{'増収' if sy > 0 else '減収' if sy < 0 else '売上横ばい'}{'増益' if py > 0 else '減益' if py < 0 else ''}・" if sy is not None else ""
@@ -160,7 +162,9 @@ def evaluate(rec: dict | None):
     if pk:
         k, label = pk
         y = plan[k].get("yoy")
-        if y is not None:
+        if plan[k]["v"] < 0:
+            add(False, f"会社の通期予想({plan['fy']}年{rec['fm']}月期)は、{label}が赤字", heavy=True)
+        elif y is not None:
             add(True if y > 0 else False if y < 0 else None, f"会社の通期予想({plan['fy']}年{rec['fm']}月期)は、{label}が前年比{y:+.1f}%")
     progress = None
     if q < 4 and pk and pk[0] in res and plan[pk[0]]["v"] > 0:
