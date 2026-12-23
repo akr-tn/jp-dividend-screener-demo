@@ -9,10 +9,12 @@ GOOD = {"price": 900.0, "price_date": "2026-12-23", "nocut_years": 12, "est_src"
 MONTHS = [[f"{2021 + i // 12}-{i % 12 + 1:02d}-28", 4.0] for i in range(60)]
 PRICES = [[d, 900.0] for d, _ in MONTHS]
 
+ANNUAL = [{"year": y, "dividend": 20.0 + 3 * i} for i, y in enumerate(range(2020, 2027))]
+
 
 def run(over=None, level="低", **detail):
     s = {"code": "1111", "metrics": {**GOOD, **(over or {})}, "cut_risk": {"level": level}}
-    return tv.judge(s, {"yield_history": MONTHS, "price_history": PRICES, **detail})
+    return tv.judge(s, {"yield_history": MONTHS, "price_history": PRICES, "annual_dividends": ANNUAL, **detail})
 
 
 def test_states():
@@ -22,6 +24,19 @@ def test_states():
     assert run({"price": 1200.0})["st"] == "wait"
     assert run({"per_vs_self": 1.3})["st"] == "wait"                         # 目安には届いたが、PERもPBRも過去より高い
     assert run({"per_vs_self": None, "pbr_vs_self": None})["st"] == "wait"   # 割安かを確かめられない
+
+
+def test_falling_or_slow_growing_stocks_are_not_a_buy():
+    fell = [[d, 1300.0 if d < "2025-06" else 900.0] for d, _ in MONTHS]
+    r = run(price_history=fell)
+    assert r["st"] == "wait" and r["hold"] == ["急落中(3年の高値から31%安い)"]
+    year = [[d, 1230.0] for d, _ in MONTHS]
+    assert run(price_history=year)["hold"] == ["急落中(1年前から27%安い)"]
+    slow = [{"year": y, "dividend": 38.0 if y > 2022 else 36.0} for y in range(2020, 2027)]
+    r = run(annual_dividends=slow)
+    assert r["st"] == "wait" and r["hold"][0].startswith("増配が遅い")
+    assert run(annual_dividends=slow[2:])["hold"] == ["5年の増配を確かめられない"]
+    assert run({"price": 1040.0}, annual_dividends=slow)["st"] == "wait"        # あと少し、にも出さない
 
 
 def test_long_term_conditions_are_never_offset_by_cheapness():
@@ -47,9 +62,9 @@ def test_dividend_base():
     assert tv.dividend_base(low, flat) == (39.0, "low")
     assert tv.dividend_base({**low, "fy_base": 30.0, "fy_dividend": 60.0}, flat)[0] == 30.0      # 前期が特別配当
     assert tv.dividend_base({**low, "fwd_warn": True, "fwd_dps": 20.0}, flat)[0] is None         # 増えていないのに、予想だけ半分。どちらが正しいか分からない
-    wni = {**low, "ttm_dividend": 87.5, "est_dividend": 87.5, "fwd_dps": 50.0, "fwd_warn": True}
+    wni = {**low, "ttm_dividend": 87.5, "est_dividend": 87.5, "fwd_dps": 50.0, "fwd_warn": True, "reg_dividend": 50.0}
     assert tv.dividend_base(wni, {2024: 30.0, 2025: 35.0, 2026: 85.0}) == (50.0, "special")      # 記念配当40円を除いた額
-    assert tv.dividend_base({**wni, "fwd_dps": None, "fwd_warn": False}, {2024: 30.0, 2025: 35.0, 2026: 85.0})[0] is None
+    assert tv.dividend_base({**wni, "reg_dividend": None, "fwd_dps": None, "fwd_warn": False}, {2024: 30.0, 2025: 35.0, 2026: 85.0})[0] is None
     assert tv.dividend_base({**GOOD, "est_dividend": 19.0}, flat)[0] is None                     # ちょうど半分は、分割かもしれない
 
 
@@ -64,7 +79,7 @@ def test_target_line():
 
 def test_since_is_carried_while_state_is_same():
     s = {"code": "1111", "metrics": dict(GOOD), "cut_risk": {"level": "低"}}
-    det = {"1111": {"yield_history": MONTHS, "price_history": PRICES}}
+    det = {"1111": {"yield_history": MONTHS, "price_history": PRICES, "annual_dividends": ANNUAL}}
     first = tv.build([s], det)
     s["metrics"]["price_date"] = "2026-12-24"
     assert tv.build([s], det, first)["stocks"]["1111"]["since"] == "2026-12-23"

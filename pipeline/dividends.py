@@ -156,19 +156,28 @@ def streaks(annual: dict, skip=frozenset()) -> tuple:
     return inc, nocut
 
 
-RECUR_FLOOR = 0.8      # 予想が、直近4期のいちばん低い配当の、これ未満なら、予想のほうがずれている疑い(Yahooの予想が、年2回のうち1回分だけのときなど)
+STALE_RATIO = 0.8
 
 
-def recurring(annual: dict, ttm, forecast) -> tuple:
-    """直近12か月の配当に、一度きりの配当(特別配当・記念配当)が混ざっていそうなときの、続くとみられる年間配当。(額 or None, 予想が、増える前の期の配当以上か)
+def recurring(annual: dict, ttm, forecast, cal, fy_month: int):
+    """直近12か月の配当に、一度きりの配当(特別配当・記念配当)が混ざっていそうなときの、続くとみられる年間配当。なければ None。cal は metrics.div_cal
 
-    直近12か月が、今期の予想より25%以上多く、増える前の期よりも25%以上多いとき、予想の額を使う(例: ウェザーニューズ 2026年5月期の期末62.5円は、
-    普通配当22.5円+40周年の記念配当40円。直近12か月は87.5円、今期の予想は50円)。そのまま割ると、続かない利回りで「割安」に見えるため。
-    予想が低いのが、減配のためでも、続く配当は予想の額なので、同じに扱う(減配の警告は、risk.py が別に出す)。当てはまらなければ (None, False)。"""
+    例: ウェザーニューズ 2026年5月期の期末62.5円は、普通配当22.5円+40周年の記念配当40円。直近12か月は87.5円、今期の予想は50円。
+    そのまま割ると、続かない利回りで「割安」に見えるので、続く額で計算する。
+    続く額 = 今期の予想と、「直近12か月でいちばん少なかった1回分×年の回数」の、多い方。Yahooの予想は、これから行う株式分割の後の額のことがあり
+    (安田倉庫 2026-12: 中間39円を払ったのに、予想は39円)、古いこともある。予想だけを信じない。
+    直近12か月が、続く額より25%以上多く、続く額が、増える前の期の配当以上のときだけ(元の額より低いなら、特別配当ではなく、減配の疑い)。"""
     past = [annual[y] for y in sorted(annual)[-4:] if annual[y] > 0]
-    if not ttm or not forecast or not past or ttm < forecast * SPIKE_RATIO or ttm < min(past) * SPIKE_RATIO or forecast < min(past) * RECUR_FLOOR:
-        return None, False
-    return forecast, forecast >= min(past[-2:]) * 0.999
+    paid = [a for _, a in cal or [] if a > 0]
+    if not ttm or not forecast or not past or not paid:
+        return None
+    if len(paid) > 1:
+        if max((a for mo, a in cal if mo != fy_month), default=0) >= forecast * STALE_RATIO:      # 期末より前の1回だけで、予想の年額に届きそう。予想が古いか、基準が違う
+            return None
+        forecast = max(forecast, min(paid) * (4 if len(paid) > 3 else 2))
+    if ttm < forecast * SPIKE_RATIO or ttm < min(past) * SPIKE_RATIO or forecast < min(past[-2:]) * 0.999:
+        return None
+    return forecast
 
 
 def _years_ago(d: date, n: int = 1) -> date:

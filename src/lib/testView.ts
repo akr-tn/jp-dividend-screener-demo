@@ -21,12 +21,14 @@ export interface TestJudge {
   no: string | null;
   /** PER・PBR ÷ 自分の過去の中央値。cheap = どちらかが1以下(どちらも取れなければ null) */
   per: number | null; pbr: number | null; cheap: boolean | null;
+  /** 目安に届いても、買い時にしない理由(急落中・増配が遅い) */
+  hold: string[];
   /** いまの状態になった、株価の日付 */
   since: string | null;
 }
 export interface TestData {
   conditions: string[];
-  rules: { years: number; top_pct: number; min_yield: number; near_pct: number };
+  rules: { years: number; top_pct: number; min_yield: number; near_pct: number; crash_3y: number; crash_1y: number; min_grow: number };
   stocks: Record<string, TestJudge>;
 }
 export interface TestRow { s: Stock; j: TestJudge }
@@ -60,6 +62,7 @@ export function priceNotes(j: TestJudge): string[] {
     : `あと${j.t.drop.toFixed(1)}%下がると、目安株価に届く`];
   const r = [ratio("PER", j.per), ratio("PBR", j.pbr)].filter(Boolean).join("、");
   out.push(j.cheap == null ? "PER・PBRを過去と比べられず、割安かを確かめられない" : r + (j.cheap ? "" : "で、過去より割安とは言えない"));
+  if (j.st !== "ng") out.push(...j.hold.map((h) => `${h}ので、買い時にしない`));
   return out;
 }
 

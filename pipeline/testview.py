@@ -8,13 +8,15 @@
   - 今期の1株配当: 会社予想(決算短信)。なければ、直近12か月の実績と見込み・Yahooの予想のうち、いちばん低い額(高く見積もらないため)。
   - 目安利回り: 直近5年の月末の利回りの、高い方から1割の線。ただし3%以上。特別配当などで配当が今より25%以上多かった月は、除く。
 - 今安いか: 株価が目安株価以下で、PERかPBRのどちらかが、自分の過去の中央値以下(どちらも取れないときは、確かめられないので買い時にしない)。
+  そのうえで、急落中の銘柄と、5年の増配が年5%未満の銘柄は、除く(過去のデータの検証で、効いた条件。testcheck.py)。
 
-しきい値は、いまのデータで絞れる数を見て決めた仮の値で、将来の成績で確かめたものではない。
+しきい値は、いまのデータで絞れる数を見て決めた仮の値。検証の結果と限界は、README の「テストのタブ」。
 実行: python -m pipeline.testview(コミット済みの public/data から作り直す。普段は、write_dataset が毎回作る)
 """
 from __future__ import annotations
 
 import json
+from datetime import date, timedelta
 
 from .dividends import recurring
 from .metrics import _profit_dropped, price_on, quantile, regular_base
@@ -26,6 +28,8 @@ QUANTILE = 0.90           # 高い方から1割
 MIN_YIELD = 3.0           # 目安利回りの下限(%)
 SPIKE = 1.25              # 配当が、今期の額のこれ以上だった月は、特別配当などと見て除く
 NEAR_PCT = 5.0            # 目安株価まで、あとこれ以内(%)の下落なら「あと少し」
+CRASH_3Y, CRASH_1Y = -30.0, -25.0      # 急落中とみる線: 3年の高値から・1年前から(%)
+MIN_GROW = 5.0            # 5年の増配の、年率(%)
 
 MIN_NOCUT = 10
 MAX_PAYOUT = 70
@@ -74,16 +78,15 @@ def conditions(s: dict, m: dict) -> list[tuple[str, bool | None, str]]:
 
 def dividend_base(m: dict, annual: dict) -> tuple[float | None, str]:
     """目安株価に使う、今期の1株配当 → (額, 出どころ)。確かめられないときは (None, 理由)。
-    出どころ: company(会社予想)/ special(一度きりの配当が混ざっているとみて、Yahooの予想)/ low(実績・見込み・Yahooの予想の、いちばん低い額)"""
+    出どころ: company(会社予想)/ special(一度きりの配当が混ざっているとみて、続くとみられる額)/ low(実績・見込み・Yahooの予想の、いちばん低い額)"""
     if m.get("est_src") == "company":
         cut = forecast_cut(m)
         if not m.get("est_dividend") or (cut and cut["split"]):      # 無配の予想・株式分割かもしれないときは、目安を出さない
             return None, "会社予想の配当が0円か、株式分割の可能性があり、額を確かめられない"
         return m["est_dividend"], "company"
     fwd, ttm = m.get("fwd_dps"), m.get("ttm_dividend")
-    reg, _ = recurring(annual, ttm, fwd)
-    if reg:
-        return reg, "special"
+    if m.get("reg_dividend"):
+        return m["reg_dividend"], "special"
     if m.get("fwd_warn") and fwd and ttm and fwd < ttm:
         return None, "Yahooの予想の配当が、実績より大幅に低く、どちらが正しいか確かめられない"
     last = [annual[y] for y in sorted(annual)[-2:] if annual[y] > 0]
@@ -118,27 +121,52 @@ def target(m: dict, yields: list, prices: list, annual: dict) -> tuple[dict | No
             "drop": round((1 - tp / px) * 100, 1), "now": round(dv / px * 100, 2), "months": len(ys)}, None
 
 
+def holds(m: dict, prices: list, annual: dict) -> list[str]:
+    """目安に届いても、買い時にしない理由。過去のデータの検証(testcheck.py)で、効いたものだけ: ①急落中でない ②5年の増配が年5%以上"""
+    out = []
+    px, day = m.get("price"), m.get("price_date")
+    if px and day and prices:
+        end = date.fromisoformat(day)
+        high = max((p for d, p in prices if (end - date.fromisoformat(d)).days <= 1096), default=px)
+        ago = price_on(prices, (end - timedelta(days=365)).isoformat())
+        if (r := (px / max(high, px) - 1) * 100) <= CRASH_3Y:
+            out.append(f"急落中(3年の高値から{-r:.0f}%安い)")
+        elif ago and (r := (px / ago - 1) * 100) <= CRASH_1Y:
+            out.append(f"急落中(1年前から{-r:.0f}%安い)")
+    y = max(annual, default=None)
+    was = annual.get(y - 5) if y else None
+    if not was:
+        out.append("5年の増配を確かめられない")
+    else:
+        now = min(annual[y], m.get("reg_dividend") or annual[y])        # 一度きりの配当は、増配に数えない
+        g = ((now / was) ** 0.2 - 1) * 100
+        if g < MIN_GROW:
+            out.append(f"増配が遅い(5年で年{g:.1f}%)")
+    return out
+
+
 def judge(s: dict, detail: dict) -> dict:
     """1銘柄の判定。st: buy(買い時)/ near(あと少し)/ wait(長く持てるが、まだ安くない)/ ng(長期保有の条件を満たさない)"""
     m = dict(s.get("metrics") or {})
     annual = {a["year"]: a["dividend"] for a in detail.get("annual_dividends") or []}
     if not m.get("fy_base") and m.get("fy_year") and m.get("est_dividend") is not None:      # 古い一覧には、fy_base がない
         m["fy_base"] = regular_base(annual, m["fy_year"], m["est_dividend"])
-    m["reg_normal"] = recurring(annual, m.get("ttm_dividend"), m.get("fwd_dps"))[1]
+    m["reg_dividend"] = recurring(annual, m.get("ttm_dividend"), m["est_dividend"] if m.get("est_src") == "company" else m.get("fwd_dps"), m.get("div_cal"), m.get("fy_month"))
     cond = conditions(s, m)
     t, no = target(m, detail.get("yield_history") or [], detail.get("price_history") or [], annual)
     vs = [v for v in (m.get("per_vs_self"), m.get("pbr_vs_self")) if v is not None]
     cheap = None if not vs else min(vs) <= 1
+    hold = holds(m, detail.get("price_history") or [], annual)
     if not all(ok for _, ok, _ in cond):
         st = NG
     elif t and t["px"] >= m["price"]:
-        st = BUY if cheap else WAIT
-    elif t and t["drop"] <= NEAR_PCT:
+        st = BUY if cheap and not hold else WAIT
+    elif t and t["drop"] <= NEAR_PCT and not hold:
         st = NEAR
     else:
         st = WAIT
     return {"st": st, "ok": [ok for _, ok, _ in cond], "v": [v for _, _, v in cond], "t": t, "no": no,
-            "per": m.get("per_vs_self"), "pbr": m.get("pbr_vs_self"), "cheap": cheap}
+            "per": m.get("per_vs_self"), "pbr": m.get("pbr_vs_self"), "cheap": cheap, "hold": hold}
 
 
 def build(stocks: list[dict], details: dict, prev: dict | None = None) -> dict:
@@ -151,7 +179,7 @@ def build(stocks: list[dict], details: dict, prev: dict | None = None) -> dict:
         r["since"] = p["since"] if p.get("st") == r["st"] and p.get("since") else (s.get("metrics") or {}).get("price_date")
         out[s["code"]] = r
     return {"conditions": [name for name, _, _ in conditions({}, {})],
-            "rules": {"years": YEARS, "top_pct": round((1 - QUANTILE) * 100), "min_yield": MIN_YIELD, "near_pct": NEAR_PCT}, "stocks": out}
+            "rules": {"years": YEARS, "top_pct": round((1 - QUANTILE) * 100), "min_yield": MIN_YIELD, "near_pct": NEAR_PCT, "crash_3y": -CRASH_3Y, "crash_1y": -CRASH_1Y, "min_grow": MIN_GROW}, "stocks": out}
 
 
 def write(path, stocks: list[dict], details: dict, carry: bool) -> None:

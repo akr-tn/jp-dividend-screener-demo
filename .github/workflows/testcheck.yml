@@ -4,15 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       from_run: {description: "前回の実行のID(任意)。入れると、取得し直さず、その生データ(7日残る)から集計だけ行う", default: ""}
-  push:
-    branches: [claude/project-thread-jt0m57]
-    paths: [.github/workflows/testcheck.yml]
 permissions: {contents: read, actions: read}
 env:
-  FROM_RUN: ${{ inputs.from_run || (github.event_name == 'push' && '51275529037') || '' }}
+  FROM_RUN: ${{ inputs.from_run }}
 jobs:
   fetch:
-    if: github.event_name != 'push' && inputs.from_run == ''
+    if: inputs.from_run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:

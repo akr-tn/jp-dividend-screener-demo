@@ -5,9 +5,9 @@ import { failed, pick, priceNotes, rowsOf, searchRows, stateText, type TestData,
 
 const judge = (st: TestState, drop: number | null, over: Partial<TestJudge> = {}): TestJudge => ({
   st, ok: [true, null, false], v: ["12年", "確認できない", "高"], no: drop == null ? "配当の額が取れない" : null,
-  t: drop == null ? null : { dv: 40, src: "company", y: 4, floor: false, px: 1000, drop, now: 4.1, months: 60 }, per: 0.8, pbr: 1.2, cheap: true, since: "2026-12-23", ...over });
+  t: drop == null ? null : { dv: 40, src: "company", y: 4, floor: false, px: 1000, drop, now: 4.1, months: 60 }, per: 0.8, pbr: 1.2, cheap: true, hold: [], since: "2026-12-23", ...over });
 const stock = (code: string, name = code) => ({ code, name }) as unknown as Stock;
-const data = (stocks: Record<string, TestJudge>): TestData => ({ conditions: ["A", "B", "C"], rules: { years: 5, top_pct: 10, min_yield: 3, near_pct: 5 }, stocks });
+const data = (stocks: Record<string, TestJudge>): TestData => ({ conditions: ["A", "B", "C"], rules: { years: 5, top_pct: 10, min_yield: 3, near_pct: 5, crash_3y: 30, crash_1y: 25, min_grow: 5 }, stocks });
 
 describe("テストタブ", () => {
   it("状態で選び、目安に対して安い順に並べる。目安のないものは最後", () => {
@@ -28,6 +28,7 @@ describe("テストタブ", () => {
     expect([stateText(judge("wait", null)), stateText(judge("wait", 9)), stateText(judge("buy", -1))]).toEqual(["目安を出せない", "まだ安くない", "買い時"]);
     expect(priceNotes(judge("wait", null))).toEqual(["目安株価を出せません: 配当の額が取れない"]);
     expect(priceNotes(judge("wait", -1, { per: null, pbr: null, cheap: null }))[1]).toContain("確かめられない");
+    expect(priceNotes(judge("wait", -1, { hold: ["増配が遅い(5年で年2.0%)"] }))[2]).toBe("増配が遅い(5年で年2.0%)ので、買い時にしない");
     expect(failed(judge("ng", 1), ["A", "B", "C"])).toEqual(["B: 確認できない", "C: 高"]);
   });
   it.skipIf(!existsSync("public/data/test_view.json"))("データの形(pipeline/testview.py)と、買い時の条件", () => {
@@ -37,7 +38,7 @@ describe("テストタブ", () => {
       expect(j.v, code).toHaveLength(d.conditions.length);
       expect(j.t === null, code).toBe(j.no !== null);
       if (j.st !== "ng") expect(j.ok.every((x) => x === true), code).toBe(true);
-      if (j.st === "buy") { expect(j.t!.drop, code).toBeLessThanOrEqual(0); expect(j.cheap, code).toBe(true); }
+      if (j.st === "buy") { expect(j.t!.drop, code).toBeLessThanOrEqual(0); expect(j.cheap, code).toBe(true); expect(j.hold, code).toEqual([]); }
     }
   });
 });

@@ -27,7 +27,6 @@ from .metrics import CAUSE_EARNINGS_DROP, FINANCIAL_SECTORS, quantile, regular_b
 PERIOD = "16y"
 REPORT_LAG = 90          # 決算が出そろうまでの日数。この日より後に、判定できたとみなす
 BIG_CUT = 0.9            # 1割を超える減配
-GROW = 0.05              # 5年の増配の、年率
 JUMP = 2.0               # 前の取引日から2倍以上・半分以下。値幅制限があるので、ふつうは起きない。株価データの誤り(分割の調整もれなど)とみなす
 BIG_DIV = 0.3            # 株価の3割を超える、1回の配当。同じく、データの誤りとみなす
 OLD_YEARS, OLD_Q = 10, 0.80      # いまのタブの目安(直近10年の利回りの、上位2割)
@@ -206,8 +205,8 @@ def price_rows(r, today: date):
         ago = at(prices, (date.fromisoformat(d) - timedelta(days=365)).isoformat())
         five = annual.get(max(annual) - 5)
         row = {"code": r["code"], "d": d[:7], "new": None, "gap": None, "pass": known[-1] if known else None,
-               "crash": px / max(past) - 1 <= -0.30 or bool(ago and px / ago - 1 <= -0.25),
-               "grow": bool(five and (annual[max(annual)] / five) ** 0.2 - 1 >= GROW), "old": t / quantile(old, OLD_Q) * 100 >= px, "y": lo / px * 100}
+               "crash": (px / max(past) - 1) * 100 <= tv.CRASH_3Y or bool(ago and (px / ago - 1) * 100 <= tv.CRASH_1Y),
+               "grow": bool(five and (annual[max(annual)] / five) ** 0.2 - 1 >= tv.MIN_GROW / 100), "old": t / quantile(old, OLD_Q) * 100 >= px, "y": lo / px * 100}
         if len(window) >= tv.MIN_MONTHS:
             line = lo / max(quantile(window, tv.QUANTILE), tv.MIN_YIELD) * 100
             row["new"], row["gap"] = line >= px, (line / px - 1) * 100

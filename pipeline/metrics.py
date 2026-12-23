@@ -749,7 +749,7 @@ def build(raw, today=None, quality=None):
     extras = build_extras(raw, today, px, ttm)
     # 一度きりの配当(特別配当など)が混ざっているときは、続くとみられる額で、いまの利回り・過去との比較・目安株価を出す。直近12か月そのままの利回りは yield_ttm に残す
     m["yield_ttm"] = cur_yield
-    m["reg_dividend"], m["reg_normal"] = dividend_calc.recurring(annual, ttm, m["est_dividend"] if m["est_src"] == "company" else extras["fwd_dps"])
+    m["reg_dividend"] = dividend_calc.recurring(annual, ttm, m["est_dividend"] if m["est_src"] == "company" else extras["fwd_dps"], m["div_cal"], fy)
     if m["reg_dividend"] and px:
         cur_yield = round(m["reg_dividend"] / px * 100, 3)
         m.update({"yield": cur_yield, "yield_percentile": percentile(yv, cur_yield), "yield_dev": deviation_score(yv, cur_yield),

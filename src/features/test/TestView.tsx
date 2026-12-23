@@ -50,7 +50,7 @@ function Card({ r, data, mine, onOpen, showState = false }: { r: TestRow; data: 
         </ul>
         <h4>今安いか</h4>
         <ul className="tv-cond">
-          {j.t && <li>目安株価 {price(Math.floor(j.t.px))} = 1株配当 {j.t.dv}円({j.t.src === "company" ? "会社予想" : j.t.src === "special" ? "特別配当などを除いた、Yahooの予想" : "会社予想がなく、実績とYahooの予想の低い方"}) ÷ 目安利回り {j.t.y.toFixed(2)}%{j.t.floor ? "(下限)" : ""}</li>}
+          {j.t && <li>目安株価 {price(Math.floor(j.t.px))} = 1株配当 {j.t.dv}円({j.t.src === "company" ? "会社予想" : j.t.src === "special" ? "特別配当などを除いた、続くとみられる額" : "会社予想がなく、実績とYahooの予想の低い方"}) ÷ 目安利回り {j.t.y.toFixed(2)}%{j.t.floor ? "(下限)" : ""}</li>}
           {priceNotes(j).map((t) => <li key={t}>{t}</li>)}
         </ul>
         <p className="sub">いまの判定(ほかのタブ): <TierBadge s={s} /></p>
@@ -74,7 +74,7 @@ export default function TestView({ stocks, priceDate, disclosures, mine, onOpen 
   if (!data) return <p className="empty">テスト用のデータが、まだありません。次の更新で作られます。</p>;
   const found = searchRows(rows, q);
   const card = (r: TestRow, showState = false) => <Card key={r.s.code} r={r} data={data} mine={mine.has(r.s.code)} onOpen={onOpen} showState={showState} />;
-  const { years, top_pct, min_yield, near_pct } = data.rules;
+  const { years, top_pct, min_yield, near_pct, crash_3y, crash_1y, min_grow } = data.rules;
   return (
     <div className="tv">
       <p className="sub">試作中の画面です。判定も目安株価も、このタブだけの新しい計算で、ほかのタブには影響しません。</p>
@@ -110,7 +110,7 @@ export default function TestView({ stocks, priceDate, disclosures, mine, onOpen 
         <ul className="tv-wait">
           {wait.map(({ s, j }) => (
             <li key={s.code}><button type="button" className="tv-name" onClick={() => onOpen(s.code)}>{s.name}</button>
-              <span className="sub">{j.t ? `いま${price(s.metrics.price)} / 目安${price(Math.floor(j.t.px))}以下${j.t.drop <= 0 ? "(PER・PBRでは、割安と確かめられない)" : ""}` : j.no}</span></li>
+              <span className="sub">{j.t ? `いま${price(s.metrics.price)} / 目安${price(Math.floor(j.t.px))}以下${j.hold.length ? `(${j.hold.join("、")})` : j.t.drop <= 0 ? "(PER・PBRでは、割安と確かめられない)" : ""}` : j.no}</span></li>
           ))}
         </ul>
       </details>
@@ -120,8 +120,10 @@ export default function TestView({ stocks, priceDate, disclosures, mine, onOpen 
         <ul className="tv-cond">
           <li>長く持てるか: 次をすべて満たすこと。{data.conditions.join("、")}。確認できない項目があれば、合格にしません。</li>
           <li>目安株価: 今期の1株配当 ÷ 目安利回り。目安利回りは、直近{years}年でその銘柄の利回りが高かった上位{top_pct}%の線で、{min_yield}%を下回るときは{min_yield}%を使います。</li>
-          <li>買い時: 長く持てる銘柄のうち、株価が目安株価以下で、PERかPBRが、過去の自分の中央値以下のもの。</li>
-          <li>基準の数字は、試しの値です。この判定で成績が良くなることは、まだ確かめていません。投資の助言ではありません。</li>
+          <li>買い時: 長く持てる銘柄のうち、株価が目安株価以下で、PERかPBRが、過去の自分の中央値以下のもの。急落中(3年の高値から{crash_3y}%以上、または1年前から{crash_1y}%以上の値下がり)と、5年の増配が年{min_grow}%未満の銘柄は、除きます。</li>
+          <li>減配の検証(2021〜2025年、配当のある3,214社): 利回り3%以上の銘柄が翌期に減配した割合は、長期保有の条件に合格で2.2%(182件)、不合格で11.0%(3,793件)でした。</li>
+          <li>買い時の検証(2021年3月〜、非減配10年以上): 目安に届き、急落中でなく、増配が年5%以上の銘柄は、1年後の配当込みリターンが、同じ時期の全体の平均を7.5ポイント上回りました(目安に届いただけなら5.5ポイント)。</li>
+          <li>検証の限界: 利回り3%以上というだけでも5.5ポイント上回り、目安株価の上乗せは、はっきりしません。長期保有の条件に合格した銘柄だけで見ると、目安に届いても、全体の平均と同じでした(223件)。株価が上がった時期のデータで、上場廃止の会社は入っていません。投資の助言ではありません。</li>
         </ul>
       </details>
     </div>
