@@ -1,3 +1,4 @@
+import { HeldBadge } from "../list/columns";
 import { useMemo, useState } from "react";
 import type { Label, Stock } from "../../types";
 import { DISCLOSURE_TEXT, filterDisclosures, filterEvents, LIVE_METRICS, liveTone, liveValue, type LiveCheck, type DisclosureData, type DisclosureKind, type LiveMetricKey, type NoticeData, type NoticeEvent, type NoticeKind } from "../../lib/notice";
@@ -10,7 +11,7 @@ import { updatedAt } from "../../lib/format";
  * 判定の変化=上がった緑の枠・下がった赤の枠。
  */
 const KINDS: { key: NoticeKind; text: string; title: string; mark: string; cls: string }[] = [
-  { key: "cut", text: "減配・無配", title: "ウォッチ銘柄が、無配・減配予想・減配になった", mark: "▼", cls: "nt-k-down" },
+  { key: "cut", text: "減配・無配", title: "無配・減配予想・減配になった", mark: "▼", cls: "nt-k-down" },
   { key: "buy", text: "候補に到達", title: "総合判定が、候補(スコア70以上で、重要な条件を満たす)になった", mark: "▲", cls: "nt-k-buy" },
   { key: "target", text: "目安利回りに到達", title: "株価が下がるなどして、利回りが、目安利回り(買い時の利回り)以上になった", mark: "▲", cls: "nt-k-target" },
   { key: "warning", text: "新しい警告", title: "前の更新にはなかった警告(減配・赤字・配当性向・営業CF・FCFなど)が付いた", mark: "!", cls: "nt-k-warning" },
@@ -54,15 +55,18 @@ interface Props {
   live: LiveCheck | null;
   disclosures: DisclosureData | null;
   stocks: Stock[];
-  mine: Set<string>;        // ウォッチ・保有・お気に入りの銘柄コード
+  watch: Set<string>;       // ウォッチ銘柄コード
+  held: ReadonlySet<string>;   // 保有している日本株のコード
   onOpen: (code: string) => void;
 }
 
-/** 通知: 前回の更新からの変化(アプリ内だけ。外部への通知はしない)。直近の更新ごとにまとめ、初期は、自分の銘柄(ウォッチ・保有・お気に入り)だけ */
-export default function NoticeList({ changes, loaded, live, disclosures, mine, onOpen }: Props) {
-  const [scope, setScope] = useState<"mine" | "all">("mine");
+/** 通知: 前回の更新からの変化(アプリ内だけ。外部への通知はしない)。直近の更新ごとにまとめ、初期は、ウォッチ銘柄だけ */
+export default function NoticeList({ changes, loaded, live, disclosures, watch, held, onOpen }: Props) {
+  const [scope, setScope] = useState<"watch" | "held" | "all">("watch");
+  const filter = scope === "all" ? "all" : "mine";
+  const mine = useMemo(() => (scope === "held" ? new Set(held) : watch), [scope, watch, held]);
   const [kinds, setKinds] = useState<Set<NoticeKind>>(new Set(KINDS.map((k) => k.key)));
-  const runs = useMemo(() => (changes?.runs ?? []).map((r) => ({ ...r, shown: filterEvents(r.events, scope, mine, kinds) })), [changes, scope, mine, kinds]);
+  const runs = useMemo(() => (changes?.runs ?? []).map((r) => ({ ...r, shown: filterEvents(r.events, filter, mine, kinds) })), [changes, filter, mine, kinds]);
   if (!loaded) return <p className="empty">読み込み中…</p>;
   const toggle = (k: NoticeKind) => setKinds((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
   return (
@@ -70,14 +74,16 @@ export default function NoticeList({ changes, loaded, live, disclosures, mine, o
       <p className="sub">更新のたびに、前回の更新との違いを記録します(直近10回分)。判定の変化は、終値で2営業日続いたものだけを出します。買い時と減配の知らせは、設定すると、Discordにも届きます。</p>
       <div className="toolbar">
         <div className="layout-toggle" role="group" aria-label="通知の範囲">
-          <button type="button" className={scope === "mine" ? "on" : ""} aria-pressed={scope === "mine"} onClick={() => setScope("mine")}
-            title="ウォッチ・保有・お気に入りの銘柄だけ">自分の銘柄({mine.size})</button>
+          <button type="button" className={scope === "watch" ? "on" : ""} aria-pressed={scope === "watch"} onClick={() => setScope("watch")}>ウォッチ({watch.size})</button>
+          <button type="button" className={scope === "held" ? "on" : ""} aria-pressed={scope === "held"} onClick={() => setScope("held")}
+            title="ポートフォリオのタブで読み込んだ保有銘柄(日本株)">保有({held.size})</button>
           <button type="button" className={scope === "all" ? "on" : ""} aria-pressed={scope === "all"} onClick={() => setScope("all")}>すべての銘柄</button>
         </div>
         {KINDS.map((k) => (
           <label key={k.key} title={k.title}><input type="checkbox" checked={kinds.has(k.key)} onChange={() => toggle(k.key)} /> <span className={`nt-mk ${k.cls}`} aria-hidden="true">{k.mark}</span> {k.text}</label>
         ))}
       </div>
+      {scope === "held" && held.size === 0 && <p className="sub">保有銘柄がありません。「ポートフォリオ」のタブで保有証券のCSVを読み込むと、ここに出ます。</p>}
       {runs.length === 0 && <p className="empty">まだ通知がありません。次の更新で、前回との違いが記録されます。</p>}
       {runs.map((r) => (
         <section key={r.at} className="notice-run">
@@ -88,7 +94,7 @@ export default function NoticeList({ changes, loaded, live, disclosures, mine, o
                 <li key={e.code + e.kind + i} className={`nt-${e.kind}`}>
                   {kindTag(e)}
                   <button type="button" className="nt-name" onClick={() => onOpen(e.code)}>{e.code} {e.name}</button>
-                  {mine.has(e.code) && <span className="nt-mine" title="ウォッチ・保有・お気に入りの銘柄">★</span>}
+                  {watch.has(e.code) && <span className="nt-mine" title="ウォッチ銘柄">★</span>}{held.has(e.code) && <HeldBadge />}
                   <span className="nt-text">{e.kind === "buy" || e.kind === "label" ? <LabelChange e={e} /> : e.kind === "risk" ? <RiskChange e={e} /> : describe(e)}</span>
                   {e.why && e.why.length > 0 && <span className="nt-why" title="前回の更新との、数字の違い">理由: {e.why.join(" / ")}</span>}
                 </li>
@@ -97,7 +103,7 @@ export default function NoticeList({ changes, loaded, live, disclosures, mine, o
           )}
         </section>
       ))}
-      <DisclosureList data={disclosures} scope={scope} mine={mine} onOpen={onOpen} />
+      <DisclosureList data={disclosures} scope={filter} mine={mine} watch={watch} held={held} onOpen={onOpen} />
       <LiveCheckTable live={live} />
     </div>
   );
@@ -109,7 +115,7 @@ const DISC_MARK: Record<DisclosureKind, string> = { up: "▲", down: "▼", poli
 const DISC_MAX = 60;
 
 /** 配当の発表(適時開示)。東証の開示のうち、配当に関する件名を、このアプリにある銘柄だけ、新しい順に出す。上の範囲の切り替えに従う */
-function DisclosureList({ data, scope, mine, onOpen }: { data: DisclosureData | null; scope: "mine" | "all"; mine: Set<string>; onOpen: (code: string) => void }) {
+function DisclosureList({ data, scope, mine, watch, held, onOpen }: { data: DisclosureData | null; scope: "mine" | "all"; mine: Set<string>; watch: Set<string>; held: ReadonlySet<string>; onOpen: (code: string) => void }) {
   const all = data ? filterDisclosures(data.items, scope, mine) : [];
   const shown = all.slice(0, DISC_MAX);
   return (
@@ -122,7 +128,7 @@ function DisclosureList({ data, scope, mine, onOpen }: { data: DisclosureData | 
             <li key={x.id} className={`nt-${x.kind}`}>
               <span className={`nt-kind ${DISC_CLS[x.kind]}`}>{DISC_MARK[x.kind] && <b aria-hidden="true">{DISC_MARK[x.kind]} </b>}{DISCLOSURE_TEXT[x.kind]}</span>
               <button type="button" className="nt-name" onClick={() => onOpen(x.code)}>{x.code} {x.name}</button>
-              {mine.has(x.code) && <span className="nt-mine" title="ウォッチ・保有・お気に入りの銘柄">★</span>}
+              {watch.has(x.code) && <span className="nt-mine" title="ウォッチ銘柄">★</span>}{held.has(x.code) && <HeldBadge />}
               <span className="nt-text">{x.url ? <a href={x.url} target="_blank" rel="noopener noreferrer">{x.title}</a> : x.title}<span className="sub"> ({x.t})</span></span>
             </li>
           ))}

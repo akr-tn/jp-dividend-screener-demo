@@ -54,7 +54,7 @@ def queue(state: dict, transitions: list[dict], events: list[dict], stocks: list
         s = by[t["code"]]
         if t["to"] == "q" or (t["to"] == "b" and t["from"] != "q" and s.get("watch")):
             box.append(_buy_item(s, t["to"]))
-    box += [{"type": "cut", "code": e["code"], "name": e.get("name"), "text": e["reason"]} for e in events if e["kind"] == "cut"]
+    box += [{"type": "cut", "code": e["code"], "name": e.get("name"), "text": e["reason"]} for e in events if e["kind"] == "cut" and e.get("push", True)]
 
 
 def queue_disclosures(state: dict, items: list[dict], stocks: list[dict], today: str) -> None:

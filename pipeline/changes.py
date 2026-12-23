@@ -57,7 +57,7 @@ def why_changed(prev: dict, new: dict) -> list[str]:
 
 
 def cut_state(s: dict):
-    """ウォッチ銘柄の減配・無配の状態 → (印, 理由)。なければ None。画面の src/lib/cutAlert.ts と同じ考え方(適時開示は、画面側だけで見る)"""
+    """減配・無配の状態 → (印, 理由)。なければ None。画面の src/lib/cutAlert.ts と同じ考え方(適時開示は、画面側だけで見る)"""
     m = s.get("metrics") or {}
     paid = bool(m.get("dividend_last"))
     company = m.get("est_src") == "company" and m.get("est_dividend") is not None
@@ -78,10 +78,10 @@ def diff_stock(prev: dict, new: dict) -> list[dict]:
     """1銘柄の、前回との違い。kind: buy(候補に到達)/ label(判定が変わった)/ warning(新しい警告)/ target(目安利回りに到達)/ risk(減配リスクが変わった)"""
     ev = []
     base = {"code": new["code"], "name": new.get("name")}
-    if new.get("watch") or _label(prev) == "買い時":      # ウォッチ銘柄と、候補だった銘柄
-        cp, cn = cut_state(prev), cut_state(new)
-        if cn and (cp is None or cp[0] != cn[0]):      # 新しく付いた・内容が変わったときだけ
-            ev.append({**base, "kind": "cut", "reason": f"{cn[0]}: {cn[1]}"})
+    cp, cn = cut_state(prev), cut_state(new)      # 保有銘柄はサーバーが知らないので、全銘柄で記録し、画面で絞る
+    if cn and (cp is None or cp[0] != cn[0]):      # 新しく付いた・内容が変わったときだけ
+        push = bool(new.get("watch")) or _label(prev) == "買い時"      # Discord に送るのは、ウォッチ銘柄と、候補だった銘柄
+        ev.append({**base, "kind": "cut", "reason": f"{cn[0]}: {cn[1]}", "push": push})
     lp, ln = _label(prev), _label(new)
     if lp and ln and lp != ln:
         if ln == "買い時":
