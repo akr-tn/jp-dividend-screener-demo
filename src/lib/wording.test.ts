@@ -40,6 +40,10 @@ describe("画面の言葉", () => {
     expect(waitingReasons({ ...g, warnings: [], gate: { passed: true, favorable: [], available: ["PER"], need: 2 }, size_limit: { limited: false, market_cap: 1, min: 1 },
       balance_gate: undefined, reliability: undefined } as unknown as Signal)).toEqual([]);
   });
+  it("条件待ちの理由: 急落に悪化が重なるとき", () => {
+    const g = { score: 69, label: "検討", raw_score: 85, categories: [], warnings: [], gate: { passed: true, favorable: [], available: ["PER"], need: 1 }, drop_gate: { limited: true } } as unknown as Signal;
+    expect(waitingReasons(g)).toEqual(["株価の急落に、業績や配当の悪化が重なっている"]);
+  });
   it("目安の水準は「買い時」とは呼ばない", () => {
     for (const v of Object.values(GUIDE)) expect(v).not.toContain("買い時");
     expect(DISCLAIMER).toContain("値上がり");

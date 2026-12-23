@@ -32,6 +32,7 @@ export function waitingReasons(g: Signal): string[] {
   if (g.size_limit?.limited) out.push(`時価総額が${Math.round(g.size_limit.min / 1e8)}億円未満`);
   if (g.reliability && !g.reliability.passed) out.push("判定に使える指標が足りない");
   if (g.cut_risk_gate?.limited) out.push("減配リスクが「高」");
+  if (g.drop_gate?.limited) out.push("株価の急落に、業績や配当の悪化が重なっている");
   return out;
 }
 

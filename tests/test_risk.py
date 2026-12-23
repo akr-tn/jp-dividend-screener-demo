@@ -28,7 +28,7 @@ def test_multi_year_fcf_is_scored_not_a_warning_and_financials_skip_operating_cf
 
 
 def test_forecast_dividend_lower_than_actual():
-    assert any("会社予想" in w for w in risk_warnings({"fwd_dps": 40.0, "ttm_dividend": 50.0}, []))   # 20%低い
+    assert any("Yahooの予想" in w for w in risk_warnings({"fwd_dps": 40.0, "ttm_dividend": 50.0}, []))   # 20%低い
     assert risk_warnings({"fwd_dps": 48.0, "ttm_dividend": 50.0}, []) == []                          # 4%低いだけ
     assert risk_warnings({"fwd_dps": 20.0, "ttm_dividend": 50.0, "fwd_warn": True}, []) == []         # 分割などで基準がずれている疑いは、警告にしない
     assert risk_warnings({"fwd_dps": None, "ttm_dividend": 50.0}, []) == []

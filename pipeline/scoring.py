@@ -34,6 +34,8 @@
   割安でも、配当や財務が不安定、または成長しない銘柄を、除くため。使える指標が少ない(配点の40%未満)ときは、判定しない。
 - 時価総額が BUY_MIN_MARKET_CAP(500億円)未満の銘柄も、「買い時」にしない(size_limit)。小型の低流動株が、
   高利回りだけで買い時に偏るのを避けるため。時価総額が取れない銘柄は、この条件の対象外(除かない)。
+- 株価の急落に、赤字・大きな減益・直近の減配が重なる銘柄(metrics の drop_weak)も、「買い時」にしない(drop_gate)。
+  下がるほど割安の点が増えるので、業績の悪化で下がっている銘柄を、買い時と言わないため。
 - データ信頼度(reliability): 採点に使えた指標の配点 ÷ 当てはまる指標の配点 = 取得率。「取得できなかった」指標と、
   「構造的に当てはまらない(対象外)」指標(金融業の自己資本比率・赤字のPER・無配のFCFカバーなど)は、区別する。
   取得率が MIN_RELIABILITY 未満、または、重要な指標のグループ(KEY_GROUPS)で1つも使えないときは、「買い時」にしない(data_gate)。
@@ -554,12 +556,13 @@ def buy_signal(m: dict, cut_level: Optional[str] = None) -> dict:
     done = {name for name, r in evaluated if r}
     rel = reliability(done, m)
     cut = {"limited": cut_level == "高"}
+    drop = {"limited": bool(m.get("drop_weak"))}
     pts_by_name = {name: r.pts for name, r in evaluated if r}
     parts = []
     for key, label, names in GROWTH_PARTS:
         sc, av = part_score(pts_by_name, names)
         parts.append({"key": key, "label": label, "score": sc, "available": av})
-    score = min(raw, WARNING_CAP) if (warnings or not gate["passed"] or size["limited"] or not bal["passed"] or not rel["passed"] or cut["limited"]) else raw
+    score = min(raw, WARNING_CAP) if (warnings or not gate["passed"] or size["limited"] or not bal["passed"] or not rel["passed"] or cut["limited"] or drop["limited"]) else raw
     categories = []
     missing: dict = {}
     for name, (cat, label) in RULE_INFO.items():
@@ -577,5 +580,5 @@ def buy_signal(m: dict, cut_level: Optional[str] = None) -> dict:
         "reasons": [{"id": i, "ok": r.ok, "text": r.text, "category": r.category, "pts": round(r.pts, 1), "max": r.max_pts}
                     for i, r in zip(rule_ids, rules)],
         "categories": categories, "groups": groups, "warnings": warnings, "gate": gate, "size_limit": size, "balance_gate": bal,
-        "reliability": rel, "cut_risk_gate": cut, "growth_parts": parts,
+        "reliability": rel, "cut_risk_gate": cut, "drop_gate": drop, "growth_parts": parts,
     }

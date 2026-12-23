@@ -1,8 +1,8 @@
 name: update-and-deploy
 on:
-  schedule:   # GitHub の cron は UTC。平日(日本時間でも同じ曜日)の 09:05 JST(寄り付き直後)と 16:00 JST(引け後)。混み合うと、数分〜数十分、遅れることがある
+  schedule:   # GitHub の cron は UTC。平日(日本時間でも同じ曜日)の 09:05 JST と 16:17 JST(引け後。混みやすい毎時0分を避ける)。混み合うと、数時間、遅れることがある。場中に動いた回は、前の営業日の終値で判定する(pipeline/fetch.py の drop_intraday)
     - cron: "5 0 * * 1-5"    # 09:05 JST
-    - cron: "0 7 * * 1-5"    # 16:00 JST
+    - cron: "17 7 * * 1-5"   # 16:17 JST
   workflow_dispatch:
     inputs:
       mock:
@@ -65,6 +65,14 @@ jobs:
       - run: npm run build   # 型チェック + Vite ビルド(dist/ に出力)
       - uses: actions/upload-pages-artifact@v5
         with: {path: dist}
+      # 買い時と減配を、Discord に送る(Secrets の DISCORD_WEBHOOK_URL があるときだけ)。送った分を消した状態を、次の手順でコミットする
+      - name: Discord に通知
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: python -m pipeline.notify
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          SITE_URL: https://akr-tn.github.io/jp-dividend-screener-demo/
       # ビルドが通ったあと、実データを main にコミットする(Vercel など、ビルド時にデータを取得しない配信先が使う)。
       # 定期実行と手動実行(main)だけ。サンプル・モックのデータはコミットしない。コミットでは更新ジョブは再起動しない(GITHUB_TOKEN の push)
       - name: 実データを main に保存
@@ -80,6 +88,8 @@ jobs:
           # ライブ検証: 毎日の記録(data/live。3年分。古いものの削除も含む)と、月別の集計(live_check.json)
           [ -f public/data/live_check.json ] && git add public/data/live_check.json
           [ -d data/live ] && git add -A data/live
+          # 通知の状態(確認中の判定・まだ送れていない通知)。次の更新で使う
+          [ -f data/notify_state.json ] && git add data/notify_state.json
           # 同業比の基準(東証の業種別PER・PBR)。次の更新で取れなかったときに、前回の値を使うため
           [ -f data/jpx_sector.json ] && git add data/jpx_sector.json
           git rm -q --cached --ignore-unmatch public/data/live_log.json

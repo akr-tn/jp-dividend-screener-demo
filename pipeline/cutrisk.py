@@ -12,6 +12,8 @@
 """
 from __future__ import annotations
 
+from .risk import forecast_cut, forecast_cut_text, has_forecast
+
 LEVELS = ("低", "中", "高")
 MIN_CHECKS = 3          # 判定に使えた観点が、これ未満なら「判定不可」(根拠が足りないのに、低と言わない)
 
@@ -60,11 +62,11 @@ def cut_risk(m: dict, policy_type: str | None = None) -> dict:
         elif cover < 1.5:
             out.append(_f("cash_cover", f"営業CFが配当の{cover:.1f}倍(余裕が小さい)", 1))
 
-    fwd, ttm = m.get("fwd_dps"), m.get("ttm_dividend")
-    if fwd is not None and ttm and not m.get("fwd_warn"):
+    if has_forecast(m):
         checks += 1
-        if (1 - fwd / ttm) * 100 >= 10:
-            out.append(_f("fwd_cut", f"会社予想の配当が、実績より{(1 - fwd / ttm) * 100:.0f}%低い", 3))
+        fc = forecast_cut(m)
+        if fc:
+            out.append(_f("fwd_cut", forecast_cut_text(fc), 3))
 
     n_rw = len(m.get("risk_warnings") or [])
     if n_rw:

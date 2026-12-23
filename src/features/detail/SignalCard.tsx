@@ -91,6 +91,12 @@ export default function SignalCard({ signal: g, reasons, metrics }: { signal: Si
           {capped && g.warnings.length === 0 && g.gate.passed && !small && (g.balance_gate?.passed ?? true) && <li className="cap">スコアの上限を{g.score}点に制限しています(素点 {g.raw_score}点)</li>}
         </ul>
       )}
+      {g.drop_gate?.limited && (
+        <ul className="warnings gate">
+          <li>株価の急落に、業績や配当の悪化(赤字・四半期の純利益が前年比20%以上の減少・直近の減配)が重なっているため、「候補」とは判定しません。次の決算で、利益と配当の予想を確かめてください</li>
+          {capped && g.warnings.length === 0 && g.gate.passed && !small && (g.balance_gate?.passed ?? true) && !g.cut_risk_gate?.limited && <li className="cap">スコアの上限を{g.score}点に制限しています(素点 {g.raw_score}点)</li>}
+        </ul>
+      )}
       {g.gate.passed && g.gate.available.length > 0 && (
         <div className="sub" style={{ marginBottom: 6 }}>過去比較で割安と言える指標: {g.gate.favorable.join("・")}({g.gate.favorable.length}/{g.gate.available.length})</div>
       )}

@@ -11,6 +11,7 @@ ETFS_PATH = ROOT / "etfs.json"                       # 米国ETFの一覧(コー
 CHANGES_PATH = ROOT / "public" / "data" / "changes.json"
 DISCLOSURE_PATH = ROOT / "public" / "data" / "disclosures.json"   # 配当の発表(適時開示)
 FORECAST_PATH = ROOT / "public" / "data" / "dividend_forecast.json"   # 会社予想の配当(決算短信のXBRLから。pipeline/forecast.py)
+NOTIFY_STATE_PATH = ROOT / "data" / "notify_state.json"   # 通知の状態(確認済みの判定・送る前の通知)。公開サイトには出さない
 LIVE_DIR = ROOT / "data" / "live"          # ライブ検証の毎日の記録(公開しない。3年分)
 LIVE_CHECK_PATH = ROOT / "public" / "data" / "live_check.json"
 ETF_DATA_PATH = ROOT / "public" / "data" / "etfs.json"
@@ -95,8 +96,13 @@ def write_dataset(stocks: list[dict], generated, sample: bool, failed: list[str]
            "quality_criteria": quality_criteria(quality), "stocks": lite}
     # 前回の更新との違い(通知)。前の一覧を、置き直す前に読む
     from .changes import build_changes, read_json
-    ch = build_changes(read_json(DATA_PATH), read_json(CHANGES_PATH), lite, generated_at, generated.isoformat(), sample or mock) if track_changes else None
+    from . import notify
+    state = notify.load(NOTIFY_STATE_PATH)
+    transitions: list = []
+    ch = build_changes(read_json(DATA_PATH), read_json(CHANGES_PATH), lite, generated_at, generated.isoformat(), sample or mock, state, transitions) if track_changes else None
     if ch is not None:
+        notify.queue(state, transitions, ch["runs"][0]["events"], lite)
+        notify.save(NOTIFY_STATE_PATH, state)
         CHANGES_PATH.write_text(json.dumps(ch, ensure_ascii=False, separators=(",", ":")))
     if track_changes and not (sample or mock):
         # ライブ検証: 取引日ごとに1回、全銘柄の判定・指標・チェックを記録し(3年分)、30日ごとのその後の値動きを、月別に集計する
