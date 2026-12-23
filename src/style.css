@@ -584,3 +584,4 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .er-table tbody tr{background:none;cursor:default}.er-table tbody td{height:auto}
 .er-table th,.er-table td{cursor:default;line-height:1.4;padding:4px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 .er-table th:first-child,.er-table td:first-child{text-align:left}.er-table .yoy{display:block;font-size:12px;color:var(--mut)}
+.yl-latest{margin:0 0 4px}.yl-latest b{font-size:18px}

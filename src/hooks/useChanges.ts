@@ -7,7 +7,7 @@ export function useChanges(enabled: boolean) {
   const [done, setDone] = useState(false);
   useEffect(() => {
     if (!enabled || done) return;
-    fetch("data/changes.json")
+    fetch("data/changes.json", { cache: "no-cache" })
       .then((r) => (r.ok ? (r.json() as Promise<NoticeData>) : null))
       .then((d) => setData(d && Array.isArray(d.runs) ? d : null))
       .catch(() => setData(null))
