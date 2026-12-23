@@ -60,7 +60,19 @@ const COLS: Col[] = [
   { key: "aum", label: "純資産", title: "ETFの運用資産の総額(ドル)。大きいほど、売買しやすく、なくなりにくい", titleJpy: "ETFの運用資産の総額(最新の為替で円に換算)。大きいほど、売買しやすく、なくなりにくい", numeric: true, render: (e, m) => m.big(e.metrics.aum) },
 ];
 
+/** 個別株のタブでは、経費率・純資産(ETFの項目)の代わりに、PER・配当性向・時価総額を出す */
+const STOCK_COLS: Col[] = [
+  { key: "per", label: "PER", title: "株価 ÷ 1株あたり利益(Yahooの値)。低いほど割安の目安", numeric: true, render: (e) => fmt(e.company?.per, 1, "倍") },
+  { key: "payout", label: "配当性向", title: "利益のうち、配当に回している割合(Yahooの値)", numeric: true, render: (e) => fmt(e.company?.payout, 0, "%") },
+  { key: "mcap", label: "時価総額", title: "時価総額(ドル)", titleJpy: "時価総額(最新の為替で円に換算)", numeric: true, render: (e, m) => m.big(e.company?.market_cap) },
+];
+const stockCols: Col[] = [
+  ...COLS.filter((c) => c.key !== "expense" && c.key !== "aum").map((c) => (c.key === "name" ? { ...c, title: "会社名と、グループ" } : c)),
+  ...STOCK_COLS,
+];
+
 interface Props {
+  stock: boolean;
   rows: Etf[];
   sortKey: EtfSortKey;
   sortDir: EtfSortDir;
@@ -69,10 +81,11 @@ interface Props {
   onOpen: (symbol: string) => void;
 }
 
-export default function EtfTable({ rows, sortKey, sortDir, onSort, money, onOpen }: Props) {
+export default function EtfTable({ stock, rows, sortKey, sortDir, onSort, money, onOpen }: Props) {
   const wrap = useDragScroll<HTMLDivElement>();
   const head = useRef<HTMLDivElement>(null);
   useStickyHeader(wrap, head);
+  const cols = stock ? stockCols : COLS;
   return (
     <>
     <div className="sticky-head" ref={head} />   {/* 横にスクロールする表の、固定する見出し(useStickyHeader が、中身を作る) */}
@@ -80,7 +93,7 @@ export default function EtfTable({ rows, sortKey, sortDir, onSort, money, onOpen
       <table className="etf">
         <thead>
           <tr>
-            {COLS.map((c) => (
+            {cols.map((c) => (
               <th key={c.key} className={`${c.numeric ? "n " : ""}${c.cls ?? ""}`} title={money.ccy === "jpy" && c.titleJpy ? c.titleJpy : c.title} onClick={() => onSort(c.key)}>
                 {c.label}{sortKey === c.key ? (sortDir === 1 ? " ▲" : " ▼") : ""}
               </th>
@@ -90,12 +103,12 @@ export default function EtfTable({ rows, sortKey, sortDir, onSort, money, onOpen
         <tbody>
           {rows.map((e) => (
             <tr key={e.symbol} onClick={() => onOpen(e.symbol)}>
-              {COLS.map((c) => <td key={c.key} className={`${c.numeric ? "n " : ""}${c.cls ?? ""} ${c.rowCls?.(e, money) ?? ""}`}>{c.render(e, money)}</td>)}
+              {cols.map((c) => <td key={c.key} className={`${c.numeric ? "n " : ""}${c.cls ?? ""} ${c.rowCls?.(e, money) ?? ""}`}>{c.render(e, money)}</td>)}
             </tr>
           ))}
         </tbody>
       </table>
-      {rows.length === 0 && <p className="empty">該当するETFがありません</p>}
+      {rows.length === 0 && <p className="empty">該当する銘柄がありません</p>}
     </div>
     </>
   );

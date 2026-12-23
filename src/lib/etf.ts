@@ -2,7 +2,7 @@ import type { Etf, EtfDataset, EtfFx, EtfVix } from "../types";
 import { bigJpy, bigUsd, jpy, usd } from "./format";
 
 export type EtfSortKey =
-  | "symbol" | "name" | "price" | "yield" | "buyYield" | "expense" | "cagr" | "inc" | "nocut" | "ret1" | "ret3" | "aum" | "mcap" | "pbr" | "ltv" | "payoutFfo";
+  | "symbol" | "name" | "price" | "yield" | "buyYield" | "expense" | "cagr" | "inc" | "nocut" | "ret1" | "ret3" | "aum" | "mcap" | "per" | "payout" | "pbr" | "ltv" | "payoutFfo";
 export type EtfSortDir = 1 | -1;
 
 export interface EtfFilters {
@@ -66,7 +66,9 @@ const accessors: Record<EtfSortKey, (e: Etf, ccy: Ccy, rate: number) => Value> =
   ret1: (e, c) => (c === "jpy" && e.jpy ? e.jpy.ret_1y : e.metrics.ret_1y),
   ret3: (e, c) => (c === "jpy" && e.jpy ? e.jpy.ret_3y : e.metrics.ret_3y),
   aum: (e) => e.metrics.aum,
-  mcap: (e) => e.metrics.market_cap ?? null,
+  mcap: (e) => e.company?.market_cap ?? e.metrics.market_cap ?? null,
+  per: (e) => e.company?.per ?? null,
+  payout: (e) => e.company?.payout ?? null,
   pbr: (e) => e.metrics.pbr ?? null,
   ltv: (e) => e.metrics.ltv ?? null,
   payoutFfo: (e) => e.metrics.payout_ffo ?? null,
@@ -74,7 +76,7 @@ const accessors: Record<EtfSortKey, (e: Etf, ccy: Ccy, rate: number) => Value> =
 const isEtfSortKey = (k: unknown): k is EtfSortKey => typeof k === "string" && k in accessors;
 
 /** 初めて押したときの並び順。コード・名称・経費率・PBR(低いほど良い)は昇順、それ以外は大きい順 */
-export const defaultEtfDir = (k: EtfSortKey): EtfSortDir => (k === "symbol" || k === "name" || k === "expense" || k === "pbr" || k === "ltv" || k === "payoutFfo" ? 1 : -1);
+export const defaultEtfDir = (k: EtfSortKey): EtfSortDir => (k === "symbol" || k === "name" || k === "expense" || k === "per" || k === "payout" || k === "pbr" || k === "ltv" || k === "payoutFfo" ? 1 : -1);
 
 /** 分配金を出さないETF(金の現物など)か。利回り・目安・分配の成長は出せない */
 export const noDividends = (e: Etf): boolean => e.annual_dividends.length === 0 && e.metrics.payments_12m === 0;
@@ -131,6 +133,10 @@ export function vixLevel(vix: Pick<EtfVix, "value"> | null | undefined): VixLeve
 
 export type EtfBuy = "buy" | "check" | null;
 export const etfBuy = (e: Etf): EtfBuy => (!etfInZone(e) || noDividends(e) ? null : e.metrics.nocut_years >= 1 ? "buy" : "check");
+
+/** 米国の個別株か(ETFではないか)。「米国ETF」と「米国株」のタブを分けるのに使う */
+export const isUsStock = (e: Etf): boolean => e.kind === "stock";
+export const US_STOCK_PREFS_KEY = "us-stock-prefs-v1";
 
 export function filterEtfs(etfs: Etf[], f: EtfFilters, ccy: Ccy = "usd", rate = 1): Etf[] {
   const needle = f.query.trim().toLowerCase();
