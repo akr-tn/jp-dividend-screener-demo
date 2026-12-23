@@ -28,6 +28,8 @@ PERIOD = "16y"
 REPORT_LAG = 90          # 決算が出そろうまでの日数。この日より後に、判定できたとみなす
 BIG_CUT = 0.9            # 1割を超える減配
 GROW = 0.05              # 5年の増配の、年率
+JUMP = 2.0               # 前の取引日から2倍以上・半分以下。値幅制限があるので、ふつうは起きない。株価データの誤り(分割の調整もれなど)とみなす
+BIG_DIV = 0.3            # 株価の3割を超える、1回の配当。同じく、データの誤りとみなす
 OLD_YEARS, OLD_Q = 10, 0.80      # いまのタブの目安(直近10年の利回りの、上位2割)
 
 
@@ -159,6 +161,12 @@ def cut_report(rows):
 
 # ------------------------------------------------------------ 2. 買い時
 
+def broken_days(prices, divs):
+    """株価・配当のデータが、壊れているとみられる日"""
+    bad = [d for (_, a), (d, b) in zip(prices, prices[1:]) if a <= 0 or b <= 0 or b / a >= JUMP or b / a <= 1 / JUMP]
+    return sorted(bad + [d for d, a in divs if (p := at(prices, d)) and a / p > BIG_DIV])
+
+
 def price_rows(r, today: date):
     """3か月ごとの、目安に届いていたかと、その後のリターン。その時点までの株価と配当だけを使う。"""
     prices, divs = r["prices"], r["divs"]
@@ -173,10 +181,14 @@ def price_rows(r, today: date):
     first = date.fromisoformat(prices[0][0]) + timedelta(days=366)
     ys = [(months[k][0], months[k][1], t / months[k][1] * 100, t) for k in keys if date.fromisoformat(months[k][0]) >= first and (t := ttm(divs, months[k][0]))]
     last = prices[-1][0]
+    bad = broken_days(prices, divs)
     judged = [(x["know"], all(x["ok"].values())) for x in cut_rows(r, today, outcome=False)]
     out = []
     for i, (d, px, _, t) in enumerate(ys):
         if int(d[5:7]) % 3 or i + 1 < tv.MIN_MONTHS:
+            continue
+        since = (date.fromisoformat(d) - timedelta(days=round(365.25 * OLD_YEARS))).isoformat()
+        if any(since < b <= d for b in bad):        # 目安の計算に使う期間に、壊れた値がある
             continue
         tn = turnover(r, d)
         if tn is None or tn < tv.MIN_TURNOVER:
@@ -201,7 +213,7 @@ def price_rows(r, today: date):
             row["new"], row["gap"] = line >= px, (line / px - 1) * 100
         for h in (1, 3):
             f = date.fromisoformat(d) + timedelta(days=round(365.25 * h))
-            if f.isoformat() <= last:
+            if f.isoformat() <= last and not any(d < b <= f.isoformat() for b in bad):
                 row[f"r{h}"] = ((at(prices, f.isoformat()) + sum(a for x, a in divs if d < x <= f.isoformat())) / px - 1) * 100
         out.append(row)
     return out
@@ -213,18 +225,19 @@ def gain(rows, pick, h):
     for x in rows:
         if k in x:
             by[x["d"]].append(x)
-    diff, got, years = [], [], defaultdict(list)
+    diff, mid, got, years = [], [], [], defaultdict(list)
     for d, xs in by.items():
         s = [x[k] for x in xs if pick(x)]
         if len(s) >= 3 and len(xs) >= 20:
             e = mean(s) - mean(x[k] for x in xs)
             diff.append(e)
+            mid.append(median(s) - median(x[k] for x in xs))
             years[d[:4]].append(e)
             got += s
     if not diff:
         return None
     return {"n": len(got), "stocks": len({x["code"] for x in rows if k in x and pick(x)}), "months": len(diff), "mean": round(mean(got), 1), "median": round(median(got), 1),
-            "loss": round(sum(v < 0 for v in got) / len(got) * 100, 1), "excess": round(mean(diff), 1), "win": round(sum(e > 0 for e in diff) / len(diff) * 100),
+            "loss": round(sum(v < 0 for v in got) / len(got) * 100, 1), "excess": round(mean(diff), 1), "excess_med": round(mean(mid), 1), "win": round(sum(e > 0 for e in diff) / len(diff) * 100),
             "years": {y: round(mean(v), 1) for y, v in sorted(years.items())}}
 
 
@@ -250,7 +263,7 @@ def price_report(rows):
 def analyze(raws, today: date) -> dict:
     cuts = [x for r in raws for x in cut_rows(r, today)]
     px = [x for r in raws for x in price_rows(r, today)]
-    return {"generated": today.isoformat(), "stocks": len(raws), "cut": cut_report(cuts), "price": price_report(px)}
+    return {"generated": today.isoformat(), "stocks": len(raws), "broken": sum(bool(broken_days(r["prices"], r["divs"])) for r in raws), "cut": cut_report(cuts), "price": price_report(px)}
 
 
 def main():

@@ -41,9 +41,15 @@ jobs:
       - run: |
           cat testcheck.json >> "$GITHUB_STEP_SUMMARY"
           python - <<'E'
-          t = open("testcheck.json", encoding="utf-8").read()   # 注記は、1つ4KBまで。分けて出す
-          for i in range(0, len(t), 1300):
-              print(f"::notice title=testcheck-{i // 1300:02d}::{t[i:i + 1300]}")
+          parts, n = [""], 0                                     # 注記は、1つ4KB・1ステップ10個まで。分けて出す
+          for ch in open("testcheck.json", encoding="utf-8").read():
+              n += len(ch.encode())
+              if n > 3900:
+                  parts.append("")
+                  n = len(ch.encode())
+              parts[-1] += ch
+          for i, p in enumerate(parts):
+              print(f"::notice title=testcheck-{i:02d}::{p}")
           E
       - uses: actions/upload-artifact@v4
         with: {name: testcheck, path: testcheck.json}

@@ -62,3 +62,13 @@ def test_report_shape():
     r = tc.analyze(raws, TODAY)
     assert r["stocks"] == 25 and r["cut"]["groups"]["配当のある全銘柄"]["n"] == 100
     assert r["price"]["groups"]["全体(非減配10年以上)"]["y1"]["excess"] == 0
+
+
+def test_broken_prices_are_not_used_for_buy_timing():
+    """1日だけ桁の違う株価(データの誤り)を、もうけに数えない"""
+    r = raw(FLAT, lambda d: 0.01 if d == "2023-03-31" else 1000.0)
+    assert tc.broken_days(r["prices"], r["divs"]) == ["2023-03-31", "2023-04-03"]
+    rows = {x["d"]: x for x in tc.price_rows(r, TODAY)}
+    assert "2022-12" in rows and "r1" not in rows["2022-12"]        # 1年の間に、壊れた日がある
+    assert "2023-03" not in rows and "2024-06" not in rows          # 目安の計算に、壊れた値が入る
+    assert tc.broken_days([("2024-01-04", 1000.0), ("2024-01-05", 700.0)], [("2024-01-05", 20.0)]) == []
