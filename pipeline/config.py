@@ -81,6 +81,11 @@ def now_jst() -> str:
     return datetime.now(timezone(timedelta(hours=9))).isoformat(timespec="minutes")
 
 
+def test_view_path() -> Path:
+    """「テスト」タブのデータ(pipeline/testview.py)。一覧と同じ場所に置く"""
+    return DATA_PATH.parent / "test_view.json"
+
+
 def write_dataset(stocks: list[dict], generated, sample: bool, failed: list[str], quality: dict | None = None,
                   mock: bool = False, generated_at: str | None = None, track_changes: bool = True) -> None:
     """track_changes: 前回の更新との違い(changes.json)を、記録するか。取得し直していない再ビルドでは、False(同じデータの比べ直しで、通知が増えないように)。
@@ -116,6 +121,8 @@ def write_dataset(stocks: list[dict], generated, sample: bool, failed: list[str]
         old.unlink()
     for code, body in details.items():
         (d / f"{code}.json").write_text(json.dumps(body, ensure_ascii=False, separators=(",", ":")))
+    from . import testview
+    testview.write(test_view_path(), lite, details, carry=not (sample or mock))
     DATA_PATH.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))   # 一覧は最後(詳細が揃ってから、新しい一覧を出す)
 
 

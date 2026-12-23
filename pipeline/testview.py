@@ -1,0 +1,168 @@
+"""「テスト」タブのデータ(public/data/test_view.json)。いまの判定・目安株価とは別に、新しい考え方を試す。ほかのタブ・通知・採点には使わない。
+
+考え方: 「長く持てるか」(合格・不合格)と「今安いか」(目安株価に届いたか)を、別々に判定する。
+1つの点数に混ぜると、割安さが、実績の短さや業績の悪化を補ってしまうため。両方を満たしたときだけ「買い時」にする。
+
+- 長く持てるか: CONDITIONS を、すべて満たすこと。取れない指標は「確認できない」で、合格にしない。
+- 目安株価 = 今期の1株配当 ÷ 目安利回り。
+  - 今期の1株配当: 会社予想(決算短信)。なければ、直近12か月の実績と見込み・Yahooの予想のうち、いちばん低い額(高く見積もらないため)。
+  - 目安利回り: 直近5年の月末の利回りの、高い方から1割の線。ただし3%以上。特別配当などで配当が今より25%以上多かった月は、除く。
+- 今安いか: 株価が目安株価以下で、PERかPBRのどちらかが、自分の過去の中央値以下(どちらも取れないときは、確かめられないので買い時にしない)。
+
+しきい値は、いまのデータで絞れる数を見て決めた仮の値で、将来の成績で確かめたものではない。
+実行: python -m pipeline.testview(コミット済みの public/data から作り直す。普段は、write_dataset が毎回作る)
+"""
+from __future__ import annotations
+
+import json
+
+from .metrics import _profit_dropped, price_on, quantile, regular_base
+from .risk import forecast_cut
+
+YEARS = 5                 # 目安利回りに使う年数
+MIN_MONTHS = 36           # これより月数が少ないときは、目安を出さない
+QUANTILE = 0.90           # 高い方から1割
+MIN_YIELD = 3.0           # 目安利回りの下限(%)
+SPIKE = 1.25              # 配当が、今期の額のこれ以上だった月は、特別配当などと見て除く
+NEAR_PCT = 5.0            # 目安株価まで、あとこれ以内(%)の下落なら「あと少し」
+
+MIN_NOCUT = 10
+MAX_PAYOUT = 70
+MIN_CASH_COVER = 1.5
+MIN_EQUITY = 30
+MIN_CAP = 500e8
+MIN_TURNOVER = 3000e4
+
+BUY, NEAR, WAIT, NG = "buy", "near", "wait", "ng"
+
+
+def _num(v, form):
+    return "確認できない" if v is None else form.format(v)
+
+
+def conditions(s: dict, m: dict) -> list[tuple[str, bool | None, str]]:
+    """長く持てるかの条件 → [(名前, 満たすか(確認できないときは None), 値)]"""
+    fin = bool(m.get("is_financial"))
+    level = (s.get("cut_risk") or {}).get("level")
+    nocut, payout, cash, eq = m.get("nocut_years"), m.get("payout"), m.get("cash_div_cover"), m.get("equity_ratio")
+    cap, turn, stable = m.get("market_cap"), m.get("avg_turnover"), m.get("earnings_stable")
+    est, fy = m.get("est_dividend"), m.get("fy_base")
+    company = m.get("est_src") == "company"
+    cut = forecast_cut(m) is not None or bool(company and est is not None and fy and est < fy * 0.999)
+    q = m.get("quarter_yoy") or {}
+    ni = {} if q.get("stale") else (q.get("items") or {}).get("net_income") or {}
+    has_q = bool(ni) or m.get("earnings_growth") is not None
+    size_ok = None if cap is None or turn is None else cap >= MIN_CAP and turn >= MIN_TURNOVER
+    return [
+        (f"{MIN_NOCUT}年以上、減配していない", None if nocut is None else nocut >= MIN_NOCUT, _num(nocut, "{}年")),
+        ("今期が、減配の予想でない", False if cut else True if est else None,
+         "減配の予想" if cut else "確認できない" if not est else "会社予想で確認" if company else "会社予想がなく、実績とYahooで確認"),
+        ("減配リスクが「低」", None if level is None else level == "低", level or "確認できない"),
+        (f"配当性向が{MAX_PAYOUT}%以下", None if payout is None else 0 < payout <= MAX_PAYOUT, _num(payout, "{:.0f}%")),
+        ("黒字が続いている", False if m.get("latest_loss") else None if stable is None else bool(stable),
+         "直近の期が赤字" if m.get("latest_loss") else "確認できない" if stable is None else "黒字" if stable else "赤字の期がある"),
+        (f"営業CFが、配当の{MIN_CASH_COVER}倍以上", True if fin else None if cash is None else cash >= MIN_CASH_COVER,
+         "金融業は対象外" if fin else _num(cash, "{:.1f}倍")),
+        (f"自己資本比率が{MIN_EQUITY}%以上", True if fin else None if eq is None else eq >= MIN_EQUITY, "金融業は対象外" if fin else _num(eq, "{:.0f}%")),
+        ("直近の四半期が、大きな減益でない", None if not has_q else not _profit_dropped(m),
+         f"純利益 前年比{ni['pct']:+.0f}%" if ni.get("pct") is not None else ni.get("kind") or _num(m.get("earnings_growth"), "利益成長 {:+.0f}%")),
+        ("時価総額500億円以上・売買代金3,000万円以上", size_ok,
+         "確認できない" if size_ok is None else f"{cap / 1e8:,.0f}億円・1日{turn / 1e4:,.0f}万円"),
+    ]
+
+
+def dividend_base(m: dict, drift: bool = False) -> tuple[float | None, str]:
+    """目安株価に使う、今期の1株配当 → (額, 出どころ)。出どころ: company / low(実績・見込み・Yahooの予想の、いちばん低い額)。
+    額を確かめられないときは (None, 理由)。drift: 直近12か月の配当が、Yahooの値とずれている(株式分割の日の配当が、分割前の額のまま入ったときなど)"""
+    if m.get("est_src") == "company":
+        cut = forecast_cut(m)
+        if not m.get("est_dividend") or (cut and cut["split"]):      # 無配の予想・株式分割かもしれないときは、目安を出さない
+            return None, "会社予想の配当が0円か、株式分割の可能性があり、額を確かめられない"
+        return m["est_dividend"], "company"
+    fwd, ttm = m.get("fwd_dps"), m.get("ttm_dividend")
+    if drift or (m.get("fwd_warn") and fwd and ttm and fwd < ttm):      # 配当を多く数えていると、利回りが高く見え、誤って「買い時」になる
+        return None, "配当の額が、Yahooの値と食い違っている"
+    c = [ttm, m.get("est_dividend"), None if m.get("fwd_warn") else fwd]
+    if m.get("fy_base") and m.get("fy_dividend") and m["fy_base"] < m["fy_dividend"]:      # 前期が、特別配当らしく多い
+        c.append(m["fy_base"])
+    c = [v for v in c if v]
+    return (min(c), "low") if c else (None, "配当の額が取れない")
+
+
+def target(m: dict, yields: list, prices: list, drift: bool = False) -> tuple[dict | None, str | None]:
+    """目安株価。{dv: 1株配当, src, y: 目安利回り, floor: 下限の3%を使ったか, px: 目安株価, drop: あと何%下がれば届くか(0以下なら届いている), months}。
+    出せないときは (None, 理由)"""
+    dv, src = dividend_base(m, drift)
+    px = m.get("price")
+    if not dv or not px:
+        return None, src if px else "株価が取れない"
+    ys = []
+    for day, y in yields[-12 * YEARS:]:
+        p = price_on(prices, day)
+        if p and y * p / 100 >= dv * SPIKE:
+            continue
+        ys.append(y)
+    if len(ys) < MIN_MONTHS:
+        return None, f"比べられる利回りの履歴が、{MIN_MONTHS // 12}年分に足りない"
+    line = quantile(ys, QUANTILE)
+    y = max(line, MIN_YIELD)
+    tp = dv / y * 100
+    return {"dv": round(dv, 2), "src": src, "y": round(y, 2), "floor": line < MIN_YIELD, "px": round(tp, 1),
+            "drop": round((1 - tp / px) * 100, 1), "now": round(dv / px * 100, 2), "months": len(ys)}, None
+
+
+def judge(s: dict, detail: dict) -> dict:
+    """1銘柄の判定。st: buy(買い時)/ near(あと少し)/ wait(長く持てるが、まだ安くない)/ ng(長期保有の条件を満たさない)"""
+    m = dict(s.get("metrics") or {})
+    if not m.get("fy_base") and m.get("fy_year") and m.get("est_dividend") is not None:      # 古い一覧には、fy_base がない
+        annual = {a["year"]: a["dividend"] for a in detail.get("annual_dividends") or []}
+        m["fy_base"] = regular_base(annual, m["fy_year"], m["est_dividend"])
+    cond = conditions(s, m)
+    drift = any(i.get("id") == "drift" for i in detail.get("data_quality_items") or [])
+    t, no = target(m, detail.get("yield_history") or [], detail.get("price_history") or [], drift)
+    vs = [v for v in (m.get("per_vs_self"), m.get("pbr_vs_self")) if v is not None]
+    cheap = None if not vs else min(vs) <= 1
+    if not all(ok for _, ok, _ in cond):
+        st = NG
+    elif t and t["px"] >= m["price"]:
+        st = BUY if cheap else WAIT
+    elif t and t["drop"] <= NEAR_PCT:
+        st = NEAR
+    else:
+        st = WAIT
+    return {"st": st, "ok": [ok for _, ok, _ in cond], "v": [v for _, _, v in cond], "t": t, "no": no,
+            "per": m.get("per_vs_self"), "pbr": m.get("pbr_vs_self"), "cheap": cheap}
+
+
+def build(stocks: list[dict], details: dict, prev: dict | None = None) -> dict:
+    """test_view.json の中身。since = いまの状態(st)になった、株価の日付。前回と同じ状態なら、前回の日付を引き継ぐ"""
+    old = (prev or {}).get("stocks") or {}
+    out = {}
+    for s in stocks:
+        r = judge(s, details.get(s["code"]) or {})
+        p = old.get(s["code"]) or {}
+        r["since"] = p["since"] if p.get("st") == r["st"] and p.get("since") else (s.get("metrics") or {}).get("price_date")
+        out[s["code"]] = r
+    return {"conditions": [name for name, _, _ in conditions({}, {})],
+            "rules": {"years": YEARS, "top_pct": round((1 - QUANTILE) * 100), "min_yield": MIN_YIELD, "near_pct": NEAR_PCT}, "stocks": out}
+
+
+def write(path, stocks: list[dict], details: dict, carry: bool) -> None:
+    prev = None
+    if carry:
+        try:
+            prev = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+    path.write_text(json.dumps(build(stocks, details, prev), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
+def main() -> None:
+    from . import config
+    stocks = json.loads(config.DATA_PATH.read_text(encoding="utf-8"))["stocks"]
+    details = {s["code"]: json.loads((config.detail_dir() / f"{s['code']}.json").read_text(encoding="utf-8")) for s in stocks}
+    write(config.test_view_path(), stocks, details, carry=True)
+
+
+if __name__ == "__main__":
+    main()
