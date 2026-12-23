@@ -35,8 +35,10 @@ export default function YieldChart({ points, avg, buyYield }: { points: Point[];
   const bands: Band[] = info ? info.bands.map((b) => ({ from: b.from, to: b.to, opacity: b.opacity })) : [];
   // グラフの縦軸に入る帯だけを、凡例に値つきで出す(入らない帯は、「グラフの範囲外」)
   const { lo, hi } = yRange(points.map((p) => p[1]), lines.map((l) => l.value));
+  const latest = points[points.length - 1];
   return (
     <>
+      {latest && <p className="yl-latest">最新 <b>{fmt(latest[1], 2, "%")}</b> <span className="sub">({latest[0].replaceAll("-", "/")}時点)</span></p>}
       <LineChart points={points} lines={lines} bands={bands} startMark={startMark} unit="%" />
       {has5 && (
         <div className="yl-opts" role="group" aria-label="線の期間">
@@ -47,6 +49,7 @@ export default function YieldChart({ points, avg, buyYield }: { points: Point[];
           </span>
         </div>
       )}
+      <p className="sub yl-note">このグラフの利回りは、<b>直近12か月の実績</b>の配当(各時点までの12か月に払われた分)÷ その時点の株価です。予想の配当は使っていません。</p>
       {info && (
         <>
           <ul className="yl-legend" aria-label="背景の色(σ)">

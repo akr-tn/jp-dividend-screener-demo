@@ -7,7 +7,7 @@ export function useDisclosures(enabled: boolean) {
   const [done, setDone] = useState(false);
   useEffect(() => {
     if (!enabled || done) return;
-    fetch("data/disclosures.json")
+    fetch("data/disclosures.json", { cache: "no-cache" })
       .then((r) => (r.ok ? (r.json() as Promise<DisclosureData>) : null))
       .then((d) => setData(d && Array.isArray(d.items) ? d : null))
       .catch(() => setData(null))

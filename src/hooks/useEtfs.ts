@@ -7,7 +7,7 @@ export function useEtfs(enabled: boolean) {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!enabled || data || error) return;
-    fetch("data/etfs.json")
+    fetch("data/etfs.json", { cache: "no-cache" })
       .then((r) => (r.ok ? (r.json() as Promise<EtfDataset>) : Promise.reject(new Error(String(r.status)))))
       .then(setData)
       .catch(() => setError("data/etfs.json を読み込めません"));

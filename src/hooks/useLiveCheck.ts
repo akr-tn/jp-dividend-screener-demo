@@ -7,7 +7,7 @@ export function useLiveCheck(enabled: boolean) {
   const [done, setDone] = useState(false);
   useEffect(() => {
     if (!enabled || done) return;
-    fetch("data/live_check.json")
+    fetch("data/live_check.json", { cache: "no-cache" })
       .then((r) => (r.ok ? (r.json() as Promise<LiveCheck>) : null))
       .then((d) => setData(d && Array.isArray(d.months) ? d : null))
       .catch(() => setData(null))
