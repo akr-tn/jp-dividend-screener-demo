@@ -49,6 +49,7 @@ export default function YieldChart({ points, avg, buyYield }: { points: Point[];
           </span>
         </div>
       )}
+      <p className="sub yl-note">このグラフの利回りは、<b>直近12か月の実績</b>の配当(各時点までの12か月に払われた分)÷ その時点の株価です。予想の配当は使っていません。</p>
       {info && (
         <>
           <ul className="yl-legend" aria-label="背景の色(σ)">
