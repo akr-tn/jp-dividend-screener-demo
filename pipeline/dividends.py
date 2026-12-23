@@ -156,6 +156,60 @@ def streaks(annual: dict, skip=frozenset()) -> tuple:
     return inc, nocut
 
 
+STALE_RATIO = 0.8
+
+
+def recurring(annual: dict, ttm, forecast, cal, fy_month: int):
+    """直近12か月の配当に、一度きりの配当(特別配当・記念配当)が混ざっていそうなときの、続くとみられる年間配当。なければ None。cal は metrics.div_cal
+
+    例: ウェザーニューズ 2026年5月期の期末62.5円は、普通配当22.5円+40周年の記念配当40円。直近12か月は87.5円、今期の予想は50円。
+    そのまま割ると、続かない利回りで「割安」に見えるので、続く額で計算する。
+    続く額 = 今期の予想と、「直近12か月でいちばん少なかった1回分×年の回数」の、多い方。Yahooの予想は、これから行う株式分割の後の額のことがあり
+    (安田倉庫 2026-12: 中間39円を払ったのに、予想は39円)、古いこともある。予想だけを信じない。
+    直近12か月が、続く額より25%以上多く、続く額が、増える前の期の配当以上のときだけ(元の額より低いなら、特別配当ではなく、減配の疑い)。"""
+    past = [annual[y] for y in sorted(annual)[-4:] if annual[y] > 0]
+    paid = [a for _, a in cal or [] if a > 0]
+    if not ttm or not forecast or not past or not paid:
+        return None
+    if len(paid) > 1:
+        if max((a for mo, a in cal if mo != fy_month), default=0) >= forecast * STALE_RATIO:      # 期末より前の1回だけで、予想の年額に届きそう。予想が古いか、基準が違う
+            return None
+        forecast = max(forecast, min(paid) * (4 if len(paid) > 3 else 2))
+    if ttm < forecast * SPIKE_RATIO or ttm < min(past) * SPIKE_RATIO or forecast < min(past[-2:]) * 0.999:
+        return None
+    return forecast
+
+
+def total_extra(rec: dict, year: int) -> float:
+    """内訳の記録(breakdown.py)の、決算期 year の、特別配当・記念配当の合計。年間の額が書いてあれば、それ"""
+    p = (rec.get("extra") or {}).get(str(year)) or {}
+    return p["y"] if "y" in p else round(sum(p.values()), 4)
+
+
+def regular(annual: dict, ttm, forecast, cal, fy_month: int, rec: dict | None, fy: int | None) -> tuple:
+    """続くとみられる年間配当。(額, 出どころ)。直近12か月のままでよければ (None, None)。rec は、決算短信の内訳(breakdown.py)、fy は今期
+
+    出どころ: special = 短信で、特別配当・記念配当の額を確かめて除いた / count = 特別配当の記載はなく、支払いの回数や時期が変わって、直近12か月に1年分より多く入っている /
+    lower = 特別配当の記載はなく、今期の会社予想が、前期より低い / guess = 短信の内訳がなく、配当の並びからの推定(recurring)"""
+    if not rec or rec.get("fy") != fy or not ttm:
+        g = recurring(annual, ttm, forecast, cal, fy_month)
+        return (g, "guess") if g else (None, None)
+    now, before = total_extra(rec, fy), total_extra(rec, fy - 1)
+    plan, prev = rec.get("annual"), rec.get("prev")
+    if prev and before and annual.get(fy - 1) and abs(annual[fy - 1] / (prev - before) - 1) <= 0.02:
+        before = 0        # Yahoo の実績に、もともと特別配当が入っていない(川岸工業 2026年9月期)
+    if now or before:
+        base = plan - now if plan is not None else prev - before if prev and before and not rec.get("split") else None
+        # 直近12か月の4分の1より少ない額は、株式分割などで、1株の基準が違う疑い
+        return (round(base, 4), "special") if base and ttm / 4 <= base and ttm > base * 1.02 else (None, None)
+    if not rec.get("split") and (plan is None or not rec.get("full")):       # 予想が未定か、前期の内訳をまだ読めていない。推定に頼る
+        g = recurring(annual, ttm, forecast, cal, fy_month)
+        return (g, "guess") if g else (None, None)
+    if not plan or rec.get("split") or ttm < plan * 1.1 or ttm / 4 > plan:
+        return None, None
+    return plan, "count" if prev and plan >= prev * 0.98 else "lower"
+
+
 def _years_ago(d: date, n: int = 1) -> date:
     """n年前の同じ月日(2月29日は、2月28日)"""
     try:

@@ -45,7 +45,7 @@ export default function App() {
   const { changes, changesLoaded } = useChanges(true);   // 前回の更新からの変化(小さいファイル。「通知」タブの件数にも使う)
   const [prefs, setPrefs] = useListPrefs();   // 一覧の絞り込み・並び順。詳細から戻っても残す
   const live = useLiveCheck(prefs.view === "notice");   // ライブ検証の集計。通知のタブを開くまで読み込まない
-  const disclosures = useDisclosures(prefs.view === "notice" || prefs.view === "watch" || prefs.view === "all");   // 配当の発表(適時開示)。通知のタブと、減配の印を出す一覧で読む
+  const disclosures = useDisclosures(prefs.view === "notice" || prefs.view === "watch" || prefs.view === "all" || prefs.view === "test");   // 配当の発表(適時開示)。通知のタブと、減配の印を出す一覧で読む
   const [etfPrefs, setEtfPrefs] = useEtfPrefs();
   const [usPrefs, setUsPrefs] = useEtfPrefs(US_STOCK_PREFS_KEY);   // 米国株の一覧(ETFと別に保存)
   const [reitPrefs, setReitPrefs] = useEtfPrefs(REIT_PREFS_KEY);   // J-REITの一覧の絞り込み・並び順(ETFと同じ形で、別に保存)

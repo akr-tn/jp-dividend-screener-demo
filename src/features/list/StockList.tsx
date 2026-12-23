@@ -20,6 +20,7 @@ import ReitList from "../reit/ReitList";
 import MyPortfolio from "../portfolio/MyPortfolio";
 import NoticeList from "../notice/NoticeList";
 import { countNew, type DisclosureData, type LiveCheck, type NoticeData } from "../../lib/notice";
+import TestView from "../test/TestView";
 import Glossary from "../glossary/Glossary";
 import type { Layout } from "./columns";
 
@@ -75,6 +76,7 @@ export default function StockList({ stocks, changes, changesLoaded, live, disclo
   const guideView = view === "glossary";
   const pfView = view === "portfolio";
   const noticeView = view === "notice";
+  const testing = view === "test";
 
   const rows = useMemo(
     () => sortStocks(filterStocks(watching ? stocks.filter((s) => s.watch) : stocks, filters, favs, held, new Date(), divBasis), sortKey, sortDir, favs, divBasis),
@@ -120,7 +122,7 @@ export default function StockList({ stocks, changes, changesLoaded, live, disclo
     <section>
       <div className="tabs list-head">
         <div className="tab-buttons">
-          <button className={!watching && !etfView && !reitView && !guideView && !pfView && !noticeView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "all" })}>すべて</button>
+          <button className={!watching && !etfView && !reitView && !guideView && !pfView && !noticeView && !testing ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "all" })}>すべて</button>
           <button className={watching ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "watch" })}
             title="tickers.json に載せている、いつも取得する銘柄。分析用のチェックリストで見る">ウォッチ{watchCount > 0 ? `(${watchCount})` : ""}</button>
           <button className={reitView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "reit" })}
@@ -131,6 +133,8 @@ export default function StockList({ stocks, changes, changesLoaded, live, disclo
             title="米国の主要な配当ETFと、定番の高配当・増配の個別株(日本株とは別のデータ)">米国株・ETF{etfs && etfs.etfs.length > 0 ? `(${etfs.etfs.length})` : ""}</button>
           <button className={noticeView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "notice" })}
             title="前回の更新からの変化(候補への到達・判定の変化・新しい警告・目安利回りへの到達)。ウォッチ・保有・お気に入りの銘柄を中心に見る">通知{newCount > 0 ? `(${newCount})` : ""}</button>
+          <button className={testing ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "test" })}
+            title="長く持てて、いま安い銘柄を選んで見る(判定は、このタブだけのもの。ほかのタブとは違うことがあります)">ピックアップ</button>
           <button className={guideView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "glossary" })}
             title="一覧や詳細に出てくる指標・判定・警告の意味と、見方の目安">指標の説明</button>
         </div>
@@ -138,21 +142,21 @@ export default function StockList({ stocks, changes, changesLoaded, live, disclo
           <button className={!usView ? "on" : ""} aria-pressed={!usView} onClick={() => onPrefs({ ...prefs, view: "etf" })}>ETF{etfs && etfs.etfs.length > 0 ? `(${etfs.etfs.length - usCount})` : ""}</button>
           <button className={usView ? "on" : ""} aria-pressed={usView} onClick={() => onPrefs({ ...prefs, view: "ustock" })}>個別株{usCount > 0 ? `(${usCount})` : ""}</button>
         </div>}
-        {!etfView && !reitView && !guideView && !pfView && !noticeView && <span className="list-count">{rows.length === total ? `${total}銘柄` : `${rows.length} / ${total}銘柄`}</span>}
-        {!etfView && !reitView && !guideView && !noticeView && <div className="layout-toggle basis-toggle" role="group" aria-label="配当の基準の切り替え">
+        {!etfView && !reitView && !guideView && !pfView && !noticeView && !testing && <span className="list-count">{rows.length === total ? `${total}銘柄` : `${rows.length} / ${total}銘柄`}</span>}
+        {!etfView && !reitView && !guideView && !noticeView && !testing && <div className="layout-toggle basis-toggle" role="group" aria-label="配当の基準の切り替え">
           {(["actual", "forecast"] as const).map((b) => (
             <button key={b} className={divBasis === b ? "on" : ""} aria-pressed={divBasis === b} onClick={() => onPrefs({ ...prefs, divBasis: b })}
               title={b === "actual" ? "直近12か月に払われた配当(実績)で、利回り・年間配当を見る" : "会社の予想の年間配当(Yahoo)で、利回り・年間配当を見る(予想が取れない銘柄は、利回りが「-」。年間配当の見込みは、実績で代わりにします)"}>配当:{DIV_BASIS_LABEL[b]}</button>
           ))}
         </div>}
-        {!watching && !etfView && !reitView && !guideView && !pfView && !noticeView && <div className="layout-toggle" role="group" aria-label="表示の切り替え">
+        {!watching && !etfView && !reitView && !guideView && !pfView && !noticeView && !testing && <div className="layout-toggle" role="group" aria-label="表示の切り替え">
           <button className={layout === "simple" ? "on" : ""} aria-pressed={layout === "simple"} onClick={() => switchLayout("simple")}
             title="コード・銘柄・株価・利回り・判定・チェック・総合点(参考)を、ひと目で(スマホでも、横にスクロールしません。スマホ縦では、判定まで)">かんたん</button>
           <button className={layout === "full" ? "on" : ""} aria-pressed={layout === "full"} onClick={() => switchLayout("full")}
             title="すべての指標を並べて見る(横にスクロールしても、銘柄は左に固定)">くわしく</button>
         </div>}
       </div>
-      {guideView ? <Glossary criteria={criteria} /> : noticeView ? <NoticeList changes={changes} loaded={changesLoaded} live={live} disclosures={disclosures} stocks={stocks} mine={mine} onOpen={onOpen} /> : pfView ? <MyPortfolio basis={divBasis} saved={holdings} onSaved={onHoldings} stocks={stocks} etfs={etfs} etfError={etfError} reits={reits} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} /> : etfView ? <EtfList key={view} stock={usView} etfs={etfs} error={etfError} prefs={usView ? usPrefs : etfPrefs} onPrefs={usView ? onUsPrefs : onEtfPrefs} onOpen={onOpenEtf} /> : reitView ? <ReitList reits={reits} error={reitError} prefs={reitPrefs} onPrefs={onReitPrefs} onOpen={onOpenReit} /> : <>
+      {testing ? <TestView stocks={stocks} priceDate={priceDate} disclosures={disclosures} mine={mine} onOpen={onOpen} /> : guideView ? <Glossary criteria={criteria} /> : noticeView ? <NoticeList changes={changes} loaded={changesLoaded} live={live} disclosures={disclosures} stocks={stocks} mine={mine} onOpen={onOpen} /> : pfView ? <MyPortfolio basis={divBasis} saved={holdings} onSaved={onHoldings} stocks={stocks} etfs={etfs} etfError={etfError} reits={reits} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} /> : etfView ? <EtfList key={view} stock={usView} etfs={etfs} error={etfError} prefs={usView ? usPrefs : etfPrefs} onPrefs={usView ? onUsPrefs : onEtfPrefs} onOpen={onOpenEtf} /> : reitView ? <ReitList reits={reits} error={reitError} prefs={reitPrefs} onPrefs={onReitPrefs} onOpen={onOpenReit} /> : <>
       {watching && alerts.size > 0 && <div className={"cut-banner" + (redCount > 0 ? " red" : "")} role="alert">
           <span><b>⚠ 減配・無配の銘柄が {alerts.size}件</b>あります{redCount > 0 ? `(赤: これから減る・出ていない ${redCount}件)` : ""}{alerts.size - redCount > 0 ? `(黄: 直近の確定した期で減配 ${alerts.size - redCount}件)` : ""}</span>
           <button type="button" aria-pressed={onlyCut} onClick={() => setOnlyCut(!onlyCut)}>{onlyCut ? "すべて表示" : "この銘柄だけ表示"}</button>

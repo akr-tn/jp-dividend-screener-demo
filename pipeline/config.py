@@ -10,6 +10,7 @@ SCREENING_PATH = ROOT / "screening.json"
 ETFS_PATH = ROOT / "etfs.json"                       # 米国ETFの一覧(コード・名前・グループ)
 CHANGES_PATH = ROOT / "public" / "data" / "changes.json"
 DISCLOSURE_PATH = ROOT / "public" / "data" / "disclosures.json"   # 配当の発表(適時開示)
+BREAKDOWN_PATH = ROOT / "public" / "data" / "dividend_breakdown.json"   # 配当の内訳(普通配当と、特別配当・記念配当。pipeline/breakdown.py)
 FORECAST_PATH = ROOT / "public" / "data" / "dividend_forecast.json"   # 会社予想の配当(決算短信のXBRLから。pipeline/forecast.py)
 NOTIFY_STATE_PATH = ROOT / "data" / "notify_state.json"   # 通知の状態(確認済みの判定・送る前の通知)。公開サイトには出さない
 LIVE_DIR = ROOT / "data" / "live"          # ライブ検証の毎日の記録(公開しない。3年分)
@@ -81,6 +82,11 @@ def now_jst() -> str:
     return datetime.now(timezone(timedelta(hours=9))).isoformat(timespec="minutes")
 
 
+def test_view_path() -> Path:
+    """「テスト」タブのデータ(pipeline/testview.py)。一覧と同じ場所に置く"""
+    return DATA_PATH.parent / "test_view.json"
+
+
 def write_dataset(stocks: list[dict], generated, sample: bool, failed: list[str], quality: dict | None = None,
                   mock: bool = False, generated_at: str | None = None, track_changes: bool = True) -> None:
     """track_changes: 前回の更新との違い(changes.json)を、記録するか。取得し直していない再ビルドでは、False(同じデータの比べ直しで、通知が増えないように)。
@@ -116,6 +122,8 @@ def write_dataset(stocks: list[dict], generated, sample: bool, failed: list[str]
         old.unlink()
     for code, body in details.items():
         (d / f"{code}.json").write_text(json.dumps(body, ensure_ascii=False, separators=(",", ":")))
+    from . import testview
+    testview.write(test_view_path(), lite, details, carry=not (sample or mock))
     DATA_PATH.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))   # 一覧は最後(詳細が揃ってから、新しい一覧を出す)
 
 

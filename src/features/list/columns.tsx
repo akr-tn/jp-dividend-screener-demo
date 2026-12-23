@@ -8,7 +8,7 @@ import { daysToLastBuy, groupScore, inBuyZone, isHighDev, isLongTerm, isStalePri
 import { passCount } from "../../lib/watch";
 import { dividendDates } from "../../lib/exDividend";
 import { fmt, md, price, yen, yenShort } from "../../lib/format";
-import { causeBadges } from "../../lib/wording";
+import { causeBadges, regTag, specialNote } from "../../lib/wording";
 import { mixCoef, mixLevel } from "../../lib/mix";
 import { POLICY_SHORT, policyNote } from "../../lib/policy";
 import TierBadge, { cappedFrom } from "./TierBadge";
@@ -121,7 +121,7 @@ const COLUMNS: Record<SortKey, Column> = {
       </>
     ) : (
       <>
-        <b>{fmt(s.metrics.yield, 2, "%")}</b>
+        <b title={specialNote(s.metrics) ?? undefined}>{fmt(s.metrics.yield, 2, "%")}{regTag(s.metrics) && <span className="sub"> {regTag(s.metrics)}</span>}</b>
         {s.metrics.buy_yield != null && <div className="sub" title="過去10年の月末利回りの上位20%ライン。いまの利回りがこれ以上なら、緑で表示します">目安 {fmt(s.metrics.buy_yield, 2, "%")}</div>}
       </>
     ),

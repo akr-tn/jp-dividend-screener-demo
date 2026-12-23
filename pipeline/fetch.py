@@ -6,11 +6,11 @@ import os
 import sys
 import time
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 
-from . import disclosure, etf, forecast, jpx_sector, notify, parallel, rawcache, reit, sample, screen, yahoo
+from . import breakdown, disclosure, etf, forecast, jpx_sector, notify, parallel, rawcache, reit, sample, screen, yahoo
 from . import config
-from .config import DISCLOSURE_PATH, FORECAST_PATH, JPX_SECTOR_PATH, RAW_PATH, load_screening, load_tickers, now_jst, write_dataset
+from .config import BREAKDOWN_PATH, DISCLOSURE_PATH, FORECAST_PATH, JPX_SECTOR_PATH, RAW_PATH, load_screening, load_tickers, now_jst, write_dataset
 from .metrics import build
 from .relative import annotate
 from .yahoo import fetch_retry
@@ -172,6 +172,14 @@ def reuse_raw(cache, watch):
 POLICY_KEYS = ("policy_type", "policy_target", "policy_source", "policy_checked")
 
 
+def dividend_jump(raw: dict) -> float:
+    """直近12か月の配当 ÷ その前の12か月。内訳を先に確かめたい順(特別配当が入っていそうな順)に並べるため"""
+    today = date.fromisoformat(raw["prices"][-1][0]) if raw.get("prices") else date.today()
+    lo, mid = ((today - timedelta(days=n)).isoformat() for n in (730, 365))
+    now, before = sum(a for d, a in raw["dividends"] if d > mid), sum(a for d, a in raw["dividends"] if lo < d <= mid)
+    return now / before if before else 0.0
+
+
 def with_current_meta(rec):
     """生データに、今の tickers.json の銘柄名・配当方針・業種・規模・景気区分を反映する。"""
     tk, raw = rec["tk"], dict(rec["raw"])
@@ -290,15 +298,21 @@ def main():
         rawcache.save(RAW_PATH, records, failed, fetched_on, full_on, fetched_at)
     # 計算は取得日を基準にする(保存済みの生データを後日使っても、株価の日付と窓がずれないように)
     if cache is None or mode == "update":      # ネットワークで取るときだけ。保存済みの生データを組み直すだけ(main への反映のたびの reuse)では、取りに行かない
+        notes: dict = {}
         try:   # 会社予想の配当(決算短信)。計算の前に、新しい分を足す。取れなくても、前回の分で計算する(更新は止めない)
-            r = forecast.update(FORECAST_PATH, {x["tk"]["code"] for x in records}, fetched_on)
+            r = forecast.update(FORECAST_PATH, {x["tk"]["code"] for x in records}, fetched_on, notes=notes)
             print(f"INFO FORECAST: {r}")
         except Exception as e:   # noqa: BLE001
             print(f"WARN FORECAST: skipped ({type(e).__name__}: {e})")
+        try:   # 普通配当・特別配当の内訳。いま読んだ短信の分と、まだ記録のない銘柄の分(少しずつ)
+            print(f"INFO BREAKDOWN: {breakdown.update(BREAKDOWN_PATH, notes, [x['tk']['code'] for x in sorted(records, key=dividend_jump, reverse=True)], fetched_on)}")
+        except Exception as e:   # noqa: BLE001
+            print(f"WARN BREAKDOWN: skipped ({type(e).__name__}: {e})")
     else:
         print("INFO FORECAST: reuse なので、取り込みはしない(保存済みのファイルで計算)")
     fcs, results = forecast.load(FORECAST_PATH), forecast.load_earnings(FORECAST_PATH)
-    stocks = [build({**with_current_meta(r), "div_forecast": fcs.get(r["tk"]["code"]), "earnings": results.get(r["tk"]["code"])}, fetched_on, quality=quality) for r in records]
+    parts = breakdown.load(BREAKDOWN_PATH)
+    stocks = [build({**with_current_meta(r), "div_forecast": fcs.get(r["tk"]["code"]), "earnings": results.get(r["tk"]["code"]), "div_breakdown": parts.get(r["tk"]["code"])}, fetched_on, quality=quality) for r in records]
     annotate(stocks, jpx_sector.get_baseline(JPX_SECTOR_PATH))  # 業種内の相対評価(全銘柄が揃ってから。基準は東証の業種別PER・PBR。取れなければ前回の値か、取得銘柄どうしの中央値)
     write_dataset(stocks, fetched_on, sample=False, failed=failed, quality=quality, generated_at=fetched_at, track_changes=changed)
     try:   # 配当の発表(適時開示)。取れなくても、更新は止めない
