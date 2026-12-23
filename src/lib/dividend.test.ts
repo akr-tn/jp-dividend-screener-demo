@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Stock } from "../types";
-import { dividendPerShare, isDivBasis, yieldFor } from "./dividend";
+import { dividendPerShare, forecastWarn, isDivBasis, yieldFor } from "./dividend";
 import { defaultFilters, filterStocks, sortStocks } from "./stocks";
 
-const mk = (code: string, o: { yield?: number | null; ttm?: number; fwdYield?: number | null; fwdDps?: number | null; warn?: boolean; fyYield?: number | null; fyDps?: number | null; estYield?: number | null; estDps?: number | null } = {}): Stock =>
+const mk = (code: string, o: { yield?: number | null; ttm?: number; fwdYield?: number | null; fwdDps?: number | null; warn?: boolean; estYield?: number | null; estDps?: number | null; estSrc?: "company" | "estimate" } = {}): Stock =>
   ({
     code, name: `銘柄${code}`, sector: null, size: null, style: null, quality: false,
-    metrics: { price: 1000, yield: o.yield === undefined ? 3 : o.yield, ttm_dividend: o.ttm ?? 30, nocut_years: 5, fwd_yield: o.fwdYield, fy_yield: o.fyYield, fy_dividend: o.fyDps, est_yield: o.estYield, est_dividend: o.estDps, fwd_dps: o.fwdDps, fwd_warn: o.warn },
+    metrics: { price: 1000, yield: o.yield === undefined ? 3 : o.yield, ttm_dividend: o.ttm ?? 30, nocut_years: 5, fwd_yield: o.fwdYield, est_src: o.estSrc, est_yield: o.estYield, est_dividend: o.estDps, fwd_dps: o.fwdDps, fwd_warn: o.warn },
     signal: { score: 50, label: "検討", warnings: [] },
   }) as unknown as Stock;
 
@@ -18,23 +18,24 @@ describe("配当の基準(実績・予想)", () => {
     expect(isDivBasis(undefined)).toBe(false);
   });
 
-  it("isDivBasis: 前期・今期見込みも通す", () => {
-    expect(isDivBasis("fy")).toBe(true);
-    expect(isDivBasis("est")).toBe(true);
+  it("isDivBasis: 前に選べた前期・今期見込みは、通さない(保存されていても、直近12か月に戻る)", () => {
+    expect(isDivBasis("fy")).toBe(false);
+    expect(isDivBasis("est")).toBe(false);
   });
 
-  it("前期実績・今期見込み: 利回りと1株の配当を、その値で出す。取れない銘柄は、利回りは null、配当は直近12か月で代わりにする", () => {
-    const s = mk("1111", { yield: 3, ttm: 30, fyYield: 2.4, fyDps: 24, estYield: 3.6, estDps: 36 });
-    expect(yieldFor(s, "fy")).toBe(2.4);
-    expect(yieldFor(s, "est")).toBe(3.6);
-    expect(dividendPerShare(s, "fy")).toEqual({ dps: 24, usedActual: false });
-    expect(dividendPerShare(s, "est")).toEqual({ dps: 36, usedActual: false });
-    const none = mk("2222", { yield: 3, ttm: 30 });
-    expect(yieldFor(none, "fy")).toBeNull();
-    expect(yieldFor(none, "est")).toBeNull();
-    expect(dividendPerShare(none, "fy")).toEqual({ dps: 30, usedActual: true });
-    expect(dividendPerShare(none, "est")).toEqual({ dps: 30, usedActual: true });
-    expect(dividendPerShare(mk("3333", { ttm: 30, estDps: 0 }), "est")).toEqual({ dps: 30, usedActual: true });
+  it("会社予想: 決算短信の予想があればそれを使い、Yahoo の予想とそのずれの印は使わない", () => {
+    const s = mk("1111", { yield: 3, ttm: 30, fwdYield: 9.9, fwdDps: 99, warn: true, estYield: 3.6, estDps: 36, estSrc: "company" });
+    expect(yieldFor(s, "forecast")).toBe(3.6);
+    expect(dividendPerShare(s, "forecast")).toEqual({ dps: 36, usedActual: false });
+    expect(forecastWarn(s)).toBe(false);
+    expect(dividendPerShare(mk("2222", { ttm: 30, estDps: 0, estSrc: "company" }), "forecast")).toEqual({ dps: 0, usedActual: false });   // 無配予想
+  });
+
+  it("会社予想: 決算短信がなければ Yahoo の予想(このアプリの推定は使わない)", () => {
+    const s = mk("1111", { fwdYield: 4.5, fwdDps: 45, warn: true, estYield: 3.6, estDps: 36, estSrc: "estimate" });
+    expect(yieldFor(s, "forecast")).toBe(4.5);
+    expect(dividendPerShare(s, "forecast")).toEqual({ dps: 45, usedActual: false });
+    expect(forecastWarn(s)).toBe(true);
   });
 
   it("yieldFor: 実績は、これまでの利回り。予想は、予想の利回り(取れなければ null)", () => {

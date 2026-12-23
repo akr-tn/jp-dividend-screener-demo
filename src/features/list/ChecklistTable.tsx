@@ -4,7 +4,7 @@ import { useStickyHeader } from "../../hooks/useStickyHeader";
 import type { ChecklistItem, Stock } from "../../types";
 import { HeldBadge } from "./columns";
 import { fmt } from "../../lib/format";
-import { DIV_BASIS_LABEL, yieldFor, type DivBasis } from "../../lib/dividend";
+import { DIV_BASIS_LABEL, forecastOf, forecastWarn, yieldFor, type DivBasis } from "../../lib/dividend";
 import { groupScore, yieldInZone } from "../../lib/stocks";
 import TierBadge, { cappedFrom } from "./TierBadge";
 import { finalScore } from "../../lib/finalScore";
@@ -96,8 +96,8 @@ export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort, fa
                 </td>
                 {divBasis !== "actual" ? (
                   <td className={`n guide${yieldInZone(s, divBasis) ? " in-zone" : ""}`}>
-                    <b title={`${DIV_BASIS_LABEL[divBasis]}の年間配当 ÷ 株価`}>{fmt(yieldFor(s, divBasis), 2, "%")}</b>
-                    <div className="sub" title={(divBasis === "forecast" && s.metrics.fwd_warn ? "予想が実績と大きく違います(株式分割などで、基準がずれている疑い)ので、緑にしません。" : "") + `過去10年の月末利回りの上位20%ライン。予想の利回りがこれ以上なら、緑で表示します(直近12か月の実績の利回りは ${fmt(s.metrics.yield, 2, "%")})`}>目安 {fmt(s.metrics.buy_yield, 2, "%")}{divBasis === "forecast" && s.metrics.fwd_warn ? " ⚠" : ""}</div>
+                    <b title={`${DIV_BASIS_LABEL[divBasis]}の年間配当(${forecastOf(s).company ? "決算短信" : "Yahooの予想"}) ÷ 株価`}>{fmt(yieldFor(s, divBasis), 2, "%")}</b>
+                    <div className="sub" title={(divBasis === "forecast" && forecastWarn(s) ? "予想が実績と大きく違います(株式分割などで、基準がずれている疑い)ので、緑にしません。" : "") + `過去10年の月末利回りの上位20%ライン。会社予想の利回りがこれ以上なら、緑で表示します(直近12か月の実績の利回りは ${fmt(s.metrics.yield, 2, "%")})`}>目安 {fmt(s.metrics.buy_yield, 2, "%")}{divBasis === "forecast" && forecastWarn(s) ? " ⚠" : ""}</div>
                   </td>
                 ) : (
                   <td className={`n guide${yieldInZone(s, divBasis) ? " in-zone" : ""}`}>
