@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { countNew, filterEvents, type NoticeData, type NoticeEvent } from "./notice";
 
 const ev = (code: string, kind: NoticeEvent["kind"]): NoticeEvent => ({ code, name: "x", kind });
-const ALL = new Set<NoticeEvent["kind"]>(["buy", "target", "warning", "label", "risk"]);
+const ALL = new Set<NoticeEvent["kind"]>(["buy", "target", "warning", "label", "risk", "cut"]);
 
 describe("通知の絞り込み", () => {
   const events = [ev("1", "buy"), ev("2", "warning"), ev("3", "label"), ev("1", "target")];

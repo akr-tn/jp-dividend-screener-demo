@@ -1,3 +1,5 @@
+import CutAlertBadge from "./CutAlertBadge";
+import type { CutAlert } from "../../lib/cutAlert";
 import { yieldFor, type DivBasis } from "../../lib/dividend";
 import type { ReactNode } from "react";
 import type { Stock } from "../../types";
@@ -20,6 +22,8 @@ export interface Ctx {
   /** 保有している日本株のコード(名前の横に、「保有」の印を出す) */
   held: ReadonlySet<string>;
   onToggleFav: (code: string) => void;
+  /** ウォッチ銘柄の減配・無配の印(コード → 印) */
+  alerts?: ReadonlyMap<string, CutAlert>;
   /** 配当の基準(実績=直近12か月、予想=会社予想)。利回りの列の表示を切り替える */
   divBasis: DivBasis;
 }
@@ -83,7 +87,7 @@ const COLUMNS: Record<SortKey, Column> = {
     },
   },
   code: { label: "コード", cls: () => "code-cell", render: (s) => s.code },
-  name: { label: "銘柄", render: (s, { held }) => <>{s.name}{held.has(s.code) && <HeldBadge />}{s.quality && <span className="q-badge" title="優良銘柄(非減配・連続増配が基準以上で、警告なし)">優良</span>}{causeBadges(s.metrics).map((b) => <span key={b.key} className={`c-badge c-${b.key}${b.weak ? " weak" : ""}`} title={b.title}>{b.text}</span>)}</> },
+  name: { label: "銘柄", render: (s, { held, alerts }) => <>{s.name}<CutAlertBadge a={alerts?.get(s.code)} />{held.has(s.code) && <HeldBadge />}{s.quality && <span className="q-badge" title="優良銘柄(非減配・連続増配が基準以上で、警告なし)">優良</span>}{causeBadges(s.metrics).map((b) => <span key={b.key} className={`c-badge c-${b.key}${b.weak ? " weak" : ""}`} title={b.title}>{b.text}</span>)}</> },
   sector: { label: "業種", cls: () => "sector-cell", render: (s) => s.sector ?? "-" },
   size: {
     label: "規模",

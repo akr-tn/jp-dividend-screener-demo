@@ -1,6 +1,6 @@
 """前回の更新からの変化(通知)。更新のたびに、前の stocks.json と新しい結果を比べて、public/data/changes.json に残す。
 
-見つけるもの: 「候補」(買い時)への到達・判定の変化・新しい警告・目安利回り(買い時の利回り)への到達・減配リスクの変化(低・中・高)。
+見つけるもの: 「候補」(買い時)への到達・判定の変化・新しい警告・目安利回り(買い時の利回り)への到達・減配リスクの変化(低・中・高)・ウォッチ銘柄の減配や無配。
 アプリ内で見るだけ。外部へのメール・Slack 通知はしない。直近 KEEP_RUNS 回の更新分を残す(同じ日に何度更新しても、前の通知が消えない)。
 """
 import json
@@ -47,10 +47,32 @@ def why_changed(prev: dict, new: dict) -> list[str]:
     return out
 
 
+def cut_state(s: dict):
+    """ウォッチ銘柄の減配・無配の状態 → (印, 理由)。なければ None。画面の src/lib/cutAlert.ts と同じ考え方(適時開示は、画面側だけで見る)"""
+    m = s.get("metrics") or {}
+    paid = bool(m.get("dividend_last"))
+    company = m.get("est_src") == "company" and m.get("est_dividend") is not None
+    est, fy = m.get("est_dividend"), m.get("fy_dividend")
+    if paid and company and est == 0:
+        return "無配予想", "決算短信の今期の予想が、0円です"
+    if paid and not m.get("ttm_dividend"):
+        return "無配", "直近12か月に、配当がありません"
+    if company and fy and est < fy * 0.999:
+        return "減配予想", f"決算短信の今期の予想 {est:g}円 が、前期の {fy:g}円 より少ない"
+    chg = m.get("div_chg_fy")
+    if chg is not None and chg < 0:
+        return "前期減配", f"直近の確定した期の年間配当が、その前の期より {abs(chg):.1f}% 少ない"
+    return None
+
+
 def diff_stock(prev: dict, new: dict) -> list[dict]:
     """1銘柄の、前回との違い。kind: buy(候補に到達)/ label(判定が変わった)/ warning(新しい警告)/ target(目安利回りに到達)/ risk(減配リスクが変わった)"""
     ev = []
     base = {"code": new["code"], "name": new.get("name")}
+    if new.get("watch"):
+        cp, cn = cut_state(prev), cut_state(new)
+        if cn and (cp is None or cp[0] != cn[0]):      # 新しく付いた・内容が変わったときだけ
+            ev.append({**base, "kind": "cut", "reason": f"{cn[0]}: {cn[1]}"})
     lp, ln = _label(prev), _label(new)
     if lp and ln and lp != ln:
         if ln == "買い時":
@@ -84,7 +106,7 @@ def diff_all(prev_stocks: list[dict], new_stocks: list[dict]) -> list[dict]:
         p = old.get(s["code"])
         if p is not None:
             out.extend(diff_stock(p, s))
-    order = {"buy": 0, "target": 1, "warning": 2, "risk": 3, "label": 4}
+    order = {"cut": -1, "buy": 0, "target": 1, "warning": 2, "risk": 3, "label": 4}
     out.sort(key=lambda e: (order[e["kind"]], e["code"]))
     return out
 

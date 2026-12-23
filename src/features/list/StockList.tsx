@@ -1,5 +1,5 @@
 import { DIV_BASIS_LABEL } from "../../lib/dividend";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { sectorOptions } from "../../lib/sectors";
 import { policyCounts } from "../../lib/policy";
 import type { EtfDataset, QualityCriteria, ReitDataset, Stock } from "../../types";
@@ -14,6 +14,7 @@ import { presetOf, type PresetId } from "../../lib/presets";
 import StockTable from "./StockTable";
 import ChecklistTable from "./ChecklistTable";
 import EtfList from "../etf/EtfList";
+import { cutAlert, type CutAlert } from "../../lib/cutAlert";
 import { isUsStock } from "../../lib/etf";
 import ReitList from "../reit/ReitList";
 import MyPortfolio from "../portfolio/MyPortfolio";
@@ -79,6 +80,18 @@ export default function StockList({ stocks, changes, changesLoaded, live, disclo
     () => sortStocks(filterStocks(watching ? stocks.filter((s) => s.watch) : stocks, filters, favs, held, new Date(), divBasis), sortKey, sortDir, favs, divBasis),
     [stocks, watching, filters, favs, held, sortKey, sortDir, divBasis],
   );
+  const alerts = useMemo(() => {
+    const out = new Map<string, CutAlert>();
+    for (const s of stocks) {
+      const a = s.watch ? cutAlert(s, disclosures?.items) : null;
+      if (a) out.set(s.code, a);
+    }
+    return out;
+  }, [stocks, disclosures]);
+  const [onlyCut, setOnlyCut] = useState(false);
+  // 印の絞り込みは、ウォッチのタブだけ。ほかの絞り込みと重ねる
+  const watchRows = onlyCut && alerts.size > 0 ? rows.filter((s) => alerts.has(s.code)) : rows;
+  const redCount = [...alerts.values()].filter((a) => a.level === "red").length;
   const qualityCount = useMemo(() => stocks.filter((s) => s.quality).length, [stocks]);
   const longTermCount = useMemo(() => stocks.filter(isLongTerm).length, [stocks]);
   const lowRiskCount = useMemo(() => stocks.filter((s) => s.cut_risk?.level === "低").length, [stocks]);
@@ -140,16 +153,20 @@ export default function StockList({ stocks, changes, changesLoaded, live, disclo
         </div>}
       </div>
       {guideView ? <Glossary criteria={criteria} /> : noticeView ? <NoticeList changes={changes} loaded={changesLoaded} live={live} disclosures={disclosures} stocks={stocks} mine={mine} onOpen={onOpen} /> : pfView ? <MyPortfolio basis={divBasis} saved={holdings} onSaved={onHoldings} stocks={stocks} etfs={etfs} etfError={etfError} reits={reits} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} /> : etfView ? <EtfList key={view} stock={usView} etfs={etfs} error={etfError} prefs={usView ? usPrefs : etfPrefs} onPrefs={usView ? onUsPrefs : onEtfPrefs} onOpen={onOpenEtf} /> : reitView ? <ReitList reits={reits} error={reitError} prefs={reitPrefs} onPrefs={onReitPrefs} onOpen={onOpenReit} /> : <>
+      {watching && alerts.size > 0 && <div className={"cut-banner" + (redCount > 0 ? " red" : "")} role="alert">
+          <span><b>⚠ 減配・無配の銘柄が {alerts.size}件</b>あります{redCount > 0 ? `(赤: これから減る・出ていない ${redCount}件)` : ""}{alerts.size - redCount > 0 ? `(黄: 直近の確定した期で減配 ${alerts.size - redCount}件)` : ""}</span>
+          <button type="button" aria-pressed={onlyCut} onClick={() => setOnlyCut(!onlyCut)}>{onlyCut ? "すべて表示" : "この銘柄だけ表示"}</button>
+        </div>}
       <PresetBar stocks={presetBase} active={filters.preset} onPick={pickPreset} onClear={() => onPrefs({ ...prefs, filters: { ...filters, preset: "" } })} />
       <FilterBar filters={filters} onChange={(f) => onPrefs({ ...prefs, filters: f })} qualityCount={qualityCount} longTermCount={longTermCount} lowRiskCount={lowRiskCount} highRiskCount={highRiskCount} heldCount={held.size} criteria={criteria} sectors={sectors} policyCounts={policyCnt} debtCounts={debtCnt} />
       {/* 基準の説明は、いつも同じ場所に置く(「優良のみ」を押しても、表の位置がずれないように)。ウォッチも「すべて」と同じ */}
       <CriteriaNotes criteria={criteria} stocks={stocks} />
       {watching ? <>
         <p className="sub scroll-hint">← 横にスクロールすると、続きの項目が見えます。銘柄を押すと、詳細を開きます。</p>
-        <ChecklistTable rows={rows} divBasis={divBasis} onOpen={onOpen} sort={prefs.watchSort} onSort={(s) => onPrefs({ ...prefs, watchSort: s })} favs={favs} onToggleFav={onToggleFav} held={held} />
+        <ChecklistTable rows={watchRows} alerts={alerts} divBasis={divBasis} onOpen={onOpen} sort={prefs.watchSort} onSort={(s) => onPrefs({ ...prefs, watchSort: s })} favs={favs} onToggleFav={onToggleFav} held={held} />
       </> : <>
         {layout === "full" && <p className="sub scroll-hint always">← 横にドラッグ(スマホ・タブレットは、スワイプ)すると、続きの列が見えます(銘柄は左に固定)</p>}
-        <StockTable rows={rows} layout={layout} priceDate={priceDate} favs={favs} held={held} divBasis={divBasis} onSort={onSort} onToggleFav={onToggleFav} onOpen={onOpen} />
+        <StockTable rows={rows} layout={layout} priceDate={priceDate} favs={favs} held={held} alerts={alerts} divBasis={divBasis} onSort={onSort} onToggleFav={onToggleFav} onOpen={onOpen} />
       </>}
       </>}
     </section>

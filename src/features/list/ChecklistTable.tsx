@@ -1,3 +1,5 @@
+import CutAlertBadge from "./CutAlertBadge";
+import type { CutAlert } from "../../lib/cutAlert";
 import { useMemo, useRef } from "react";
 import { useDragScroll } from "../../hooks/useDragScroll";
 import { useStickyHeader } from "../../hooks/useStickyHeader";
@@ -40,11 +42,13 @@ interface Props {
   onToggleFav: (code: string) => void;
   /** 保有している日本株のコード(名前の横に、「保有」の印を出す) */
   held: ReadonlySet<string>;
+  /** 減配・無配の印(コード → 印) */
+  alerts?: ReadonlyMap<string, CutAlert>;
   /** 配当の基準(実績/予想)。利回りの列の表示と、利回りの並び替えに使う */
   divBasis: DivBasis;
 }
 
-export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort, favs, onToggleFav, held, divBasis }: Props) {
+export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort, favs, onToggleFav, held, alerts, divBasis }: Props) {
   const wrap = useDragScroll<HTMLDivElement>();
   const head = useRef<HTMLDivElement>(null);
   useStickyHeader(wrap, head);
@@ -90,7 +94,7 @@ export default function ChecklistTable({ rows, onOpen, sort, onSort: setSort, fa
                     onClick={(e) => { e.stopPropagation(); onToggleFav(s.code); }}>{favs.has(s.code) ? "★" : "☆"}</button>
                 </td>
                 <td className="code-cell">{s.code}</td>
-                <td className="stock-cell"><span className="name-text">{s.name}</span>{held.has(s.code) && <HeldBadge />}{s.sector && <span className="sub sector-line">{s.sector}</span>}</td>
+                <td className="stock-cell"><span className="name-text">{s.name}</span><CutAlertBadge a={alerts?.get(s.code)} />{held.has(s.code) && <HeldBadge />}{s.sector && <span className="sub sector-line">{s.sector}</span>}</td>
                 <td className="pass" title={s.checklist ? `判定できた項目 ${known}件のうち ${n}件を満たす` : undefined}>
                   {s.checklist ? <><b>{n}</b><span className="sub"> / 10</span></> : "-"}
                 </td>
