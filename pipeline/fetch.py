@@ -1,13 +1,15 @@
 """データ取得ジョブ: 候補を決め、取得・計算して public/data/stocks.json を出力する。
 実行: python -m pipeline.fetch
 """
+import json
 import os
 import sys
 import time
 from collections import Counter
 from datetime import date
 
-from . import disclosure, etf, forecast, jpx_sector, parallel, rawcache, reit, sample, screen, yahoo
+from . import disclosure, etf, forecast, jpx_sector, notify, parallel, rawcache, reit, sample, screen, yahoo
+from . import config
 from .config import DISCLOSURE_PATH, FORECAST_PATH, JPX_SECTOR_PATH, RAW_PATH, load_screening, load_tickers, now_jst, write_dataset
 from .metrics import build
 from .relative import annotate
@@ -187,6 +189,20 @@ def with_current_meta(rec):
     return raw
 
 
+CLOSE_READY = "15:50"      # 東証の終値(15:30)が、Yahooに載るまでの遅れ(約20分)を足した時刻
+
+
+def drop_intraday(records, started_at):
+    """取引時間中に取った、その日の株価(途中の値)を外し、前の営業日の終値までにする。判定・通知・ライブ検証を、終値でそろえるため。
+    GitHub の定期実行は、数時間遅れることがあり、朝の回が、場中(14時台など)に動く。started_at は、取得を始めた日本時間(ISO形式)。
+    外した日の株価は、次の更新で、終値として入る。PER などの Yahoo の指標は、取得した時点の値のまま。"""
+    day, at = started_at[:10], started_at[11:16]
+    if at >= CLOSE_READY:
+        return records
+    return [{**r, "raw": {**r["raw"], "prices": r["raw"]["prices"][:-1]}}
+            if len(r["raw"].get("prices") or []) > 1 and r["raw"]["prices"][-1][0] == day else r for r in records]
+
+
 def set_output(**kv):
     """GitHub Actions のステップ出力に書く(Actions 以外では何もしない)。"""
     path = os.environ.get("GITHUB_OUTPUT")
@@ -224,7 +240,7 @@ def main():
         reit.main(mock=True)
         return
     quality = cfg.get("quality")
-    mode, t0, today = resolve_mode(), time.monotonic(), date.today()
+    mode, t0, today, started_at = resolve_mode(), time.monotonic(), date.today(), now_jst()
     etf_changed = run_etf() | run_reit()   # ETF・REITは数分で終わる。株の取得の前に済ませる(株の取得が途中で止まっても、出す)。| は、片方が失敗しても、もう片方を実行するため
     print(f"ETF/REIT done in {(time.monotonic() - t0) / 60:.1f} min")
     cache = rawcache.load(RAW_PATH) if mode in ("reuse", "update") else None
@@ -269,6 +285,7 @@ def main():
         set_output(save_cache=etf_changed)
         sys.exit("no data fetched; keeping previous file")
     if changed:
+        records = drop_intraday(records, started_at)
         fetched_at = now_jst()   # 取得し終えた時刻(全取得は30分ほどかかるので、始めた時刻ではなく、終わった時刻)
         rawcache.save(RAW_PATH, records, failed, fetched_on, full_on, fetched_at)
     # 計算は取得日を基準にする(保存済みの生データを後日使っても、株価の日付と窓がずれないように)
@@ -287,6 +304,10 @@ def main():
     try:   # 配当の発表(適時開示)。取れなくても、更新は止めない
         r = disclosure.update(DISCLOSURE_PATH, {s["code"] for s in stocks}, fetched_on)
         print(f"INFO DISCLOSURE: {r}")
+        if changed and r.get("written"):      # 減配・無配の発表は、2営業日を待たずに知らせる(pipeline/notify.py)
+            state = notify.load(config.NOTIFY_STATE_PATH)
+            notify.queue_disclosures(state, json.loads(DISCLOSURE_PATH.read_text())["items"], stocks, now_jst()[:10])
+            notify.save(config.NOTIFY_STATE_PATH, state)
     except Exception as e:   # noqa: BLE001
         print(f"WARN DISCLOSURE: skipped ({type(e).__name__}: {e})")
     set_output(save_cache=changed or etf_changed)

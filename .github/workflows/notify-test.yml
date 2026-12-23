@@ -1,0 +1,14 @@
+name: notify-test
+on:
+  workflow_dispatch:   # 手動だけ。Discord に届くかを確かめる1通を送る
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12"}
+      - run: python -m pipeline.notify --test
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}

@@ -67,7 +67,7 @@ export default function NoticeList({ changes, loaded, live, disclosures, mine, o
   const toggle = (k: NoticeKind) => setKinds((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n; });
   return (
     <div className="notice">
-      <p className="sub">更新のたびに、前回の更新との違いを記録します(直近10回分)。アプリの中で見るだけで、メールなどへの通知はしません。</p>
+      <p className="sub">更新のたびに、前回の更新との違いを記録します(直近10回分)。判定の変化は、終値で2営業日続いたものだけを出します。買い時と減配の知らせは、設定すると、Discordにも届きます。</p>
       <div className="toolbar">
         <div className="layout-toggle" role="group" aria-label="通知の範囲">
           <button type="button" className={scope === "mine" ? "on" : ""} aria-pressed={scope === "mine"} onClick={() => setScope("mine")}

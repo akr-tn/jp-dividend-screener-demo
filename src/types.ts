@@ -22,6 +22,8 @@ export interface Metrics {
   /** 前期の実績(今期のひとつ前の決算期の通期の配当・1株)とその利回り、今期の見込み(確定分+前年同時期の残り。推定)とその利回り。決算期ベース。配当のない銘柄・古いデータは null / なし */
   fy_year?: number | null;
   fy_dividend?: number | null;
+  /** 会社予想と比べる前期の配当。前期だけが特別配当らしく多いときは、その前の期の額(古いデータには、ない) */
+  fy_base?: number | null;
   fy_yield?: number | null;
   est_dividend?: number | null;
   est_yield?: number | null;
@@ -192,6 +194,8 @@ export interface Signal {
   size_limit?: { limited: boolean; market_cap: number | null; min: number };
   /** 減配リスクが「高」なら limited=true。「買い時」にならない(古いデータには、ない) */
   cut_risk_gate?: { limited: boolean };
+  /** 株価の急落に、業績・配当の悪化が重なっていれば limited=true。「買い時」にならない(古いデータには、ない) */
+  drop_gate?: { limited: boolean };
   /** データ信頼度(古いデータには、ない) */
   reliability?: Reliability;
 }

@@ -14,8 +14,9 @@ export function cutAlert(s: Stock, disclosures: readonly Disclosure[] = [], toda
   const company = m.est_src === "company" && m.est_dividend != null;
   if (paid && company && m.est_dividend === 0) return { label: "無配予想", level: "red", reason: "決算短信の今期の予想が、0円です" };
   if (paid && !m.ttm_dividend) return { label: "無配", level: "red", reason: "直近12か月に、配当がありません" };
-  if (company && m.fy_dividend && m.est_dividend! < m.fy_dividend * 0.999) {
-    return { label: "減配予想", level: "red", reason: `決算短信の今期の予想 ${yen(m.est_dividend!)} が、前期の ${yen(m.fy_dividend)} より少ない` };
+  const base = m.fy_base || m.fy_dividend;                         // 特別配当らしい上乗せは、除いて比べる
+  if (company && base && m.est_dividend! < base * 0.999) {
+    return { label: "減配予想", level: "red", reason: `決算短信の今期の予想 ${yen(m.est_dividend!)} が、前期の ${yen(base)} より少ない` };
   }
   const since = new Date(today.getTime() - DISCLOSURE_DAYS * 86400000).toISOString().slice(0, 10);
   const d = disclosures.find((x) => x.code === s.code && x.kind === "down" && x.t.slice(0, 10) >= since);

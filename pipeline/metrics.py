@@ -183,10 +183,24 @@ def yield_cause(div_chg, price_chg, drawdown):
     return "both" if raised and dropped else "increase" if raised else "drop" if dropped else None
 
 
+def _profit_dropped(m):
+    """直近の四半期の純利益が、前年より大きく減ったか(赤字を含む)。自分で計算した前年同期比を優先し、取れない・古いときだけ、Yahooの利益成長を使う
+    (Yahooの値は、-100%など、四半期の数字と合わないことがある)。"""
+    q = m.get("quarter_yoy") or {}
+    ni = (q.get("items") or {}).get("net_income") or {}
+    if ni and not q.get("stale"):
+        if ni.get("kind") in ("赤字転落", "赤字継続"):
+            return True
+        if ni.get("pct") is not None:
+            return ni["pct"] <= CAUSE_EARNINGS_DROP
+        return False
+    g = m.get("earnings_growth")
+    return g is not None and g <= CAUSE_EARNINGS_DROP
+
+
 def drop_has_weakness(m):
     """株価の下落に、業績・配当の悪化の兆候が重なるか(赤字、大きな減益、直近の減配)。不祥事などは判定できない。"""
-    g = m.get("earnings_growth")
-    return bool(m.get("latest_loss") or (g is not None and g <= CAUSE_EARNINGS_DROP)
+    return bool(m.get("latest_loss") or _profit_dropped(m)
                 or (m.get("nocut_years", 0) < 3 and m.get("annual_years", 0) >= 4))
 
 
@@ -614,6 +628,16 @@ def _price_stats(m, raw, prices, px, today):
 FORECAST_SPLIT_RATIO = 2.5   # 会社予想が、前期・直近12か月の配当の、これ以上の倍率なら、基準のずれ(株式分割など)を疑って使わない
 
 
+def regular_base(annual, last, est):
+    """会社予想と比べる、前期(last)の配当。前期だけが、前の期からも今期の予想からも25%以上多いときは、特別配当・記念配当の上乗せと見て、
+    その前の期の額を使う(元に戻るだけの銘柄を、減配と言わないため。dividends.find_skips と同じ考え方)。"""
+    cur, prev = annual.get(last), annual.get(last - 1)
+    if not cur:
+        return None
+    k = dividend_calc.SPIKE_RATIO
+    return prev if prev and cur >= prev * k and cur >= est * k else cur
+
+
 def _fiscal_view(m, annual, check, divs, today, fy, px, forecast=None):
     """決算期ベースの配当と利回り(直近12か月の利回りとは別に、前期の通期実績と、今期の見込みを出す)。
 
@@ -643,6 +667,7 @@ def _fiscal_view(m, annual, check, divs, today, fy, px, forecast=None):
     m["est_src"] = est["source"] if est else None
     m["est_dividend"] = round(est["est"], 2) if est else None
     m["est_yield"] = round(est["est"] / px * 100, 3) if est and px else None
+    m["fy_base"] = round(b, 2) if est and (b := regular_base(annual, est["fy"] - 1, est["est"])) else None   # 会社予想と比べる前期の配当(特別配当らしい上乗せは除く)
     if est:
         est["prior_irregular"] = est["fy"] - 1 in {s["year"] for s in check.get("skipped") or []}
     return est
