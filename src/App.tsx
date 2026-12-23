@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useDataset } from "./hooks/useDataset";
 import { useEtfPrefs } from "./hooks/useEtfPrefs";
+import { isUsStock, US_STOCK_PREFS_KEY } from "./lib/etf";
 import { useEtfs } from "./hooks/useEtfs";
 import { useReits } from "./hooks/useReits";
 import { useFavorites } from "./hooks/useFavorites";
@@ -46,12 +47,14 @@ export default function App() {
   const live = useLiveCheck(prefs.view === "notice");   // ライブ検証の集計。通知のタブを開くまで読み込まない
   const disclosures = useDisclosures(prefs.view === "notice");   // 配当の発表(適時開示)。通知のタブを開くまで読み込まない
   const [etfPrefs, setEtfPrefs] = useEtfPrefs();
+  const [usPrefs, setUsPrefs] = useEtfPrefs(US_STOCK_PREFS_KEY);   // 米国株の一覧(ETFと別に保存)
   const [reitPrefs, setReitPrefs] = useEtfPrefs(REIT_PREFS_KEY);   // J-REITの一覧の絞り込み・並び順(ETFと同じ形で、別に保存)
   const etfSymbol = code.startsWith(ETF_ROUTE) ? code.slice(ETF_ROUTE.length) : null;   // #etf:VYM はETFの詳細
-  const { etfs, etfError } = useEtfs(prefs.view === "etf" || prefs.view === "portfolio" || etfSymbol !== null);   // ETFのタブ・詳細、またはETFのポートフォリオを開くまで、読み込まない
+  const { etfs, etfError } = useEtfs(prefs.view === "etf" || prefs.view === "ustock" || prefs.view === "portfolio" || etfSymbol !== null);   // ETFのタブ・詳細、またはETFのポートフォリオを開くまで、読み込まない
   const reitCode = code.startsWith(REIT_ROUTE) ? code.slice(REIT_ROUTE.length) : null;   // #reit:8951 はJ-REITの詳細
   const { reits, reitError } = useReits(prefs.view === "reit" || prefs.view === "portfolio" || reitCode !== null);   // J-REITのタブ・詳細、または保有(ポートフォリオ)を開くまで、読み込まない
   const stock = etfSymbol === null && reitCode === null ? data?.stocks.find((s) => s.code === code) : undefined;
+  const usDetail = etfSymbol !== null && etfs?.etfs.some((e) => e.symbol === etfSymbol && isUsStock(e));   // 通貨の選択は、開いた銘柄の側のタブと共通
   const priceDate = data ? latestPriceDate(data.stocks) : null;
 
   return (
@@ -76,12 +79,12 @@ export default function App() {
         {reitCode !== null
           ? <ReitDetail reits={reits} error={reitError} code={reitCode} onBack={() => go("")} />
           : etfSymbol !== null
-          ? <EtfDetail etfs={etfs} error={etfError} symbol={etfSymbol} ccy={etfPrefs.ccy} onCcy={(c) => setEtfPrefs({ ...etfPrefs, ccy: c })} onBack={() => go("")} />
+          ? <EtfDetail etfs={etfs} error={etfError} symbol={etfSymbol} ccy={(usDetail ? usPrefs : etfPrefs).ccy} onCcy={(c) => (usDetail ? setUsPrefs({ ...usPrefs, ccy: c }) : setEtfPrefs({ ...etfPrefs, ccy: c }))} onBack={() => go("")} />
           : !data ? <Loading error={error} />
           : (stock
             ? <StockDetail stock={stock} onBack={() => go("")} />
             : <StockList stocks={data.stocks} criteria={data.quality_criteria} priceDate={priceDate} prefs={prefs} onPrefs={setPrefs} favs={favs} onToggleFav={toggleFav} held={held} changes={changes} changesLoaded={changesLoaded} disclosures={disclosures} live={live} holdings={holdings} onHoldings={setHoldings} onOpen={go}
-                etfs={etfs} etfError={etfError} etfPrefs={etfPrefs} onEtfPrefs={setEtfPrefs} onOpenEtf={(sym) => go(ETF_ROUTE + sym)}
+                etfs={etfs} etfError={etfError} etfPrefs={etfPrefs} onEtfPrefs={setEtfPrefs} usPrefs={usPrefs} onUsPrefs={setUsPrefs} onOpenEtf={(sym) => go(ETF_ROUTE + sym)}
                 reits={reits} reitError={reitError} reitPrefs={reitPrefs} onReitPrefs={setReitPrefs} onOpenReit={(c) => go(REIT_ROUTE + c)} />)}
       </main>
       <footer>

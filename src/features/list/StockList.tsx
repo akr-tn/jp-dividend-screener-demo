@@ -1,5 +1,5 @@
 import { DIV_BASIS_LABEL } from "../../lib/dividend";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { sectorOptions } from "../../lib/sectors";
 import { policyCounts } from "../../lib/policy";
 import type { EtfDataset, QualityCriteria, ReitDataset, Stock } from "../../types";
@@ -14,6 +14,7 @@ import { presetOf, type PresetId } from "../../lib/presets";
 import StockTable from "./StockTable";
 import ChecklistTable from "./ChecklistTable";
 import EtfList from "../etf/EtfList";
+import { isUsStock } from "../../lib/etf";
 import ReitList from "../reit/ReitList";
 import MyPortfolio from "../portfolio/MyPortfolio";
 import NoticeList from "../notice/NoticeList";
@@ -49,6 +50,9 @@ interface Props {
   etfError: string | null;
   etfPrefs: EtfPrefs;
   onEtfPrefs: (p: EtfPrefs) => void;
+  /** 米国株の一覧の絞り込み・並び順 */
+  usPrefs: EtfPrefs;
+  onUsPrefs: (p: EtfPrefs) => void;
   onOpenEtf: (symbol: string) => void;
   /** J-REIT(別のデータ。J-REITのタブを開いたときに読み込む) */
   reits: ReitDataset | null;
@@ -58,10 +62,14 @@ interface Props {
   onOpenReit: (code: string) => void;
 }
 
-export default function StockList({ stocks, changes, changesLoaded, live, disclosures, criteria, priceDate, prefs, onPrefs, favs, onToggleFav, held, holdings, onHoldings, onOpen, etfs, etfError, etfPrefs, onEtfPrefs, onOpenEtf, reits, reitError, reitPrefs, onReitPrefs, onOpenReit }: Props) {
+export default function StockList({ stocks, changes, changesLoaded, live, disclosures, criteria, priceDate, prefs, onPrefs, favs, onToggleFav, held, holdings, onHoldings, onOpen, etfs, etfError, etfPrefs, onEtfPrefs, usPrefs, onUsPrefs, onOpenEtf, reits, reitError, reitPrefs, onReitPrefs, onOpenReit }: Props) {
   const { layout, filters, sortKey, sortDir, view, divBasis } = prefs;
   const watching = view === "watch";
-  const etfView = view === "etf";
+  const usView = view === "ustock";
+  const etfView = view === "etf" || usView;   // 米国ETFと米国株は、どちらも日本株とは別のデータ
+  const lastUs = useRef<"etf" | "ustock">("etf");   // 別のタブから戻ったとき、前に見ていた方を開く
+  if (etfView) lastUs.current = usView ? "ustock" : "etf";
+  const usCount = etfs ? etfs.etfs.filter(isUsStock).length : 0;
   const reitView = view === "reit";
   const guideView = view === "glossary";
   const pfView = view === "portfolio";
@@ -106,13 +114,17 @@ export default function StockList({ stocks, changes, changesLoaded, live, disclo
             title="東証に上場する不動産投資信託(J-REIT)と、東証REIT指数連動ETF(日本株とは別のデータ)">Jリート{reits && reits.reits.length > 0 ? `(${reits.reits.length})` : ""}</button>
           <button className={pfView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "portfolio" })}
             title="SBI証券の保有証券のCSVを読み込んで、自分の保有銘柄の利回り・年間配当・比率を見る(CSVは、このブラウザの中だけで処理します)">ポートフォリオ</button>
-          <button className={etfView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "etf" })}
-            title="VYM・HDV・SPYD・SCHD など、米国の主要な配当ETF(日本株とは別のデータ)">米国ETF{etfs && etfs.etfs.length > 0 ? `(${etfs.etfs.length})` : ""}</button>
+          <button className={etfView ? "on" : ""} onClick={() => { if (!etfView) onPrefs({ ...prefs, view: lastUs.current }); }}
+            title="米国の主要な配当ETFと、定番の高配当・増配の個別株(日本株とは別のデータ)">米国株・ETF{etfs && etfs.etfs.length > 0 ? `(${etfs.etfs.length})` : ""}</button>
           <button className={noticeView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "notice" })}
             title="前回の更新からの変化(候補への到達・判定の変化・新しい警告・目安利回りへの到達)。ウォッチ・保有・お気に入りの銘柄を中心に見る">通知{newCount > 0 ? `(${newCount})` : ""}</button>
           <button className={guideView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "glossary" })}
             title="一覧や詳細に出てくる指標・判定・警告の意味と、見方の目安">指標の説明</button>
         </div>
+        {etfView && <div className="layout-toggle" role="group" aria-label="米国の個別株とETFの切り替え">
+          <button className={!usView ? "on" : ""} aria-pressed={!usView} onClick={() => onPrefs({ ...prefs, view: "etf" })}>ETF{etfs && etfs.etfs.length > 0 ? `(${etfs.etfs.length - usCount})` : ""}</button>
+          <button className={usView ? "on" : ""} aria-pressed={usView} onClick={() => onPrefs({ ...prefs, view: "ustock" })}>個別株{usCount > 0 ? `(${usCount})` : ""}</button>
+        </div>}
         {!etfView && !reitView && !guideView && !pfView && !noticeView && <span className="list-count">{rows.length === total ? `${total}銘柄` : `${rows.length} / ${total}銘柄`}</span>}
         {!etfView && !reitView && !guideView && !noticeView && <div className="layout-toggle basis-toggle" role="group" aria-label="配当の基準の切り替え">
           {(["actual", "forecast"] as const).map((b) => (
@@ -127,7 +139,7 @@ export default function StockList({ stocks, changes, changesLoaded, live, disclo
             title="すべての指標を並べて見る(横にスクロールしても、銘柄は左に固定)">くわしく</button>
         </div>}
       </div>
-      {guideView ? <Glossary criteria={criteria} /> : noticeView ? <NoticeList changes={changes} loaded={changesLoaded} live={live} disclosures={disclosures} stocks={stocks} mine={mine} onOpen={onOpen} /> : pfView ? <MyPortfolio basis={divBasis} saved={holdings} onSaved={onHoldings} stocks={stocks} etfs={etfs} etfError={etfError} reits={reits} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} /> : etfView ? <EtfList etfs={etfs} error={etfError} prefs={etfPrefs} onPrefs={onEtfPrefs} onOpen={onOpenEtf} /> : reitView ? <ReitList reits={reits} error={reitError} prefs={reitPrefs} onPrefs={onReitPrefs} onOpen={onOpenReit} /> : <>
+      {guideView ? <Glossary criteria={criteria} /> : noticeView ? <NoticeList changes={changes} loaded={changesLoaded} live={live} disclosures={disclosures} stocks={stocks} mine={mine} onOpen={onOpen} /> : pfView ? <MyPortfolio basis={divBasis} saved={holdings} onSaved={onHoldings} stocks={stocks} etfs={etfs} etfError={etfError} reits={reits} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} /> : etfView ? <EtfList key={view} stock={usView} etfs={etfs} error={etfError} prefs={usView ? usPrefs : etfPrefs} onPrefs={usView ? onUsPrefs : onEtfPrefs} onOpen={onOpenEtf} /> : reitView ? <ReitList reits={reits} error={reitError} prefs={reitPrefs} onPrefs={onReitPrefs} onOpen={onOpenReit} /> : <>
       <PresetBar stocks={presetBase} active={filters.preset} onPick={pickPreset} onClear={() => onPrefs({ ...prefs, filters: { ...filters, preset: "" } })} />
       <FilterBar filters={filters} onChange={(f) => onPrefs({ ...prefs, filters: f })} qualityCount={qualityCount} longTermCount={longTermCount} lowRiskCount={lowRiskCount} highRiskCount={highRiskCount} heldCount={held.size} criteria={criteria} sectors={sectors} policyCounts={policyCnt} debtCounts={debtCnt} />
       {/* 基準の説明は、いつも同じ場所に置く(「優良のみ」を押しても、表の位置がずれないように)。ウォッチも「すべて」と同じ */}
