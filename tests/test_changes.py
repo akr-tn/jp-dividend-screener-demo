@@ -103,7 +103,7 @@ def test_risk_events_sort_after_warnings_and_before_label_changes():
     assert kinds(diff_all([a], [b])) == ["warning", "risk", "label"]
 
 
-def test_watch_stock_new_dividend_cut_is_notified_once():
+def test_new_dividend_cut_is_notified_once():
     def s(watch=True, **m):
         return {"code": "1111", "name": "A", "watch": watch, "metrics": {"dividend_last": "2026-09-29", "ttm_dividend": 50, "fy_dividend": 50, **m}}
 
@@ -111,5 +111,6 @@ def test_watch_stock_new_dividend_cut_is_notified_once():
     ev = [e for e in diff_stock(ok, cut) if e["kind"] == "cut"]
     assert len(ev) == 1 and ev[0]["reason"].startswith("減配予想: ")
     assert not [e for e in diff_stock(cut, cut) if e["kind"] == "cut"]              # 続いている間は、出し直さない
-    assert not [e for e in diff_stock(ok, s(False, ttm_dividend=0)) if e["kind"] == "cut"]   # ウォッチ外は、出さない
+    other = [e for e in diff_stock(ok, s(False, ttm_dividend=0)) if e["kind"] == "cut"]      # ウォッチ外も記録する(保有しているかもしれない)
+    assert len(other) == 1 and other[0]["push"] is False and ev[0]["push"] is True            # Discord に送るのは、ウォッチ銘柄だけ
     assert cut_state(s(ttm_dividend=0))[0] == "無配"

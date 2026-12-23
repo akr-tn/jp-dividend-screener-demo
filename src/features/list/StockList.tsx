@@ -105,8 +105,9 @@ export default function StockList({ stocks, changes, changesLoaded, live, disclo
     return { free, net: free + stocks.filter((s) => s.metrics.debt_status === "実質無借金").length };
   }, [stocks]);
   const watchCount = useMemo(() => stocks.filter((s) => s.watch).length, [stocks]);
-  const mine = useMemo(() => new Set([...stocks.filter((s) => s.watch).map((s) => s.code), ...held, ...favs]), [stocks, held, favs]);   // 通知の「自分の銘柄」
-  const newCount = useMemo(() => countNew(changes, mine), [changes, mine]);
+  const mine = useMemo(() => new Set([...stocks.filter((s) => s.watch).map((s) => s.code), ...held, ...favs]), [stocks, held, favs]);   // ピックアップの「自分の銘柄」
+  const watchCodes = useMemo(() => new Set(stocks.filter((s) => s.watch).map((s) => s.code)), [stocks]);
+  const newCount = useMemo(() => countNew(changes, new Set([...watchCodes, ...held])), [changes, watchCodes, held]);   // タブの数字は、ウォッチと保有
   const total = watching ? watchCount : stocks.length;
   const presetBase = useMemo(() => (watching ? stocks.filter((s) => s.watch) : stocks), [stocks, watching]);
   // プリセットを押すと、いまの絞り込みを置き換えて、並び順も、そのプリセットに合わせる
@@ -156,7 +157,7 @@ export default function StockList({ stocks, changes, changesLoaded, live, disclo
             title="すべての指標を並べて見る(横にスクロールしても、銘柄は左に固定)">くわしく</button>
         </div>}
       </div>
-      {testing ? <TestView stocks={stocks} priceDate={priceDate} disclosures={disclosures} mine={mine} onOpen={onOpen} /> : guideView ? <Glossary criteria={criteria} /> : noticeView ? <NoticeList changes={changes} loaded={changesLoaded} live={live} disclosures={disclosures} stocks={stocks} mine={mine} onOpen={onOpen} /> : pfView ? <MyPortfolio basis={divBasis} saved={holdings} onSaved={onHoldings} stocks={stocks} etfs={etfs} etfError={etfError} reits={reits} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} /> : etfView ? <EtfList key={view} stock={usView} etfs={etfs} error={etfError} prefs={usView ? usPrefs : etfPrefs} onPrefs={usView ? onUsPrefs : onEtfPrefs} onOpen={onOpenEtf} /> : reitView ? <ReitList reits={reits} error={reitError} prefs={reitPrefs} onPrefs={onReitPrefs} onOpen={onOpenReit} /> : <>
+      {testing ? <TestView stocks={stocks} priceDate={priceDate} disclosures={disclosures} mine={mine} onOpen={onOpen} /> : guideView ? <Glossary criteria={criteria} /> : noticeView ? <NoticeList changes={changes} loaded={changesLoaded} live={live} disclosures={disclosures} stocks={stocks} watch={watchCodes} held={held} onOpen={onOpen} /> : pfView ? <MyPortfolio basis={divBasis} saved={holdings} onSaved={onHoldings} stocks={stocks} etfs={etfs} etfError={etfError} reits={reits} onOpen={onOpen} onOpenEtf={onOpenEtf} onOpenReit={onOpenReit} /> : etfView ? <EtfList key={view} stock={usView} etfs={etfs} error={etfError} prefs={usView ? usPrefs : etfPrefs} onPrefs={usView ? onUsPrefs : onEtfPrefs} onOpen={onOpenEtf} /> : reitView ? <ReitList reits={reits} error={reitError} prefs={reitPrefs} onPrefs={onReitPrefs} onOpen={onOpenReit} /> : <>
       {watching && alerts.size > 0 && <div className={"cut-banner" + (redCount > 0 ? " red" : "")} role="alert">
           <span><b>⚠ 減配・無配の銘柄が {alerts.size}件</b>あります{redCount > 0 ? `(赤: これから減る・出ていない ${redCount}件)` : ""}{alerts.size - redCount > 0 ? `(黄: 直近の確定した期で減配 ${alerts.size - redCount}件)` : ""}</span>
           <button type="button" aria-pressed={onlyCut} onClick={() => setOnlyCut(!onlyCut)}>{onlyCut ? "すべて表示" : "この銘柄だけ表示"}</button>
