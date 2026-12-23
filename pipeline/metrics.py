@@ -745,14 +745,21 @@ def build(raw, today=None, quality=None):
         "per_vs_sector": None,
         "pbr_vs_sector": None,
     }
-    m["buy_yield"], m["buy_price"], m["to_buy_pct"] = buy_line(yv, ttm, px)
     est = _fiscal_view(m, annual, dv["check"], divs, today, fy, px, raw.get("div_forecast"))
+    extras = build_extras(raw, today, px, ttm)
+    # 一度きりの配当(特別配当など)が混ざっているときは、続くとみられる額で、いまの利回り・過去との比較・目安株価を出す。直近12か月そのままの利回りは yield_ttm に残す
+    m["yield_ttm"] = cur_yield
+    m["reg_dividend"], m["reg_normal"] = dividend_calc.recurring(annual, ttm, m["est_dividend"] if m["est_src"] == "company" else extras["fwd_dps"])
+    if m["reg_dividend"] and px:
+        cur_yield = round(m["reg_dividend"] / px * 100, 3)
+        m.update({"yield": cur_yield, "yield_percentile": percentile(yv, cur_yield), "yield_dev": deviation_score(yv, cur_yield),
+                  "yield_pct_3y": window_percentile(yv, 36, cur_yield), "yield_pct_5y": window_percentile(yv, 60, cur_yield)})
+    m["buy_yield"], m["buy_price"], m["to_buy_pct"] = buy_line(yv, m["reg_dividend"] or ttm, px)
     fin_eps = with_eps(raw.get("financials", []), raw.get("balance", []))
     _valuation_vs_self(m, raw, prices, fin_eps)
     _price_stats(m, raw, prices, px, today)
     _financial_stats(m, raw, ttm, fin_eps, divs)
     _dividend_context(m, annual)
-    extras = build_extras(raw, today, px, ttm)
     # 予想の配当・利回りは、一覧でも使う(実績と切り替えて表示する)ので、一覧用の指標にも入れる。詳細の「予想の配当利回り」と同じ値
     m["fwd_dps"], m["fwd_yield"], m["fwd_warn"] = extras["fwd_dps"], extras["fwd_yield"], extras["fwd_warn"]
     m["cash_div_cover"] = extras["cash_div_cover"]    # 営業CF ÷ 配当の支払額(買い時の点数「営業CFの配当カバー」が使う)

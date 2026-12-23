@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DISCLAIMER, GUIDE, labelText, tierOf, waitingReasons } from "./wording";
+import { DISCLAIMER, GUIDE, labelText, specialNote, tierOf, waitingReasons } from "./wording";
 import type { Label, Signal } from "../types";
 
 describe("画面の言葉", () => {
@@ -39,6 +39,11 @@ describe("画面の言葉", () => {
     expect(r.join("|")).toContain("500億円未満");
     expect(waitingReasons({ ...g, warnings: [], gate: { passed: true, favorable: [], available: ["PER"], need: 2 }, size_limit: { limited: false, market_cap: 1, min: 1 },
       balance_gate: undefined, reliability: undefined } as unknown as Signal)).toEqual([]);
+  });
+  it("特別配当を除いた説明は、除いたときだけ", () => {
+    expect(specialNote({ ttm_dividend: 87.5, reg_dividend: null })).toBeNull();
+    expect(specialNote({ ttm_dividend: 87.5, reg_dividend: 50, yield_ttm: 4.899 })).toContain("87.5円");
+    expect(specialNote({ ttm_dividend: 87.5, reg_dividend: 50, yield_ttm: 4.899 })).toContain("4.90%");
   });
   it("条件待ちの理由: 急落に悪化が重なるとき", () => {
     const g = { score: 69, label: "検討", raw_score: 85, categories: [], warnings: [], gate: { passed: true, favorable: [], available: ["PER"], need: 1 }, drop_gate: { limited: true } } as unknown as Signal;

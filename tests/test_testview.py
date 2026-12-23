@@ -41,23 +41,25 @@ def test_financials_skip_cash_and_equity():
 
 
 def test_dividend_base():
+    flat = {2024: 38.0, 2025: 38.0, 2026: 39.0}
     low = {**GOOD, "est_src": "estimate", "est_dividend": 42.0, "ttm_dividend": 40.0, "fwd_dps": 39.0, "fwd_warn": False}
-    assert tv.dividend_base(GOOD) == (40.0, "company")
-    assert tv.dividend_base(low) == (39.0, "low")
-    assert tv.dividend_base({**low, "fy_base": 30.0, "fy_dividend": 60.0})[0] == 30.0      # 前期が特別配当
-    assert tv.dividend_base({**low, "fwd_warn": True, "fwd_dps": 20.0})[0] is None         # 配当を多く数えている疑い(分割の日の配当など)
-    assert tv.dividend_base(low, drift=True)[0] is None
-    assert tv.dividend_base(GOOD, drift=True) == (40.0, "company")                         # 会社予想があれば、使える
-    assert tv.dividend_base({**GOOD, "est_dividend": 19.0})[0] is None                     # ちょうど半分は、分割かもしれない
+    assert tv.dividend_base(GOOD, flat) == (40.0, "company")
+    assert tv.dividend_base(low, flat) == (39.0, "low")
+    assert tv.dividend_base({**low, "fy_base": 30.0, "fy_dividend": 60.0}, flat)[0] == 30.0      # 前期が特別配当
+    assert tv.dividend_base({**low, "fwd_warn": True, "fwd_dps": 20.0}, flat)[0] is None         # 増えていないのに、予想だけ半分。どちらが正しいか分からない
+    wni = {**low, "ttm_dividend": 87.5, "est_dividend": 87.5, "fwd_dps": 50.0, "fwd_warn": True}
+    assert tv.dividend_base(wni, {2024: 30.0, 2025: 35.0, 2026: 85.0}) == (50.0, "special")      # 記念配当40円を除いた額
+    assert tv.dividend_base({**wni, "fwd_dps": None, "fwd_warn": False}, {2024: 30.0, 2025: 35.0, 2026: 85.0})[0] is None
+    assert tv.dividend_base({**GOOD, "est_dividend": 19.0}, flat)[0] is None                     # ちょうど半分は、分割かもしれない
 
 
 def test_target_line():
-    t, _ = tv.target(GOOD, [[d, 1.5] for d, _ in MONTHS], PRICES)
+    t, _ = tv.target(GOOD, [[d, 1.5] for d, _ in MONTHS], PRICES, {})
     assert t["y"] == 3.0 and t["floor"]
     spike = MONTHS[:48] + [[d, 8.0] for d, _ in MONTHS[48:]]      # 特別配当で、利回りが高かった12か月
-    t, _ = tv.target(GOOD, spike, PRICES)
+    t, _ = tv.target(GOOD, spike, PRICES, {})
     assert t["y"] == 4.0 and t["months"] == 48
-    assert tv.target(GOOD, MONTHS[:30], PRICES)[0] is None
+    assert tv.target(GOOD, MONTHS[:30], PRICES, {})[0] is None
 
 
 def test_since_is_carried_while_state_is_same():

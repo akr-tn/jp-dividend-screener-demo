@@ -50,7 +50,7 @@ function Card({ r, data, mine, onOpen, showState = false }: { r: TestRow; data: 
         </ul>
         <h4>今安いか</h4>
         <ul className="tv-cond">
-          {j.t && <li>目安株価 {price(Math.floor(j.t.px))} = 1株配当 {j.t.dv}円({j.t.src === "company" ? "会社予想" : "会社予想がなく、実績とYahooの予想の低い方"}) ÷ 目安利回り {j.t.y.toFixed(2)}%{j.t.floor ? "(下限)" : ""}</li>}
+          {j.t && <li>目安株価 {price(Math.floor(j.t.px))} = 1株配当 {j.t.dv}円({j.t.src === "company" ? "会社予想" : j.t.src === "special" ? "特別配当などを除いた、Yahooの予想" : "会社予想がなく、実績とYahooの予想の低い方"}) ÷ 目安利回り {j.t.y.toFixed(2)}%{j.t.floor ? "(下限)" : ""}</li>}
           {priceNotes(j).map((t) => <li key={t}>{t}</li>)}
         </ul>
         <p className="sub">いまの判定(ほかのタブ): <TierBadge s={s} /></p>

@@ -39,6 +39,11 @@ export function waitingReasons(g: Signal): string[] {
 /** 目安の水準(買い時利回り・買い時株価)の呼び方 */
 export const GUIDE = { yield: "目安利回り", price: "目安株価", line: "目安ライン", score: "総合スコア", column: "総合" } as const;
 
+/** 一度きりの配当を除いて、利回りを計算したときの説明。除いていなければ null */
+export const specialNote = (m: Pick<Metrics, "reg_dividend" | "ttm_dividend" | "yield_ttm">): string | null =>
+  m.reg_dividend == null ? null
+    : `直近12か月の配当${Number(m.ttm_dividend.toFixed(2))}円には、特別配当・記念配当などの一度きりの分が混ざっているとみて、今期の予想の${Number(m.reg_dividend.toFixed(2))}円で利回りを計算しています${m.yield_ttm == null ? "" : `(そのまま計算すると${m.yield_ttm.toFixed(2)}%)`}`;
+
 export interface CauseBadge { key: "increase" | "drop"; text: string; title: string; weak: boolean }
 
 /**

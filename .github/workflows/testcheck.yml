@@ -2,12 +2,17 @@ name: testcheck
 # 「テスト」タブの判定を、全上場銘柄の過去のデータで確かめる(pipeline/testcheck.py)。手動で動かす。公開ページや、リポジトリのデータは、変えない
 on:
   workflow_dispatch:
+    inputs:
+      from_run: {description: "前回の実行のID(任意)。入れると、取得し直さず、その生データ(7日残る)から集計だけ行う", default: ""}
   push:
     branches: [claude/project-thread-jt0m57]
     paths: [.github/workflows/testcheck.yml]
-permissions: {contents: read}
+permissions: {contents: read, actions: read}
+env:
+  FROM_RUN: ${{ inputs.from_run || (github.event_name == 'push' && '51275529037') || '' }}
 jobs:
   fetch:
+    if: github.event_name != 'push' && inputs.from_run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -23,6 +28,7 @@ jobs:
         with: {name: "testcheck-raw-${{ matrix.part }}", path: "raw-${{ matrix.part }}.jsonl", retention-days: 7}
   report:
     needs: fetch
+    if: ${{ !cancelled() && needs.fetch.result != 'failure' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -30,10 +36,14 @@ jobs:
         with: {python-version: "3.12", cache: pip, cache-dependency-path: "requirements*.txt"}
       - run: pip install -r requirements.txt
       - uses: actions/download-artifact@v4
-        with: {pattern: "testcheck-raw-*", path: raw, merge-multiple: true}
+        with: {pattern: "testcheck-raw-*", path: raw, merge-multiple: true, run-id: "${{ env.FROM_RUN || github.run_id }}", github-token: "${{ github.token }}"}
       - run: python -m pipeline.testcheck --report raw/*.jsonl --out testcheck.json
       - run: |
           cat testcheck.json >> "$GITHUB_STEP_SUMMARY"
-          echo "::notice title=testcheck::$(cat testcheck.json)"
+          python - <<'E'
+          t = open("testcheck.json", encoding="utf-8").read()   # 注記は、1つ4KBまで。分けて出す
+          for i in range(0, len(t), 1300):
+              print(f"::notice title=testcheck-{i // 1300:02d}::{t[i:i + 1300]}")
+          E
       - uses: actions/upload-artifact@v4
         with: {name: testcheck, path: testcheck.json}

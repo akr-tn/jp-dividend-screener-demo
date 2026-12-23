@@ -14,6 +14,10 @@ export interface Metrics {
   is_financial?: boolean;
   yield: number | null;
   ttm_dividend: number;
+  /** 直近12か月に、一度きりの配当(特別配当・記念配当)が混ざっていそうなときの、続くとみられる年間配当。yield は、この額で計算している。なければ null(古いデータには、ない) */
+  reg_dividend?: number | null;
+  /** 直近12か月の配当を、そのまま割った利回り(%)。一度きりの配当がなければ、yield と同じ */
+  yield_ttm?: number | null;
   /** 直近12か月の配当の、権利落ち月ごとの額(1株あたり)。[月, 額]。保有の配当カレンダー用。古いデータには無い */
   div_cal?: [number, number][];
   /** 予想の年間配当(1株・円。Yahooの会社予想)と、それ÷株価の予想利回り(%)。取れない銘柄・古いデータは null / なし。一覧で、実績と切り替えて使う */

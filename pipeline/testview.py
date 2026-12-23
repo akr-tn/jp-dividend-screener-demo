@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 
+from .dividends import recurring
 from .metrics import _profit_dropped, price_on, quantile, regular_base
 from .risk import forecast_cut
 
@@ -71,17 +72,23 @@ def conditions(s: dict, m: dict) -> list[tuple[str, bool | None, str]]:
     ]
 
 
-def dividend_base(m: dict, drift: bool = False) -> tuple[float | None, str]:
-    """目安株価に使う、今期の1株配当 → (額, 出どころ)。出どころ: company / low(実績・見込み・Yahooの予想の、いちばん低い額)。
-    額を確かめられないときは (None, 理由)。drift: 直近12か月の配当が、Yahooの値とずれている(株式分割の日の配当が、分割前の額のまま入ったときなど)"""
+def dividend_base(m: dict, annual: dict) -> tuple[float | None, str]:
+    """目安株価に使う、今期の1株配当 → (額, 出どころ)。確かめられないときは (None, 理由)。
+    出どころ: company(会社予想)/ special(一度きりの配当が混ざっているとみて、Yahooの予想)/ low(実績・見込み・Yahooの予想の、いちばん低い額)"""
     if m.get("est_src") == "company":
         cut = forecast_cut(m)
         if not m.get("est_dividend") or (cut and cut["split"]):      # 無配の予想・株式分割かもしれないときは、目安を出さない
             return None, "会社予想の配当が0円か、株式分割の可能性があり、額を確かめられない"
         return m["est_dividend"], "company"
     fwd, ttm = m.get("fwd_dps"), m.get("ttm_dividend")
-    if drift or (m.get("fwd_warn") and fwd and ttm and fwd < ttm):      # 配当を多く数えていると、利回りが高く見え、誤って「買い時」になる
-        return None, "配当の額が、Yahooの値と食い違っている"
+    reg, _ = recurring(annual, ttm, fwd)
+    if reg:
+        return reg, "special"
+    if m.get("fwd_warn") and fwd and ttm and fwd < ttm:
+        return None, "Yahooの予想の配当が、実績より大幅に低く、どちらが正しいか確かめられない"
+    last = [annual[y] for y in sorted(annual)[-2:] if annual[y] > 0]
+    if ttm and not fwd and last and ttm >= min(last) * SPIKE:
+        return None, "配当が大きく増えたが、続くかを確かめられる予想がない"
     c = [ttm, m.get("est_dividend"), None if m.get("fwd_warn") else fwd]
     if m.get("fy_base") and m.get("fy_dividend") and m["fy_base"] < m["fy_dividend"]:      # 前期が、特別配当らしく多い
         c.append(m["fy_base"])
@@ -89,10 +96,10 @@ def dividend_base(m: dict, drift: bool = False) -> tuple[float | None, str]:
     return (min(c), "low") if c else (None, "配当の額が取れない")
 
 
-def target(m: dict, yields: list, prices: list, drift: bool = False) -> tuple[dict | None, str | None]:
+def target(m: dict, yields: list, prices: list, annual: dict) -> tuple[dict | None, str | None]:
     """目安株価。{dv: 1株配当, src, y: 目安利回り, floor: 下限の3%を使ったか, px: 目安株価, drop: あと何%下がれば届くか(0以下なら届いている), months}。
     出せないときは (None, 理由)"""
-    dv, src = dividend_base(m, drift)
+    dv, src = dividend_base(m, annual)
     px = m.get("price")
     if not dv or not px:
         return None, src if px else "株価が取れない"
@@ -114,12 +121,12 @@ def target(m: dict, yields: list, prices: list, drift: bool = False) -> tuple[di
 def judge(s: dict, detail: dict) -> dict:
     """1銘柄の判定。st: buy(買い時)/ near(あと少し)/ wait(長く持てるが、まだ安くない)/ ng(長期保有の条件を満たさない)"""
     m = dict(s.get("metrics") or {})
+    annual = {a["year"]: a["dividend"] for a in detail.get("annual_dividends") or []}
     if not m.get("fy_base") and m.get("fy_year") and m.get("est_dividend") is not None:      # 古い一覧には、fy_base がない
-        annual = {a["year"]: a["dividend"] for a in detail.get("annual_dividends") or []}
         m["fy_base"] = regular_base(annual, m["fy_year"], m["est_dividend"])
+    m["reg_normal"] = recurring(annual, m.get("ttm_dividend"), m.get("fwd_dps"))[1]
     cond = conditions(s, m)
-    drift = any(i.get("id") == "drift" for i in detail.get("data_quality_items") or [])
-    t, no = target(m, detail.get("yield_history") or [], detail.get("price_history") or [], drift)
+    t, no = target(m, detail.get("yield_history") or [], detail.get("price_history") or [], annual)
     vs = [v for v in (m.get("per_vs_self"), m.get("pbr_vs_self")) if v is not None]
     cheap = None if not vs else min(vs) <= 1
     if not all(ok for _, ok, _ in cond):

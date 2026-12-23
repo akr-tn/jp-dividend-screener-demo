@@ -3,8 +3,8 @@ import type { Stock } from "../types";
 /** 「テスト」タブのデータ(data/test_view.json。pipeline/testview.py)。いまの判定・目安株価とは別の、試しの判定 */
 export type TestState = "buy" | "near" | "wait" | "ng";
 export interface TestTarget {
-  /** 目安株価に使った今期の1株配当。src: company=会社予想、low=実績・見込み・Yahooの予想のうち、いちばん低い額 */
-  dv: number; src: "company" | "low";
+  /** 目安株価に使った今期の1株配当。src: company=会社予想、special=一度きりの配当を除いた額(Yahooの予想)、low=実績・見込み・Yahooの予想のうち、いちばん低い額 */
+  dv: number; src: "company" | "special" | "low";
   /** 目安利回り(%)。floor=true は、過去の利回りが低く、下限(3%)を使ったとき */
   y: number; floor: boolean;
   /** 目安株価(円)と、あと何%下がれば届くか(0以下なら、届いている) */

@@ -19,7 +19,7 @@ def stock(code, **over):
          "metrics": {"price": 1000.0, "yield": 3.5},
          "signal": {"score": 61, "label": "候補", "raw_score": 61, "reasons": [{"text": "利回り", "ok": True, "category": "yield"}],
                     "categories": [{"key": "yield", "score": 3, "max": 15}], "warnings": [], "gate": {"passed": True}},
-         "annual_dividends": [{"year": 2025, "dps": 35.0}], "dividend_check": {"from": 2020, "to": 2025, "periods": 6, "skipped": [], "dropped": None, "note": None},
+         "annual_dividends": [{"year": 2025, "dividend": 35.0}], "dividend_check": {"from": 2020, "to": 2025, "periods": 6, "skipped": [], "dropped": None, "note": None},
          "dividend_est": {"fy": 2027, "fy_end": "2027-03-31", "confirmed": 25.0, "remaining": 35.0, "est": 60.0, "n_confirmed": 1, "n_remaining": 1, "prior_irregular": False},
          "yield_history": [["2026-01-31", 3.4]], "price_history": [["2026-01-31", 990.0]],
          "financials": [{"year": 2025, "revenue": 1}], "quarters": [{"q": "2026Q3"}], "business": "Trading", "industry_en": "Conglomerates",

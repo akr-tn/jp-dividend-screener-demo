@@ -39,6 +39,8 @@ def forecast_cut(m: dict) -> dict | None:
         return None
     company = m.get("est_src") == "company"
     est, base = (m["est_dividend"], m["fy_base"]) if company else (m["fwd_dps"], m["ttm_dividend"])
+    if not company and m.get("reg_normal"):      # 特別配当・記念配当がなくなって、元の額に戻るだけ(dividends.recurring)。減配とは言わない
+        return None
     pct = round((1 - est / base) * 100, 6)
     if pct < (COMPANY_DROP_PCT if company else FWD_DROP_PCT):
         return None

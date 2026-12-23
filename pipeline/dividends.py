@@ -156,6 +156,21 @@ def streaks(annual: dict, skip=frozenset()) -> tuple:
     return inc, nocut
 
 
+RECUR_FLOOR = 0.8      # 予想が、直近4期のいちばん低い配当の、これ未満なら、予想のほうがずれている疑い(Yahooの予想が、年2回のうち1回分だけのときなど)
+
+
+def recurring(annual: dict, ttm, forecast) -> tuple:
+    """直近12か月の配当に、一度きりの配当(特別配当・記念配当)が混ざっていそうなときの、続くとみられる年間配当。(額 or None, 予想が、増える前の期の配当以上か)
+
+    直近12か月が、今期の予想より25%以上多く、増える前の期よりも25%以上多いとき、予想の額を使う(例: ウェザーニューズ 2026年5月期の期末62.5円は、
+    普通配当22.5円+40周年の記念配当40円。直近12か月は87.5円、今期の予想は50円)。そのまま割ると、続かない利回りで「割安」に見えるため。
+    予想が低いのが、減配のためでも、続く配当は予想の額なので、同じに扱う(減配の警告は、risk.py が別に出す)。当てはまらなければ (None, False)。"""
+    past = [annual[y] for y in sorted(annual)[-4:] if annual[y] > 0]
+    if not ttm or not forecast or not past or ttm < forecast * SPIKE_RATIO or ttm < min(past) * SPIKE_RATIO or forecast < min(past) * RECUR_FLOOR:
+        return None, False
+    return forecast, forecast >= min(past[-2:]) * 0.999
+
+
 def _years_ago(d: date, n: int = 1) -> date:
     """n年前の同じ月日(2月29日は、2月28日)"""
     try:
