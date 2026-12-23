@@ -5,7 +5,7 @@ export type DivBasis = "actual" | "forecast";
 
 export const isDivBasis = (v: unknown): v is DivBasis => v === "actual" || v === "forecast";
 
-export const DIV_BASIS_LABEL: Record<DivBasis, string> = { actual: "実績", forecast: "予想" };
+export const DIV_BASIS_LABEL: Record<DivBasis, string> = { actual: "直近12か月実績", forecast: "予想" };
 
 /** 基準に応じた利回り(%)。予想は、予想が取れない銘柄(と、予想を持たない古いデータ)は null(=「-」。値なしとして、絞り込みで除かれ、並び替えで末尾) */
 export const yieldFor = (s: Stock, basis: DivBasis): number | null =>
