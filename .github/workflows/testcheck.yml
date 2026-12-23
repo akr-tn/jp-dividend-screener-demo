@@ -1,5 +1,5 @@
 name: testcheck
-# 「テスト」タブの判定を、全上場銘柄の過去のデータで確かめる(pipeline/testcheck.py)。手動で動かす。公開ページや、リポジトリのデータは、変えない
+# 「ピックアップ」タブの判定を、全上場銘柄の過去のデータで確かめる(pipeline/testcheck.py)。手動で動かす。公開ページや、リポジトリのデータは、変えない
 on:
   workflow_dispatch:
     inputs:

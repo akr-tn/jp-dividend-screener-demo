@@ -134,7 +134,7 @@ export default function StockList({ stocks, changes, changesLoaded, live, disclo
           <button className={noticeView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "notice" })}
             title="前回の更新からの変化(候補への到達・判定の変化・新しい警告・目安利回りへの到達)。ウォッチ・保有・お気に入りの銘柄を中心に見る">通知{newCount > 0 ? `(${newCount})` : ""}</button>
           <button className={testing ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "test" })}
-            title="試作中の画面。「今日の買い時」を、新しい判定で見る(ほかのタブの判定は、変わりません)">テスト</button>
+            title="長く持てて、いま安い銘柄を選んで見る(判定は、このタブだけのもの。ほかのタブとは違うことがあります)">ピックアップ</button>
           <button className={guideView ? "on" : ""} onClick={() => onPrefs({ ...prefs, view: "glossary" })}
             title="一覧や詳細に出てくる指標・判定・警告の意味と、見方の目安">指標の説明</button>
         </div>

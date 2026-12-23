@@ -9,7 +9,7 @@ const judge = (st: TestState, drop: number | null, over: Partial<TestJudge> = {}
 const stock = (code: string, name = code) => ({ code, name }) as unknown as Stock;
 const data = (stocks: Record<string, TestJudge>): TestData => ({ conditions: ["A", "B", "C"], rules: { years: 5, top_pct: 10, min_yield: 3, near_pct: 5, crash_3y: 30, crash_1y: 25, min_grow: 5 }, stocks });
 
-describe("テストタブ", () => {
+describe("ピックアップのタブ", () => {
   it("状態で選び、目安に対して安い順に並べる。目安のないものは最後", () => {
     const rows = rowsOf(["1", "2", "3", "4", "9"].map((c) => stock(c)), data({ 1: judge("wait", null), 2: judge("wait", 20), 3: judge("wait", 8), 4: judge("buy", -3) }));
     expect(rows).toHaveLength(4);   // 判定のない銘柄は、出さない

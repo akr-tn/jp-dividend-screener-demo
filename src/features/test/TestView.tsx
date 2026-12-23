@@ -60,7 +60,7 @@ function Card({ r, data, mine, onOpen, showState = false }: { r: TestRow; data: 
   );
 }
 
-/** 「テスト」タブ: 今日の買い時を、最初に見せる画面の試作。判定も、このタブだけの新しいもの(pipeline/testview.py) */
+/** 「ピックアップ」タブ: 今日の買い時を、最初に見せる画面。判定も、このタブだけの新しいもの(pipeline/testview.py) */
 export default function TestView({ stocks, priceDate, disclosures, mine, onOpen }: Props) {
   const { data, loaded } = useTestView();
   const [q, setQ] = useState("");
@@ -71,13 +71,13 @@ export default function TestView({ stocks, priceDate, disclosures, mine, onOpen 
     return a?.level === "red" ? [{ s, a }] : [];
   }), [stocks, mine, disclosures]);
   if (!loaded) return <p className="empty">読み込み中…</p>;
-  if (!data) return <p className="empty">テスト用のデータが、まだありません。次の更新で作られます。</p>;
+  if (!data) return <p className="empty">データが、まだありません。次の更新で作られます。</p>;
   const found = searchRows(rows, q);
   const card = (r: TestRow, showState = false) => <Card key={r.s.code} r={r} data={data} mine={mine.has(r.s.code)} onOpen={onOpen} showState={showState} />;
   const { years, top_pct, min_yield, near_pct, crash_3y, crash_1y, min_grow } = data.rules;
   return (
     <div className="tv">
-      <p className="sub">試作中の画面です。判定も目安株価も、このタブだけの新しい計算で、ほかのタブには影響しません。</p>
+      <p className="sub">長く持てる条件を満たし、いま安い銘柄を選びます。判定と目安株価は、このタブだけの計算で、ほかのタブとは違うことがあります。</p>
 
       <section>
         <h2>今日の買い時 <b>{buy.length}</b>銘柄</h2>

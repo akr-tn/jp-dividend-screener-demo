@@ -1,6 +1,6 @@
 import type { Stock } from "../types";
 
-/** 「テスト」タブのデータ(data/test_view.json。pipeline/testview.py)。いまの判定・目安株価とは別の、試しの判定 */
+/** 「ピックアップ」タブのデータ(data/test_view.json。pipeline/testview.py)。いまの判定・目安株価とは別の判定 */
 export type TestState = "buy" | "near" | "wait" | "ng";
 export interface TestTarget {
   /** 目安株価に使った今期の1株配当。src: company=会社予想、special=一度きりの配当を除いた額(Yahooの予想)、low=実績・見込み・Yahooの予想のうち、いちばん低い額 */

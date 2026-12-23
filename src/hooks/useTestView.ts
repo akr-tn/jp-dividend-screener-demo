@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { TestData } from "../lib/testView";
 
-/** 「テスト」タブのデータ(data/test_view.json)。タブを開くまで読み込まない。まだ作られていないときは null */
+/** 「ピックアップ」タブのデータ(data/test_view.json)。タブを開くまで読み込まない。まだ作られていないときは null */
 export function useTestView(): { data: TestData | null; loaded: boolean } {
   const [data, setData] = useState<TestData | null>(null);
   const [loaded, setLoaded] = useState(false);

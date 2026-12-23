@@ -1,4 +1,4 @@
-"""「テスト」タブの判定(pipeline/testview.py)を、過去のデータで確かめる。登録のいらない、Yahoo のデータだけを使う。手動で動かす(.github/workflows/testcheck.yml)。
+"""「ピックアップ」タブの判定(pipeline/testview.py)を、過去のデータで確かめる。登録のいらない、Yahoo のデータだけを使う。手動で動かす(.github/workflows/testcheck.yml)。
 
 アプリの一覧は「5年以上、減配していない」銘柄だけを集めているので、減配した会社が、最初から入っていない。そこで、絞る前の、全上場銘柄で調べる。
 

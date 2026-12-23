@@ -257,7 +257,7 @@ MIX = PER × PBR。10以下・15以下・20以下の3段階で色分け。**表�
 | `stock/{code}.json` | 銘柄の詳細(開いたときに読む) | `annual_dividends`・`dividend_check`・`dividend_est`・`yield_history`・`price_history`・`financials`・`quarters` …(`pipeline/config.py` の `DETAIL_FIELDS`) |
 | `etfs.json` | 米国ETF・米国株 | `fx`・`vix`・`groups`・`etfs[]` |
 | `reits.json` | J-REIT | `groups`・`reits[]` |
-| `test_view.json` | 「テスト」タブの試しの判定(README の「テストのタブ」)。タブを開いたときだけ読む | `conditions[]`・`rules`・`stocks{コード: {st, ok[], v[], t, no, per, pbr, cheap, since}}` |
+| `test_view.json` | 「ピックアップ」タブの判定(README の「ピックアップのタブ」)。タブを開いたときだけ読む | `conditions[]`・`rules`・`stocks{コード: {st, ok[], v[], t, no, per, pbr, cheap, since}}` |
 | `changes.json` | 通知(直近10回) | `runs[]`(`at`・`prev_at`・`events[]`) |
 | `disclosures.json` | 配当に関する適時開示 | `fetched_at`・`items[]` |
 | `dividend_forecast.json` | 会社予想の配当(決算短信) | `items`・`earnings`(直近の決算)・`seen`・`fetched_at` |
