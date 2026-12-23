@@ -69,3 +69,11 @@ def test_merge_keeps_newest_and_reports_revisions():
     assert er.merge(new, old) is new                              # 古いものは、上書きしない
     split = {**new, "div": {"fy": 2027, "annual": 40.0}, "plan": old["plan"]}
     assert "revisions" not in er.merge(old, split)                # 分割の疑いがある配当は、修正にしない
+
+
+def test_a_loss_is_never_reported_as_profit_growth():
+    htm = (nf("OperatingIncome", Q2, "630", sign="-") + nf("ChangeInOperatingIncome", Q2, "15.9", "-2")
+           + nf("NetSales", Q2, "1,000") + nf("OperatingIncome", PLAN, "10", sign="-"))
+    e = er.evaluate(rec(htm))
+    assert e["verdict"] == "注意"
+    assert [p["text"] for p in e["points"]] == ["営業利益が赤字", "会社の通期予想(2027年3月期)は、営業利益が赤字"]
