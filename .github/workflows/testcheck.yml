@@ -1,0 +1,39 @@
+name: testcheck
+# 「テスト」タブの判定を、全上場銘柄の過去のデータで確かめる(pipeline/testcheck.py)。手動で動かす。公開ページや、リポジトリのデータは、変えない
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-jt0m57]
+    paths: [.github/workflows/testcheck.yml]
+permissions: {contents: read}
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: {part: [0, 1, 2]}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: "requirements*.txt"}
+      - run: pip install -r requirements.txt
+      - run: python -m pipeline.testcheck --part "${{ matrix.part }}/3" --fetch raw-${{ matrix.part }}.jsonl
+      - uses: actions/upload-artifact@v4
+        with: {name: "testcheck-raw-${{ matrix.part }}", path: "raw-${{ matrix.part }}.jsonl", retention-days: 7}
+  report:
+    needs: fetch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: "requirements*.txt"}
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with: {pattern: "testcheck-raw-*", path: raw, merge-multiple: true}
+      - run: python -m pipeline.testcheck --report raw/*.jsonl --out testcheck.json
+      - run: |
+          cat testcheck.json >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=testcheck::$(cat testcheck.json)"
+      - uses: actions/upload-artifact@v4
+        with: {name: testcheck, path: testcheck.json}
