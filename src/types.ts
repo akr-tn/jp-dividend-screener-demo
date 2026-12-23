@@ -380,6 +380,8 @@ export interface StockDetailData {
   employees?: number | null;
   /** 採点には使わない参考情報(予想PER・次の権利落ち日・配当の現金支払い・アナリスト目標など)。古いデータには無い */
   extras?: Extras;
+  /** 直近の決算(決算短信から)。取り込めていない銘柄は null。詳細のファイルにだけある */
+  earnings?: Earnings | null;
   /** ほかの指標(Yahooの値のうち、画面・採点に使っていなかったもの)。採点・判定には使わない。古いデータには無い */
   more?: MoreData | null;
   annual_dividends: AnnualDividend[];
@@ -555,4 +557,15 @@ export interface ReitDataset {
 }
 export interface EtfDataset {
   generated: string; sample: boolean; mock: boolean; failed: string[]; fx: EtfFx | null; vix?: EtfVix | null; groups: EtfGroup[]; etfs: Etf[];
+}
+
+/** 決算短信の1指標。v は円、yoy は前年比(%)。turn は「黒字転換」「赤字転落」 */
+export interface EarningsFigure { v: number; yoy: number | null; turn?: string }
+export type EarningsBlock = Partial<Record<"sales" | "op" | "ord" | "net", EarningsFigure>>;
+export interface Earnings {
+  t: string; doc: string; fy: number; fm: number; q: 1 | 2 | 3 | 4;
+  result: EarningsBlock;
+  plan?: EarningsBlock & { fy: number };
+  verdict: "順調" | "普通" | "注意" | null;
+  points: { ok: boolean | null; text: string }[];
 }

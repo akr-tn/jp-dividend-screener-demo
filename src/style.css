@@ -576,3 +576,11 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .tech-kpis{margin:0 0 6px;grid-template-columns:1fr 1fr}.tech-kpis .kpi:last-child{grid-column:1/-1}
 .tech-kpis .kpi .v.tech-state{font-size:13px;font-weight:600;line-height:1.5}
 .tech-h{margin:12px 0 4px;font-size:13px}
+
+/* 直近の決算 */
+.ev-順調{color:var(--good);border-color:var(--good)}.ev-普通{color:var(--mut);border-color:var(--mut)}.ev-注意{color:var(--bad);border-color:var(--bad)}
+.er-points{list-style:none;margin:8px 0;padding:0}.er-points li::before{content:"・"}.er-points li.ok::before{content:"✓ ";color:var(--good)}.er-points li.ng::before{content:"△ ";color:var(--bad)}
+.er-table{width:100%;border-collapse:collapse;font-size:13px}
+.er-table tbody tr{background:none;cursor:default}.er-table tbody td{height:auto}
+.er-table th,.er-table td{cursor:default;line-height:1.4;padding:4px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.er-table th:first-child,.er-table td:first-child{text-align:left}.er-table .yoy{display:block;font-size:12px;color:var(--mut)}
