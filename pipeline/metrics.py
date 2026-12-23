@@ -7,6 +7,7 @@ from bisect import bisect_right
 
 from .classify import resolve_size, style_for
 from . import dividends as dividend_calc
+from . import earnings
 from .more import build_more
 from .config import quality_criteria
 from .checklist import build_checklist
@@ -757,6 +758,7 @@ def build(raw, today=None, quality=None):
         "watch": bool(raw.get("watch")),
         **profile_fields(raw.get("profile")),
         "extras": extras,
+        "earnings": earnings.evaluate(raw.get("earnings")),
         "checklist": build_checklist(raw, m),
         "data_quality": data_quality(m, annual, dv["check"], more, today, raw.get("div_fixes")),   # データの質(取れていない項目・ずれ・特別配当の影響・古さ)。判定には使わない
         "cut_risk": cr,   # 減配リスク(低・中・高)と、その理由。点数には入れない(「高」のときだけ、買い時にしない)

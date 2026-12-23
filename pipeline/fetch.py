@@ -280,8 +280,8 @@ def main():
             print(f"WARN FORECAST: skipped ({type(e).__name__}: {e})")
     else:
         print("INFO FORECAST: reuse なので、取り込みはしない(保存済みのファイルで計算)")
-    fcs = forecast.load(FORECAST_PATH)
-    stocks = [build({**with_current_meta(r), "div_forecast": fcs.get(r["tk"]["code"])}, fetched_on, quality=quality) for r in records]
+    fcs, results = forecast.load(FORECAST_PATH), forecast.load_earnings(FORECAST_PATH)
+    stocks = [build({**with_current_meta(r), "div_forecast": fcs.get(r["tk"]["code"]), "earnings": results.get(r["tk"]["code"])}, fetched_on, quality=quality) for r in records]
     annotate(stocks, jpx_sector.get_baseline(JPX_SECTOR_PATH))  # 業種内の相対評価(全銘柄が揃ってから。基準は東証の業種別PER・PBR。取れなければ前回の値か、取得銘柄どうしの中央値)
     write_dataset(stocks, fetched_on, sample=False, failed=failed, quality=quality, generated_at=fetched_at, track_changes=changed)
     try:   # 配当の発表(適時開示)。取れなくても、更新は止めない

@@ -124,3 +124,29 @@ def test_update_prunes_old_fiscal_years(tmp_path):
     path.write_text(json.dumps({"items": {"1111": {"2020": {"annual": 5.0, "t": "2020-01-01", "id": "1"}}}, "seen": {}}))
     fc.update(path, {"1111"}, date(2026, 11, 13), get_list=lambda d: [], get_zip=lambda u: None, pause=0)
     assert fc.load(path) == {}
+
+
+def test_update_backfills_earnings_once_even_for_seen_documents(tmp_path):
+    """決算の記録がない古い形のファイルは、読み終えた開示も読み直して、決算を取り込む。2回目は、読み直さない"""
+    path = tmp_path / "dividend_forecast.json"
+    path.write_text(json.dumps({"items": {}, "seen": {"1": "2026-11-13"}}))
+    htm = ixbrl(*Q2, extra=nf("CurrentAccumulatedQ2Duration_ConsolidatedMember_ResultMember", "500", "6", "tse-ed-t:OperatingIncome"))
+    item = {"id": "1", "company_code": "83060", "title": "2027年3月期 第2四半期決算短信", "pubdate": "2026-11-13 16:00:00", "url_xbrl": "u"}
+    calls = []
+    run = lambda: fc.update(path, {"8306"}, date(2026, 11, 16), get_list=lambda d: [item] if d == date(2026, 11, 13) else [],   # noqa: E731
+                            get_zip=lambda u: calls.append(u) or zip_of(htm), pause=0)
+    assert run()["earnings"] == 1 and len(calls) == 1
+    assert fc.load_earnings(path)["8306"]["result"]["op"]["v"] == 500_000_000.0
+    run()
+    assert len(calls) == 1 and "8306" in fc.load_earnings(path)
+
+
+def test_get_does_not_retry_expired_files(monkeypatch):
+    calls = []
+
+    def gone(req, timeout):
+        calls.append(1)
+        raise fc.urllib.error.HTTPError(req.full_url, 404, "gone", {}, None)
+
+    monkeypatch.setattr(fc.urllib.request, "urlopen", gone)
+    assert fc._get("https://example.invalid/x.zip") is None and len(calls) == 1

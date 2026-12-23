@@ -1,6 +1,7 @@
 """会社予想の配当(決算短信)。TDnet の決算短信の XBRL(Summary)から、1株あたり配当(DividendPerShare)の予想を読み、
 public/data/dividend_forecast.json に残す。取得元は、TDnet の開示を公開している Yanoshin の WebAPI(無料・キー不要。disclosure.py と同じ)で、
 一覧の url_xbrl(決算短信の XBRL のzip)から読む。対象は、このアプリにある銘柄だけ。
+同じ zip から、直近の決算(業績の実績・通期予想)も読み、同じファイルの earnings に残す(解析は earnings.py)。
 
 - 中間・四半期の決算短信には、**今期の通期の配当予想**(年間・期末)と、中間の実績が入っている。通期の決算短信には、**来期の配当予想**が入っている。
 - TDnet のファイルは、約40日で消える(古い日は 404)。取れた分を、ファイルに溜めていく。取れなかった銘柄は、会社予想なしとして、今期の見込みは、推定(前年同時期の残り)のまま。
@@ -12,10 +13,12 @@ import json
 import re
 import time
 import unicodedata
+import urllib.error
 import urllib.request
 import zipfile
 from datetime import date, datetime, timedelta
 
+from . import earnings
 from .disclosure import API, LIMIT, UA, code4
 
 LOOKBACK_DAYS = 7        # 毎回、さかのぼって見る日数(土日・取りこぼしを拾う)
@@ -119,7 +122,11 @@ def _get(url: str, timeout: int = 60, tries: int = 2) -> bytes | None:
             req = urllib.request.Request(url, headers={"User-Agent": UA})
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
-        except Exception:   # noqa: BLE001 — 404(期限切れ)・ネットワーク。次の試行へ、最後まで駄目なら None
+        except urllib.error.HTTPError as e:
+            if e.code == 404:   # 期限切れ。取り直しても無いので、待たない
+                return None
+            time.sleep(2 * (i + 1))
+        except Exception:   # noqa: BLE001 — ネットワーク。次の試行へ、最後まで駄目なら None
             time.sleep(2 * (i + 1))
     return None
 
@@ -139,9 +146,9 @@ def fetch_list(day: date, timeout: int = 40, tries: int = 3):
 def load_raw(path) -> dict:
     try:
         d = json.loads(path.read_text())
-        return {"items": d.get("items") or {}, "seen": d.get("seen") or {}}
+        return {"items": d.get("items") or {}, "seen": d.get("seen") or {}, "earnings": d.get("earnings")}
     except (OSError, ValueError):
-        return {"items": {}, "seen": {}}
+        return {"items": {}, "seen": {}, "earnings": None}
 
 
 def load(path) -> dict:
@@ -149,15 +156,22 @@ def load(path) -> dict:
     return load_raw(path)["items"]
 
 
+def load_earnings(path) -> dict:
+    """{銘柄コード: 直近の決算の記録}。ファイルがなければ空"""
+    return load_raw(path)["earnings"] or {}
+
+
 def update(path, codes: set[str], today: date, get_list=None, get_zip=None, pause: float = PAUSE) -> dict:
     """dividend_forecast.json を更新して書く。戻り値は、ログ用の集計"""
-    existed = path.exists()
     cur = load_raw(path)
     items, seen = cur["items"], cur["seen"]
+    # 決算の記録がまだないとき(ファイルがない・古い形)は、残っている分をさかのぼり、読み終えた開示も読み直す
+    first = cur["earnings"] is None
+    results = cur["earnings"] or {}
     get_list, get_zip = get_list or fetch_list, get_zip or _get
-    days = BACKFILL_DAYS if not existed else LOOKBACK_DAYS
+    days = BACKFILL_DAYS if first else LOOKBACK_DAYS
     ok = ng = read = nodata = fail = 0
-    for k in range(days):
+    for k in reversed(range(days)):   # 古い順に読む(予想の修正を、前の短信と比べるため)
         day = today - timedelta(days=k)
         if day.weekday() >= 5:
             continue
@@ -166,9 +180,9 @@ def update(path, codes: set[str], today: date, get_list=None, get_zip=None, paus
             ng += 1
             continue
         ok += 1
-        for d in got:
+        for d in sorted(got, key=lambda d: (d.get("pubdate") or "", str(d.get("id")))):
             code, doc_id = code4(d.get("company_code", "")), str(d.get("id"))
-            if code not in codes or doc_id in seen:
+            if code not in codes or (doc_id in seen and not first):
                 continue
             blob = get_zip(d["url_xbrl"])
             time.sleep(pause)
@@ -177,7 +191,11 @@ def update(path, codes: set[str], today: date, get_list=None, get_zip=None, paus
                 continue
             seen[doc_id] = (d.get("pubdate") or day.isoformat())[:10]
             htm = summary_html(blob)
-            got_fy = parse(htm, d.get("title", ""), d.get("pubdate") or day.isoformat(), doc_id) if htm else {}
+            title, at = d.get("title", ""), d.get("pubdate") or day.isoformat()
+            got_fy = parse(htm, title, at, doc_id) if htm else {}
+            rec = earnings.parse(htm, title, fy_of_title(title), at, doc_id, got_fy) if htm else None
+            if rec:
+                results[code] = earnings.merge(results.get(code), rec)
             if not got_fy:
                 nodata += 1
                 continue
@@ -191,9 +209,11 @@ def update(path, codes: set[str], today: date, get_list=None, get_zip=None, paus
         items[code] = {k: v for k, v in items[code].items() if k >= keep_from}
         if not items[code]:
             del items[code]
+    old = (today - timedelta(days=400)).isoformat()
+    results = {c: r for c, r in results.items() if r["t"] >= old}
     cut = (today - timedelta(days=KEEP_SEEN_DAYS)).isoformat()
     seen = {i: t for i, t in seen.items() if t >= cut}
-    path.write_text(json.dumps({"fetched_at": datetime.now().strftime("%Y-%m-%dT%H:%M"), "items": items, "seen": seen},
+    path.write_text(json.dumps({"fetched_at": datetime.now().strftime("%Y-%m-%dT%H:%M"), "items": items, "seen": seen, "earnings": results},
                                ensure_ascii=False, separators=(",", ":"), sort_keys=True))
     return {"ok": ok, "failed_days": ng, "read": read, "no_dividend_data": nodata, "download_failed": fail,
-            "codes": len(items), "written": True}
+            "codes": len(items), "earnings": len(results), "written": True}
