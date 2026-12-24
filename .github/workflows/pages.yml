@@ -81,7 +81,7 @@ jobs:
           # 株(stocks.json)・米国ETF(etfs.json)・J-REIT(reits.json)を、それぞれ実データのときだけコミットする
           real() { python -c "import json,sys; d=json.load(open('$1')); sys.exit(0 if not d['sample'] and not d.get('mock') else 1)"; }
           # 株は、一覧(stocks.json)と、銘柄ごとの詳細(stock/<コード>.json。外れた銘柄のファイルの削除も含む)
-          real public/data/stocks.json && git add -A public/data/stocks.json public/data/stock
+          real public/data/stocks.json && git add -A public/data/stocks.json public/data/stock public/data/board
           [ -f public/data/changes.json ] && git add public/data/changes.json
           [ -f public/data/test_view.json ] && git add public/data/test_view.json
           [ -f public/data/disclosures.json ] && git add public/data/disclosures.json

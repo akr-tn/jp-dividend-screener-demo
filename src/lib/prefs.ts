@@ -9,6 +9,9 @@ import { WATCH_SORT_KEYS, type WatchSort } from "./watch";
 export interface ListPrefs {
   /** simple=かんたん(横にスクロールしない)、full=くわしく(すべての列。銘柄を左に固定) */
   layout: "simple" | "full";
+  /** 「すべて」「ウォッチ」を、チャート(1銘柄=1枚)で見る */
+  board: boolean;
+  boardUnit: "d" | "w" | "m";
   /** all=すべて、watch=ウォッチ銘柄(分析用のチェックリスト)、etf=米国ETF、ustock=米国の個別株(どちらも日本株とは別のデータ) */
   view: "all" | "watch" | "etf" | "ustock" | "reit" | "portfolio" | "notice" | "glossary" | "test";
   filters: Filters;
@@ -41,6 +44,8 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
   return {
     view: r.view === "watch" || r.view === "etf" || r.view === "ustock" || r.view === "reit" || r.view === "portfolio" || r.view === "notice" || r.view === "glossary" || r.view === "test" ? r.view : "all",
     layout: r.layout === "full" || r.layout === "legacy" ? "full" : "simple",   // legacy は、以前あった「従来」表示(くわしくに統合した)
+    board: r.board === true,
+    boardUnit: r.boardUnit === "w" || r.boardUnit === "m" ? r.boardUnit : "d",
     filters: {
       query: typeof f.query === "string" ? f.query : d.query,
       minYield: num(f.minYield, d.minYield),

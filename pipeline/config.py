@@ -93,9 +93,10 @@ def write_dataset(stocks: list[dict], generated, sample: bool, failed: list[str]
     quality: 優良銘柄の基準(画面の説明に使う)。mock: 更新ジョブの動作確認用に、合成データを出力したことを示す。
     generated_at: データを取得し終えた時刻(日本時間のISO形式)。分からない(古い保存の生データを使った)ときは None で、画面は日付だけを出す。
     一覧(stocks.json)と、銘柄ごとの詳細(stock/<コード>.json)に分けて出す。詳細は、毎回、置き直す(外れた銘柄のファイルは消す)。"""
-    lite, details = [], {}
+    lite, details, boards = [], {}, {}
     for s in stocks:
-        a, b = split_detail(s)
+        boards[s["code"]] = s.get("board")
+        a, b = split_detail({k: v for k, v in s.items() if k != "board"})
         lite.append(a)
         details[s["code"]] = b
     out = {"generated": generated.isoformat(), "generated_at": generated_at, "sample": sample, "mock": mock, "failed": failed,
@@ -122,6 +123,8 @@ def write_dataset(stocks: list[dict], generated, sample: bool, failed: list[str]
         old.unlink()
     for code, body in details.items():
         (d / f"{code}.json").write_text(json.dumps(body, ensure_ascii=False, separators=(",", ":")))
+    from . import board
+    board.write(DATA_PATH.parent / "board", boards, [s["code"] for s in stocks])
     from . import testview
     testview.write(test_view_path(), lite, details, carry=not (sample or mock))
     DATA_PATH.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))   # 一覧は最後(詳細が揃ってから、新しい一覧を出す)
