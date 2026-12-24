@@ -18,6 +18,7 @@ from .risk import risk_warnings
 from .trends import build_trends
 from .scoring import buy_signal
 from .technical import build_technical, rsi
+from . import board
 
 
 WEEK = 5     # 画面のグラフは、5営業日(1週間)ごとに間引く
@@ -845,6 +846,7 @@ def build(raw, today=None, quality=None):
         "dividend_check": dv["check"],
         "dividend_est": est,   # 今期の配当の見込みの内訳(確定分・前年同時期の残り)。推定で、会社の予想ではない
         "yield_history": yh, "price_history": price_hist,
+        "board": board.series(prices),     # 一覧の「チャート」表示(日足・週足・月足)。書き出しで、別のファイルに分ける
         "technical": technical,   # 移動平均線からの乖離・MACD・トレンドの並び(詳細の「テクニカル」)。判定には使わない
         "trends": trends,   # 決算期ごとの推移(詳細の「財務の推移」のグラフ用)
         "more": more,   # ほかの指標(Yahooの値のうち、画面・採点に使っていなかったもの)。判定には使わない

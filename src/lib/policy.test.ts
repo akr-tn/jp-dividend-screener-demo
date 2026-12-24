@@ -29,7 +29,7 @@ describe("配当方針の種類", () => {
     expect(filterStocks([a, b, c], defaultFilters, none)).toHaveLength(3);
   });
   it("保存した設定の読み込み: 決まった名前だけ通り、それ以外は空に戻す", () => {
-    const fb: ListPrefs = { view: "all", layout: "simple", filters: defaultFilters, sortKey: "score", sortDir: -1, watchSort: defaultWatchSort, divBasis: "actual" };
+    const fb: ListPrefs = { view: "all", layout: "simple", board: false, boardUnit: "d", filters: defaultFilters, sortKey: "score", sortDir: -1, watchSort: defaultWatchSort, divBasis: "actual" };
     const isKey = (k: string): k is SortKey => k === "score";
     expect(normalizePrefs({ filters: { policyType: "DOE目標" } }, fb, isKey).filters.policyType).toBe("DOE目標");
     expect(normalizePrefs({ filters: { policyType: "あやしい" } }, fb, isKey).filters.policyType).toBe("");

@@ -610,3 +610,24 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 .tv-cuts li,.tv-wait li{padding:6px 0;border-bottom:1px solid var(--line)}.tv-cuts p{margin:0;font-size:13px}
 .tv-wait li{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}.tv-wait .tv-name{font-size:14px}
 .tv-more{margin-top:18px}
+
+/* 一覧のチャート表示(1銘柄=1枚)。色は、明るい表示・暗い表示で同じ */
+.bd-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.bd-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:2px}
+.bd-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;width:100%;height:96px;padding:6px 10px;border:0;border-radius:0;overflow:hidden;text-align:left;font:inherit;color:#fff;cursor:pointer}
+.bd-up{background:#2e0a03}
+.bd-down{background:#05240f}
+.bd-flat{background:#333}
+.bd-card svg{position:absolute;inset:0;width:100%;height:100%}
+.bd-card polygon{fill:rgba(255,255,255,.25)}
+.bd-card polyline{fill:none;stroke:rgba(255,255,255,.9);stroke-width:1.2;vector-effect:non-scaling-stroke}
+.bd-card span{position:relative;text-shadow:0 1px 3px rgba(0,0,0,.9)}
+.bd-name{font-weight:700;font-size:14px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.bd-price{font-size:34px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.bd-up .bd-price{color:#ff4d3d}
+.bd-down .bd-price{color:#35d07f}
+.bd-sub{font-size:12px}
+.bd-more{display:block;margin:10px auto;padding:8px 20px;font:inherit;cursor:pointer}
+.bd-bar .layout-toggle{margin-left:0}
+.bd-bar .layout-toggle button{padding:4px 16px;font-size:13px;margin:0;border:0;border-radius:0;background:var(--card);color:var(--fg);cursor:pointer}
+.bd-bar .layout-toggle button.on{background:var(--acc);color:var(--on-acc);font-weight:600}
