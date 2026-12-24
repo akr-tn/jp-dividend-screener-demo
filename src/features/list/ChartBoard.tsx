@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Stock } from "../../types";
 import { useBoard } from "../../hooks/useBoard";
-import { areaPoints, dayChange, UNIT_LABEL, UNIT_SPAN, type BoardSeries, type BoardUnit } from "../../lib/board";
+import { changeLevel, chartLine, dayChange, UNIT_LABEL, UNIT_SPAN, type BoardSeries, type BoardUnit } from "../../lib/board";
 import type { CutAlert } from "../../lib/cutAlert";
 import { price } from "../../lib/format";
 import CutAlertBadge from "./CutAlertBadge";
+import TierBadge from "./TierBadge";
 
 const STEP = 60;    // 一度に描く枚数(全銘柄を一度に描くと重いので、下まで来たら足す)
 
@@ -18,28 +19,32 @@ interface Props {
 
 function Card({ s, series, change, alert, onOpen }: { s: Stock; series?: BoardSeries; change: number | null; alert?: CutAlert; onOpen: (code: string) => void }) {
   const dir = change == null || change === 0 ? "flat" : change > 0 ? "up" : "down";
-  const pts = series ? areaPoints(series.v) : "";
+  const target = s.metrics.buy_price;
+  const c = chartLine(series?.v ?? [], target);
   return (
     <li>
-      <button type="button" className={`bd-card bd-${dir}`} onClick={() => onOpen(s.code)}>
-        {pts && (
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <polygon points={`0,100 ${pts} 100,100`} />
-            <polyline points={pts} />
-          </svg>
-        )}
-        <span className="bd-name">{s.code} {s.name}<CutAlertBadge a={alert} /></span>
-        <span className="bd-price">{price(s.metrics.price)}</span>
-        <span className="bd-sub">
-          {change == null ? "" : `前日比 ${change > 0 ? "+" : ""}${change.toFixed(2)}%`}
-          {s.metrics.yield != null && ` ・ 利回り ${s.metrics.yield.toFixed(2)}%`}
+      <button type="button" className={`bd-card bd-${dir} bd-l${changeLevel(change)}`} onClick={() => onOpen(s.code)}>
+        <span className="bd-row">
+          <span className="bd-name">{s.code} {s.name} <TierBadge s={s} /><CutAlertBadge a={alert} /></span>
+          <span className="bd-price">{price(s.metrics.price)}</span>
         </span>
+        <span className="bd-row">
+          <span className="bd-yield">利回り <b>{s.metrics.yield == null ? "-" : `${s.metrics.yield.toFixed(2)}%`}</b></span>
+          <span className="bd-change">{change == null ? "" : `前日比 ${change > 0 ? "+" : ""}${change.toFixed(2)}%`}</span>
+        </span>
+        {c.points ? (
+          <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+            {c.targetY != null && <line x1="0" x2="100" y1={c.targetY} y2={c.targetY} />}
+            <polyline points={c.points} />
+          </svg>
+        ) : <span className="bd-noline" />}
+        <span className="bd-target">{target == null ? "" : `目安株価 ${price(target)}${c.targetY == null ? "(グラフの範囲の外)" : ""}`}</span>
       </button>
     </li>
   );
 }
 
-/** 一覧のチャート表示: 1銘柄=1枚。終値の塗りつぶしグラフ(日足・週足・月足)の上に、コード・名前・株価。色は前日比(上がった=赤、下がった=緑) */
+/** 一覧のチャート表示: 1銘柄=1枚。銘柄名・株価・利回りの下に、終値の折れ線(日足・週足・月足)と目安株価の点線。背景の色は前日比(上げ=赤・下げ=緑、大きいほど濃い) */
 export default function ChartBoard({ rows, unit, onUnit, alerts, onOpen }: Props) {
   const { data, loaded } = useBoard(unit);
   const { data: daily } = useBoard("d");
@@ -60,7 +65,7 @@ export default function ChartBoard({ rows, unit, onUnit, alerts, onOpen }: Props
             <button key={u} type="button" className={unit === u ? "on" : ""} aria-pressed={unit === u} onClick={() => onUnit(u)}>{UNIT_LABEL[u]}</button>
           ))}
         </div>
-        <span className="sub">{UNIT_SPAN[unit]}の終値。色は前日比(赤=上げ・緑=下げ)</span>
+        <span className="sub">{UNIT_SPAN[unit]}の終値。背景は前日比(赤=上げ・緑=下げ、大きいほど濃い)。点線は目安株価</span>
       </div>
       {loaded && !data && <p className="empty">チャートのデータが、まだありません。次の更新で作られます。</p>}
       {rows.length === 0 && <p className="empty">該当する銘柄がありません。</p>}
