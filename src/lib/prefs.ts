@@ -12,6 +12,8 @@ export interface ListPrefs {
   /** 「すべて」「ウォッチ」を、チャート(1銘柄=1枚)で見る */
   board: boolean;
   boardUnit: "d" | "w" | "m";
+  /** チャート表示の背景。淡色(画面の明暗に合わせる)か、紺 */
+  boardTheme: "light" | "navy";
   /** all=すべて、watch=ウォッチ銘柄(分析用のチェックリスト)、etf=米国ETF、ustock=米国の個別株(どちらも日本株とは別のデータ) */
   view: "all" | "watch" | "etf" | "ustock" | "reit" | "portfolio" | "notice" | "glossary" | "test";
   filters: Filters;
@@ -46,6 +48,7 @@ export function normalizePrefs(raw: unknown, fallback: ListPrefs, isSortKey: (k:
     layout: r.layout === "full" || r.layout === "legacy" ? "full" : "simple",   // legacy は、以前あった「従来」表示(くわしくに統合した)
     board: r.board === true,
     boardUnit: r.boardUnit === "w" || r.boardUnit === "m" ? r.boardUnit : "d",
+    boardTheme: r.boardTheme === "navy" ? "navy" : "light",
     filters: {
       query: typeof f.query === "string" ? f.query : d.query,
       minYield: num(f.minYield, d.minYield),

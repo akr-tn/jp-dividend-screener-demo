@@ -171,7 +171,7 @@ export default function StockList({ stocks, changes, changesLoaded, live, disclo
       <FilterBar filters={filters} onChange={(f) => onPrefs({ ...prefs, filters: f })} qualityCount={qualityCount} longTermCount={longTermCount} lowRiskCount={lowRiskCount} highRiskCount={highRiskCount} heldCount={held.size} criteria={criteria} sectors={sectors} policyCounts={policyCnt} debtCounts={debtCnt} />
       {/* 基準の説明は、いつも同じ場所に置く(「優良のみ」を押しても、表の位置がずれないように)。ウォッチも「すべて」と同じ */}
       <CriteriaNotes criteria={criteria} stocks={stocks} />
-      {board ? <ChartBoard key={view} rows={watching ? watchRows : rows} unit={boardUnit} onUnit={(u) => onPrefs({ ...prefs, boardUnit: u })} alerts={alerts} onOpen={onOpen} />
+      {board ? <ChartBoard key={view} rows={watching ? watchRows : rows} unit={boardUnit} onUnit={(u) => onPrefs({ ...prefs, boardUnit: u })} theme={prefs.boardTheme} onTheme={(t) => onPrefs({ ...prefs, boardTheme: t })} alerts={alerts} onOpen={onOpen} />
       : watching ? <>
         <p className="sub scroll-hint">← 横にスクロールすると、続きの項目が見えます。銘柄を押すと、詳細を開きます。</p>
         <ChecklistTable rows={watchRows} alerts={alerts} divBasis={divBasis} onOpen={onOpen} sort={prefs.watchSort} onSort={(s) => onPrefs({ ...prefs, watchSort: s })} favs={favs} onToggleFav={onToggleFav} held={held} />

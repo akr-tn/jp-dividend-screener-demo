@@ -3,7 +3,7 @@ import { normalizePrefs, type ListPrefs } from "./prefs";
 import { defaultFilters, type SortKey } from "./stocks";
 import { defaultWatchSort } from "./watch";
 
-const fallback: ListPrefs = { view: "all", layout: "simple", board: false, boardUnit: "d", filters: defaultFilters, sortKey: "score", sortDir: -1, watchSort: defaultWatchSort, divBasis: "actual" };
+const fallback: ListPrefs = { view: "all", layout: "simple", board: false, boardUnit: "d", boardTheme: "light", filters: defaultFilters, sortKey: "score", sortDir: -1, watchSort: defaultWatchSort, divBasis: "actual" };
 const isKey = (k: string): k is SortKey => ["score", "yield", "inc"].includes(k);
 
 describe("normalizePrefs", () => {
