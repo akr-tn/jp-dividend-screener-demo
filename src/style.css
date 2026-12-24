@@ -613,20 +613,30 @@ table.fin.etf-hold td{height:auto}   /* 組入上位の表は、行を詰める(
 
 /* 一覧のチャート表示(1銘柄=1枚)。色は、明るい表示・暗い表示で同じ */
 .bd-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-.bd-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:2px}
-.bd-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;width:100%;height:96px;padding:6px 10px;border:0;border-radius:0;overflow:hidden;text-align:left;font:inherit;color:#fff;cursor:pointer}
-.bd-up{background:#2e0a03}
-.bd-down{background:#05240f}
-.bd-flat{background:#333}
-.bd-card svg{position:absolute;inset:0;width:100%;height:100%}
-.bd-card polygon{fill:rgba(255,255,255,.25)}
-.bd-card polyline{fill:none;stroke:rgba(255,255,255,.9);stroke-width:1.2;vector-effect:non-scaling-stroke}
-.bd-card span{position:relative;text-shadow:0 1px 3px rgba(0,0,0,.9)}
-.bd-name{font-weight:700;font-size:14px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.bd-price{font-size:34px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
-.bd-up .bd-price{color:#ff4d3d}
-.bd-down .bd-price{color:#35d07f}
-.bd-sub{font-size:12px}
+.bd-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:6px}
+.bd-card{--tint:#888;--mix:0%;--line-c:var(--mut);display:flex;flex-direction:column;gap:2px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;text-align:left;font:inherit;color:var(--fg);background:color-mix(in srgb,var(--tint) var(--mix),var(--card));cursor:pointer}
+.bd-up{--tint:#e5484d;--line-c:var(--bad)}
+.bd-down{--tint:#18a058;--line-c:var(--good)}
+.bd-l1{--mix:6%}
+.bd-l2{--mix:13%}
+.bd-l3{--mix:22%}
+.bd-l4{--mix:34%}
+/* 紺の背景: 画面の明暗に関係なく、同じ色。濃淡は、淡色より少し強くする */
+.bd-navy .bd-card{--card:#152238;--fg:#f2f4f7;--mut:#a9b4c6;--line:#2a3a57;--acc:#7fb0ff;--bad:#ff6b5e;--good:#3ddc8a}
+.bd-navy .bd-l1{--mix:8%}
+.bd-navy .bd-l2{--mix:17%}
+.bd-navy .bd-l3{--mix:28%}
+.bd-navy .bd-l4{--mix:42%}
+.bd-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.bd-name{min-width:0;font-weight:700;font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bd-price{flex:none;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.bd-yield{font-size:12px}
+.bd-yield b{font-size:16px}
+.bd-change{font-size:13px;font-weight:700;color:var(--line-c)}
+.bd-card svg,.bd-noline{display:block;width:100%;height:46px}
+.bd-card polyline{fill:none;stroke:var(--line-c);stroke-width:2;vector-effect:non-scaling-stroke}
+.bd-card line{stroke:var(--acc);stroke-width:1.2;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
+.bd-target{font-size:11px;color:var(--mut);min-height:1.3em}
 .bd-more{display:block;margin:10px auto;padding:8px 20px;font:inherit;cursor:pointer}
 .bd-bar .layout-toggle{margin-left:0}
 .bd-bar .layout-toggle button{padding:4px 16px;font-size:13px;margin:0;border:0;border-radius:0;background:var(--card);color:var(--fg);cursor:pointer}

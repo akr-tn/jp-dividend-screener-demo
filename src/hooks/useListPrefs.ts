@@ -4,7 +4,7 @@ import { normalizePrefs, PREFS_KEY, type ListPrefs } from "../lib/prefs";
 import { defaultDir, defaultFilters, type SortKey } from "../lib/stocks";
 import { defaultWatchSort } from "../lib/watch";
 
-const initial: ListPrefs = { view: "all", layout: "simple", board: false, boardUnit: "d", filters: defaultFilters, sortKey: "score", sortDir: defaultDir("score"), watchSort: defaultWatchSort, divBasis: "actual" };
+const initial: ListPrefs = { view: "all", layout: "simple", board: false, boardUnit: "d", boardTheme: "light", filters: defaultFilters, sortKey: "score", sortDir: defaultDir("score"), watchSort: defaultWatchSort, divBasis: "actual" };
 const isSortKey = (k: string): k is SortKey => columnFor(k as SortKey) !== undefined;
 
 function load(): ListPrefs {
